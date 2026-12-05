@@ -1,0 +1,53 @@
+[21:49:14] cooldown 47.00 h, max reduction 0 s, AERO 0x3f5bf3edac59d650d8fdf9657a71f2f904a3a4ee, chains [8453, 10, 1, 42161, 57073, 4663, 5042, 99901]
+[21:49:14] OP: voter events 2 logs, blocks 160453792-160454285, 0.1s (1 allocations, 0 new gauges)
+[21:49:14] Robinhood: voter events 6 logs, blocks 130964020-130973243, 0.1s (3 allocations, 0 new gauges)
+[21:49:15] Ethereum: voter events 5 logs, blocks 26566689-26566771, 0.2s (3 allocations, 0 new gauges)
+[21:49:15] Robinhood: fee events 0 from 0 logs, 0.1s, history 49.0 h
+[21:49:15] Base: voter events 52 logs, blocks 66579922-66584864, 0.3s (22 allocations, 0 new gauges)
+[21:49:15] Arbitrum: voter events 0 logs, blocks 530572512-530576331, 0.4s (0 allocations, 0 new gauges)
+[21:49:15] Ethereum: fee events 0 from 0 logs, 0.2s, history 49.0 h
+[21:49:15] Arbitrum: fee events 0 from 0 logs, 0.1s, history 49.0 h
+[21:49:15] OP: fee events 0 from 0 logs, 0.4s, history 49.0 h
+[21:49:15] Elysium: voter events 0 logs, blocks 18069395-18075441, 0.2s (0 allocations, 0 new gauges)
+[21:49:15] Elysium: fee events 0 from 0 logs, 0.2s, history 49.0 h
+[21:49:16] Ink: voter events 0 logs, blocks 63007949-63008936, 0.4s (0 allocations, 0 new gauges)
+[21:49:17] Ink: fee events 0 from 0 logs, 0.4s, history 49.0 h
+[21:49:17] Base: fee events 46 from 46 logs, 2.4s, history 49.0 h
+[21:49:18] Arc: voter events 0 logs, blocks 34840365-34842315, 1.0s (0 allocations, 0 new gauges)
+[21:49:19] Arc: fee events 0 from 0 logs, 1.0s, history 49.0 h
+[21:49:22] Base: positions 17242, refreshed 901 cooldowns, rebuilt 1
+[21:49:24] Base: allocation 325 gauges, total 798,720,865
+[21:49:25] OP: positions 743, refreshed 32 cooldowns, rebuilt 1
+[21:49:26] OP: allocation 33 gauges, total 15,174,707
+[21:49:27] Ethereum: positions 1359, refreshed 43 cooldowns, rebuilt 2
+[21:49:27] Ethereum: allocation 63 gauges, total 108,382,702
+[21:49:27] Arbitrum: positions 682, refreshed 10 cooldowns, rebuilt 0
+[21:49:28] Arbitrum: allocation 57 gauges, total 12,761,057
+[21:49:29] Ink: positions 234, refreshed 9 cooldowns, rebuilt 0
+[21:49:32] Ink: allocation 29 gauges, total 2,871,520
+[21:49:32] Robinhood: positions 1556, refreshed 32 cooldowns, rebuilt 3
+[21:49:33] Robinhood: allocation 85 gauges, total 97,772,316
+[21:49:33] Arc: positions 241, refreshed 10 cooldowns, rebuilt 0
+[21:49:39] Arc: allocation 8 gauges, total 4,929,401
+[21:49:41] Elysium: positions 295, refreshed 6 cooldowns, rebuilt 0
+[21:49:42] Elysium: allocation 8 gauges, total 17,296,537
+[21:49:44] big: positions 7501-9000 of 30216 read, 1131 with votes, 96 above 50,000, 1289 kept
+[21:49:44] big: 41 positions refreshed, 7 Autopilot relays, 0 owners checked
+[21:49:48] prices: 189 tokens priced {'10': 13, '1': 19, '8453': 114, '99901': 6, '42161': 8, '4663': 19, '5042': 5, '57073': 5}, 185 looked up, 0 failed requests
+[21:49:48] rewards: priced 46 fee transfers, 63 waiting for a price or a gauge, rejected 0; 26 incentive programs tracked
+[21:49:48] rewards: fees earned measured on 245 gauges, 2,889 USD
+[21:49:49] geckoterminal (eth): 20 biggest pools
+[21:50:02] bootstrap: pools of 53 tokens read, 0 waiting; 298 tokens followed
+[21:50:02] options: no max, min 34%, radar trend 0%, competition 0x
+[21:50:04] others: forecast in 1.1s on 17335 positions of 8 chains
+[21:50:04] tracker: size 235,000, radar 2575.64 USD in 951.1 h, now 512.80 USD/47h on 2 pools (Base 100%)
+[21:50:04] tracker: realized per day by the allocations saved every run (7d): radar 118.71
+[21:50:04] notifications: 0 delivered (NTFY_TOPIC secret not set)
+rpc Base: {"endpoints": {"base-rpc.publicnode.com": {"ok:eth_getCode": 1, "ok:eth_call": 2, "ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getLogs": 2, "err:eth_getLogs": 1}, "mainnet.base.org": {"err:eth_getLogs": 1, "429:eth_getLogs": 1}, "base.drpc.org": {"err:eth_getLogs": 1, "ok:eth_call": 45}, "base-mainnet.public.blastapi.io": {"err:eth_getLogs": 1}, "base.gateway.tenderly.co": {"ok:eth_getLogs": 6, "err:eth_getLogs": 1}, "endpoints.omniatech.io": {"err:eth_getLogs": 1}, "developer-access-mainnet.base.org": {"err:eth_getLogs": 1}, "1rpc.io": {"err:eth_getLogs": 1}, "base.meowrpc.com": {"err:eth_getLogs": 1}}, "no_logs": {"base.drpc.org": "HTTP 400 on 896 blocks", "base-mainnet.public.blastapi.io": "HTTP 400 on 896 blocks", "1rpc.io": "{\"code\": -32602, \"message\": \"eth_getLogs is limited to 0 - 50 blocks range\"}", "base.meowrpc.com": "{\"code\": -32000, \"message\": \"The method eth_getLogs is not supported.\"}"}, "gave_up": []}
+rpc OP: {"endpoints": {"optimism-rpc.publicnode.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 1, "ok:eth_getLogs": 1, "err:eth_getLogs": 1}, "mainnet.optimism.io": {"ok:eth_getLogs": 1, "ok:eth_call": 10}}, "no_logs": {}, "gave_up": []}
+rpc Ethereum: {"endpoints": {"ethereum-rpc.publicnode.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 1, "ok:eth_getLogs": 1, "err:eth_getLogs": 1}, "eth.drpc.org": {"ok:eth_getLogs": 1, "ok:eth_call": 10}}, "no_logs": {}, "gave_up": []}
+rpc Arbitrum: {"endpoints": {"arbitrum-one-rpc.publicnode.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 1, "err:eth_getLogs": 1}, "arb1.arbitrum.io": {"ok:eth_getLogs": 2, "ok:eth_call": 9}}, "no_logs": {}, "gave_up": []}
+rpc Ink: {"endpoints": {"rpc-gel.inkonchain.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 10, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
+rpc Robinhood: {"endpoints": {"rpc.mainnet.chain.robinhood.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 11, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
+rpc Arc: {"endpoints": {"rpc.mainnet.arc.io": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 10, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
+rpc Elysium: {"endpoints": {"rpc.elysium.kinetiq.xyz": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 10, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
