@@ -171,6 +171,9 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
         r["inc48h"] = round(inc48, 2)
         r["inc_next48h"] = round(inc_next, 2)
         r["rev48h"] = round(rev48, 2)
+        week = A.fees_week(state, key, now)
+        if week is not None:
+            r["fees48_7d"] = round(week, 2)          # fees of the last 7 days per 48 hours: the radar's ceiling
         if m.get("ok") is False:
             r["blocked"] = True
         if aero_usd and ap > 0:
@@ -201,6 +204,9 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
             continue
         r.update({"fees48h": round(fees48, 2), "inc48h": round(inc48, 2), "inc_next48h": round(inc_next, 2),
                   "rev48h": round(fees48 + inc48, 2), "positions": 0, "unallocated": True})
+        week = A.fees_week(state, key, now)
+        if week is not None:
+            r["fees48_7d"] = round(week, 2)
         dfee, prev48 = A.fee_change(state, key, now)
         if prev48 is not None:
             r["fees_prev48h"] = round(prev48, 2)

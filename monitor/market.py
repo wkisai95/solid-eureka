@@ -45,6 +45,8 @@ PEGGED = {**{s: "eth" for s in ("WSTETH", "WEETH", "CBETH", "RETH", "EZETH", "RS
           **{s: "btc" for s in ("LBTC", "TBTC", "KBTC", "SOLVBTC", "EBTC", "UNIBTC", "CIRBTC", "FBTC", "PUMPBTC",
                                 "UBTC")}}
 PEG_BAND = (0.7, 1.7)
+MAX_BTC = 3.0                 # no token is worth more than this many bitcoins: such a price comes from a broken pair
+                              # (HTZc, a $6 stock, read once at $21 million made up fees for a day)
 TOP_PAIRS = 5                 # a price is the median of the token's deepest pairs, when it has at least three
 AGREE = 0.10                  # ... and "confirmed" when three of them are within this of the median
 CONFIRM_S = 600               # an unconfirmed price far from the last one is taken when read twice this far apart
@@ -67,6 +69,9 @@ def _band(k, price, erc20, ref):
     peg = PEGGED.get(((erc20.get(k) or {}).get("sym") or "").upper())
     if peg and ref.get(peg) and not PEG_BAND[0] <= price / ref[peg] <= PEG_BAND[1]:
         return f"{peg.upper()} at {ref[peg]:,.0f}"
+    btc = ref.get("btc") or 120_000.0
+    if price > MAX_BTC * btc:
+        return f"more than {MAX_BTC:g} bitcoins"
     return None
 
 

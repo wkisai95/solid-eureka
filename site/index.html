@@ -518,6 +518,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       <div class="field"><label for="rd-trend">Peso del trend fee: <span id="rd-trend-v">0%</span></label><input id="rd-trend" type="range" min="0" max="100" step="5"><small id="rd-trend-s">Segue la variazione delle fee di ogni pool rispetto alle 48 ore prima</small></div>
       <div class="field"><span class="flabel">Correggi per il giorno della settimana</span><label class="switch"><input id="rd-sea" type="checkbox" role="switch"><span id="rd-sea-s">Spento</span></label>
         <small id="rd-sea-info">Porta le fee della finestra scelta ai giorni delle prossime 48 ore, con le tendenze di ogni pool (sotto, «Tendenze fee»)</small></div>
+      <div class="field"><span class="flabel">Fee al massimo come la media di 7 giorni</span><label class="switch"><input id="rd-wk" type="checkbox" role="switch"><span id="rd-wk-s">Acceso</span></label>
+        <small id="rd-wk-info">Un picco di fee dura di rado: di ogni pool conta al massimo le fee medie degli ultimi 7 giorni (per 48 ore). Gli incentivi programmati restano interi</small></div>
       <div class="field"><label for="rd-comp">Concorrenza attesa</label><select id="rd-comp"><option value="0">Nessuna: voti fermi</option><option value="8">Max 8× la media del mercato</option><option value="5">Max 5× la media del mercato</option><option value="3">Max 3× la media del mercato</option><option value="2">Max 2× la media del mercato</option><option value="1.5">Max 1,5× la media del mercato</option></select><small id="rd-comp-s">Gli altri allocatori arrivano dove si guadagna di più</small></div>
       <div class="field"><span class="flabel">Prevedi il comportamento degli altri allocatori</span><label class="switch"><input id="rd-oth" type="checkbox" role="switch"><span id="rd-oth-s">Spento</span></label>
         <small id="rd-oth-info">I voti che ogni pool avrà in media nelle 47 ore del tuo cooldown, posizione per posizione: chi esce dal cooldown, quanto sposta di solito, dove vanno i voti</small></div>
@@ -1818,7 +1820,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   // ---------------------------------------------------------------- Radar sAERO: the old app, on the monitor's data
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } };
-  const RD_DEF = { ap: "235000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false };
+  const RD_DEF = { ap: "235000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false, wk: true };
   let RD = { ...RD_DEF };
   try { RD = { ...RD_DEF, ...(JSON.parse(lsGet("radar-rd") || "null") || {}) }; } catch (e) {}
   let XS = { keys: new Set(), rules: [], chainsOff: [] };
@@ -1892,19 +1894,25 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (!(nxt > 0) || !(past > 0)) return 1;
     return Math.max(0.6, Math.min(1.6, nxt / past));
   }
-  // expected in the next 48 hours: the fees of the chosen window brought to 48 hours (the 48 hours themselves,
+  // fees expected in the next 48 hours: those of the chosen window brought to 48 hours (the 48 hours themselves,
   // moved by the trend weight, when the window is 48 or the pool has no hourly fees), corrected for the days of
-  // the week when asked, plus the scheduled incentives
-  const projected = (p, w) => {
+  // the week when asked
+  const feeRaw = (p, w) => {
     const n = rdWin(), sx = RD.sea && n ? seasonX(p.key, n) : 1;
-    if (rdBest()) return Math.max(0, p.inc + bestFee(p));
-    if (!n) return Math.max(0, p.inc + (p.pred != null ? p.pred : p.fee));
+    if (rdBest()) return bestFee(p);
+    if (!n) return p.pred != null ? p.pred : p.fee;
     if (n < 48) {
       const f = winFee(p, n);
-      if (f != null) return Math.max(0, p.inc + f * 48 / n * sx);
+      if (f != null) return f * 48 / n * sx;
     }
-    return Math.max(0, p.inc + p.fee * sx * (1 + w * Math.max(-100, Math.min(200, p.d || 0)) / 100));
+    return p.fee * sx * (1 + w * Math.max(-100, Math.min(200, p.d || 0)) / 100);
   };
+  // a burst of fees rarely lasts: they count at most as the pool's average of the last 7 days per 48 hours (wk, from
+  // the monitor; brought to the days of the next 48 hours with the weekday option). Option «Fee al massimo come la
+  // media di 7 giorni»; nothing for a pool younger than 3 days
+  const wkCap = p => RD.wk && p.wk != null ? p.wk * (RD.sea ? seasonX(p.key, 168) : 1) : Infinity;
+  // expected in the next 48 hours: those fees plus the scheduled incentives
+  const projected = (p, w) => Math.max(0, p.inc + Math.max(0, Math.min(feeRaw(p, w), wkCap(p))));
 
   // votes of the positions being reallocated, per pool: when they move, they leave these pools
   function myVotes() {
@@ -1956,7 +1964,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           pred: p.pred48 != null ? p.pred48 : null, perr: p.pred_err || null,
           bcf: p.bc_f != null ? p.bc_f : null, bce: p.bc_e || null, bca: p.bc_a || null,
           d6: p.d6h || 0, d24: p.d24h || 0, fa: p.free_now_active || 0,
-          othf: p.oth_f || null, otho: p.oth_o || 0, othi: p.oth_i || 0, othr: p.oth_r || 0 };
+          othf: p.oth_f || null, otho: p.oth_o || 0, othi: p.oth_i || 0, othr: p.oth_r || 0,
+          wk: p.fees48_7d != null ? p.fees48_7d : null };
         q.on = !(XS.keys.has(q.key) || ruleFor(q) || chainOff(q));
         return q;
       });
@@ -2015,8 +2024,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (r.stab && r.stab.ids.has(k)) { const v = r.stab.ids.get(k); return `APR instabile (${v.n} ore ×${v.r > 0 ? v.r.toFixed(2).replace(".", ",") : "0"} rispetto alle 48)`; }
     if (!(p.fee + p.inc > 0)) return "nessuna fee e nessun incentivo nelle ultime 48 ore";
     if (o && pr > 0 && r.ap > 0) {
-      const s1 = r.ap / 100, e1 = r.earn(o, 1);
-      return `rende meno dei pool scelti: con l'1% della tua AP prenderesti ${fmtPct(e1 / 2 * 365 / (s1 * pr) * 100)} di APR`;
+      const s1 = r.ap / 100, e1 = r.earn(o, 1), cut = feeRaw(p, r.w) > wkCap(p) * 1.005 ? ", con le fee alla media di 7 giorni" : "";
+      return `rende meno dei pool scelti: con l'1% della tua AP prenderesti ${fmtPct(e1 / 2 * 365 / (s1 * pr) * 100)} di APR${cut}`;
     }
     return r.ap > 0 ? "rende meno dei pool scelti" : "inserisci la tua Allocation Power";
   }
@@ -2322,6 +2331,9 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           `: se esce, ${exitGain(Math.min(apx.share, 0.99))}.`));
       }
       if (rc.warn) left.append(el("div", "spk", "⚠ Picco: " + rc.warn));
+      { const raw = feeRaw(o.p, r.w), c = wkCap(o.p);
+        if (raw > c * 1.005) left.append(el("div", "apx", `📉 Fee contate come la media degli ultimi 7 giorni: ${r$(c)} invece di ${r$(raw)} in 48 ore` +
+          (raw > c * 1.5 ? ". Le ultime 48 ore sono un picco: di rado dura" : ""))); }
       if (o.fo) left.append(el("div", "apx", "👥 " + othLine(o.p, o.fo, o.A0)));
       if (rdBest()) {
         const f = bestFee(o.p), e = bestErr(o.p), parts = [`fee previste ${r$(f)} (errore tipico ${Math.round((e - 1) * 100)}%, contate al ${Math.round(100 / Math.sqrt(e))}% nella scelta)`];
@@ -2392,6 +2404,13 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     }
     $("rd-spk-s").textContent = RD.spk ? "Acceso" : "Spento";
     $("rd-sea-s").textContent = RD.sea ? "Acceso" : "Spento";
+    $("rd-wk-s").textContent = RD.wk ? "Acceso" : "Spento";
+    { const cut = list.filter(p => p.on && p.wk != null && feeRaw(p, r.w) > p.wk * 1.005), nW = list.filter(p => p.wk != null).length;
+      const big = cut.slice().sort((a, b) => (feeRaw(b, r.w) - b.wk) - (feeRaw(a, r.w) - a.wk)).slice(0, 3)
+        .map(p => `${p.name} ${r$(feeRaw(p, r.w))} → ${r$(p.wk)}`);
+      $("rd-wk-info").textContent = !nW ? "La media di 7 giorni dei pool non è ancora nei dati: per ora non cambia nulla"
+        : (RD.wk ? `Fee contate alla media degli ultimi 7 giorni in ${cut.length} pool, quelli sopra la loro media` : `Spento: ${cut.length} pool sono sopra la loro media di 7 giorni`)
+          + (big.length ? ` (i più grandi: ${big.join(", ")})` : "") + ". Gli incentivi programmati restano interi"; }
     othInfo(r, list);
     { const nT = Object.keys(TRD_BY).length;
       $("rd-sea-info").textContent = !nT ? "Le tendenze dei pool non sono ancora state raccolte"
@@ -2829,10 +2848,10 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   function rdOptions() {
     return { cap: +RD.cap || 100, min: +RD.minA || 0, chains_off: XS.chainsOff.slice().sort(), excl: [...XS.keys].sort(),
       rules: XS.rules.slice(), spike: !!RD.spk, spike_k: Math.min(1000, Math.max(0, rdNum(RD.spkK, 0))), trend: +RD.trend || 0, comp: +RD.comp || 0,
-      stable: !!RD.stb, stable_k: Math.min(100, Math.max(1.1, rdNum(RD.stbK, 2))), others: !!RD.oth };
+      stable: !!RD.stb, stable_k: Math.min(100, Math.max(1.1, rdNum(RD.stbK, 2))), others: !!RD.oth, week: !!RD.wk };
   }
   const optsKey = o => JSON.stringify([+o.cap, +o.min, (o.chains_off || []).slice().sort(), (o.excl || []).slice().sort(),
-    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others]);
+    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others, o.week !== false]);
   function optsText(o) {
     const parts = [+o.cap < 100 ? `massimo ${o.cap}% per pool` : "nessun massimo per pool", +o.min ? `minimo ${o.min}%` : "nessun minimo"];
     if ((o.chains_off || []).length) parts.push("senza " + o.chains_off.join(", "));
@@ -2842,6 +2861,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (o.spike) parts.push(`picchi di volume tagliati (tolleranza ${String(o.spike_k).replace(".", ",")}%)`);
     if (o.stable) parts.push(`APR instabili scartati (oltre ${String(o.stable_k).replace(".", ",")}× le 48 ore)`);
     if (o.others) parts.push("voti degli altri allocatori previsti");
+    parts.push(o.week !== false ? "fee al massimo come la media di 7 giorni" : "senza il tetto della media di 7 giorni");
     return parts.join(", ");
   }
   let optsRun = false;
@@ -2866,7 +2886,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   };
   rdBind("rd-ap", "ap"); rdBind("rd-price", "price"); rdBind("rd-win", "win", "change"); rdBind("rd-trend", "trend"); rdBind("rd-comp", "comp", "change");
   rdBind("rd-sea", "sea", "change"); rdBind("rd-spk", "spk", "change"); rdBind("rd-spkK", "spkK"); rdBind("rd-stb", "stb", "change"); rdBind("rd-stbK", "stbK"); rdBind("rd-min", "minA", "change"); rdBind("rd-cap", "cap", "change");
-  rdBind("rd-sort", "sortBy", "change"); rdBind("rd-oth", "oth", "change");
+  rdBind("rd-sort", "sortBy", "change"); rdBind("rd-oth", "oth", "change"); rdBind("rd-wk", "wk", "change");
   $("rd-saved").value = RD.saved || "";
   $("rd-saved").addEventListener("input", () => { RD.saved = $("rd-saved").value; saveRD(); rdCooldown(); });
   document.querySelectorAll("#rd-mov-seg button").forEach(b => b.addEventListener("click", () => { RD.movH = +b.dataset.h; saveRD(); rdRender(); }));

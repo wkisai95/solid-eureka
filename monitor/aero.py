@@ -14,6 +14,7 @@ from . import chain as C
 from .rpc import RpcError, TimeBudget
 
 HOUR = 3600
+DAY = 24 * HOUR
 FEE_WINDOW = 100 * HOUR   # fees and incentives kept: the last 48 hours and the 48 before, for the change
 FEE_HISTORY = 49 * HOUR
 DRIFT_MAX = 60            # seconds: Base's block clock (chain.block_ts) is set aside when the chain is further off
@@ -810,6 +811,14 @@ def repair_mispriced(state, dropped, prices, now, log):
                 continue
             vals = sorted(hours.get(str(h), 0.0) for h in range(h1 - 95 * HOUR, h1 + HOUR, HOUR))
             typical = (vals[47] + vals[48]) / 2
+            if off >= 1000:
+                # an amount held back and priced at last with a price this far off was spread over all the hours it
+                # waited, maybe most of the four days: the pool's days before, in trends' daily book, say what an
+                # hour of it is worth
+                book = sorted(v for d, v in (((state.get("trend") or {}).get("f") or {}).get(key) or {}).items()
+                              if int(d) >= h1 - 14 * DAY)
+                if len(book) >= 3:
+                    typical = min(typical, book[len(book) // 2] / 24)
             for h in list(hours):
                 if hours[h] > max(5.0, far * typical):
                     d = out.setdefault(key, {})
@@ -1033,6 +1042,38 @@ def estimate_unmeasured(state, now):
 
 def fees_usd(state, key, start, end):
     return sum(v for h, v in fee_hours(state, key).items() if start <= h < end)
+
+
+WEEK_BOOK_DAYS = 4      # whole days fees_week takes from trends' daily book, before the hourly book's last days
+WEEK_MIN_H = 72         # hours of fees a pool needs before fees_week says anything
+
+
+def fees_week(state, key, now):
+    """The pool's fees of about the last 7 days, per 48 hours: what the radar expects at most from its fees, since a
+    burst of the last 48 hours rarely lasts (here it weighs a seventh as much). The last three or four days come
+    from the hourly book, the four whole days before them from trends' daily book (state["trend"]["f"]), or from
+    the hourly book for a day missing there. A pool counts from its first fees or votes when they are more recent
+    (votes of the hourly record, state["ap_hist"]): None while that is less than WEEK_MIN_H hours ago (a new pool:
+    its 48 hours are all there is). A pool that was there all week with no fees and bursts now is not new."""
+    days = ((state.get("trend") or {}).get("f") or {}).get(key) or {}
+    hours = fee_hours(state, key)
+    split = now - 96 * HOUR
+    split += -split % DAY                    # from this midnight on the hourly book holds every hour
+    w0 = split - WEEK_BOOK_DAYS * DAY
+    seen = [int(d) for d in days] + [h for h, v in hours.items() if v > 0]
+    if not seen:
+        return None
+    ah = state.get("ap_hist") or {}
+    voted = min((int(h) for h, a in ah.items() if (a or {}).get(key)), default=None)
+    start = max(w0, min(seen + ([voted] if voted is not None else [])))
+    if now - start < WEEK_MIN_H * HOUR:
+        return None
+    total = 0.0
+    for d in range(start - start % DAY, split, DAY):
+        v = days.get(str(d))
+        total += v if v is not None else sum(x for h, x in hours.items() if max(d, start) <= h < d + DAY)
+    total += sum(v for h, v in hours.items() if max(start, split) <= h < now + HOUR)
+    return total * 48 * HOUR / (now - start)
 
 
 def fee_change(state, key, now):

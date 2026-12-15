@@ -26,7 +26,7 @@ PERF_DAYS = 30
 STRATEGIES = {"radar": "Radar"}
 OPTIONS = {}        # the page's options loaded into the simulations (state["options"]), set by main
 DEFAULT_OPTIONS = {"cap": 100, "min": 0, "chains_off": [], "excl": [], "rules": [], "spike": False, "spike_k": 75,
-                   "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False}
+                   "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False, "week": True}
 STABLE_WINDOWS = (6, 12, 18, 24)
 KEY_RE = re.compile(r"\d{1,7}:0x[0-9a-f]{40}")
 
@@ -77,6 +77,8 @@ def parse_options(raw):
         o["stable"] = bool(raw["stable"])
     if "others" in raw:
         o["others"] = bool(raw["others"])
+    if "week" in raw:
+        o["week"] = bool(raw["week"])
     for k, limit in (("chains_off", 20), ("excl", 3000), ("rules", 100)):
         v = raw.get(k)
         if v is not None and (not isinstance(v, list) or len(v) > limit):
@@ -108,6 +110,8 @@ def describe_options(o):
     if o.get("stable"):
         parts.append(f"unsteady APR left out (a window more than {o['stable_k']:g}x away from 48 hours, "
                      f"against the market)")
+    if o.get("week", True):
+        parts.append("fees at most the pool's average of the last 7 days")
     parts.append(f"radar trend {o['trend']:g}%, competition {o['comp']:g}x")
     if o.get("others"):
         parts.append("votes of the other allocators forecast (others.py) where there is a forecast")
@@ -187,7 +191,7 @@ def unsteady(state, rows, now, cooldown, k):
     if _UNSTEADY.get("tag") == tag:
         return _UNSTEADY["out"]
     per = {}
-    for key, (f48, _f12, inc, _d) in rows.items():
+    for key, (f48, _f12, inc, *_) in rows.items():
         if f48 <= 0:
             continue
         vh, v48 = MD.hourly_volume(state, key, now)
@@ -226,7 +230,8 @@ _INPUTS = {}
 
 
 def _inputs(state, prices, now, cooldown):
-    """Per pool, once per run: fees of 48 and 12 hours, incentives over the next cooldown, fee change."""
+    """Per pool, once per run: fees of 48 and 12 hours, incentives over the next cooldown, fee change, fees of the
+    last 7 days per 48 hours (None for a new pool)."""
     tag = (id(state), now, cooldown)
     if _INPUTS.get("tag") != tag:
         keys = set(state["fees"]) | set(state.get("acc") or {}) | {p["g"] for p in state["incentives"].values()}
@@ -235,7 +240,8 @@ def _inputs(state, prices, now, cooldown):
             rows[k] = (A.fees_usd(state, k, now - 48 * HOUR, now + HOUR),
                        A.fees_usd(state, k, now - 12 * HOUR, now + HOUR),
                        A.incentive_usd(state, prices, k, now, now + cooldown),
-                       A.fee_change(state, k, now)[0])
+                       A.fee_change(state, k, now)[0],
+                       A.fees_week(state, k, now))
         _INPUTS.clear()
         _INPUTS.update({"tag": tag, "rows": rows})
     return _INPUTS["rows"]
@@ -256,12 +262,16 @@ def candidates(state, prices, now, cooldown, opts=None):
         dm = mk[0] if mk else 0.0
     out, mkt_rev, mkt_ap = {}, 0.0, 0.0
     w = float(opts.get("trend", 0)) / 100
-    for k, (f48, f12, inc, d) in rows.items():
+    week = opts.get("week", True)
+    for k, (f48, f12, inc, d, wk) in rows.items():
         # the fee part follows its 48-hour change as much as the trend weight says; incentives are scheduled
         base = f48 * (1 + w * max(-100.0, min(200.0, d or 0.0)) / 100)
         if k in spiked:
             # a spike rarely repeats: fees go back to the 48 hours before, moved like the market; incentives stay
             base = min(base, max(0.0, spiked[k] * (1 + dm / 100)))
+        if week and wk is not None:
+            # nor does a burst: the fees count at most as the pool's average of the last 7 days (as on the page)
+            base = min(base, wk)
         rev = max(0.0, base) * cooldown / (48 * HOUR) + inc
         a = float(ap.get(k, 0.0))
         mkt_rev += rev

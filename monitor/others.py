@@ -579,25 +579,42 @@ def _huber(data, d, lam=1e-3, iters=30):
     return beta
 
 
-def _mark(rows):
-    """One mark's rows -> (features centered, targets centered, APR ranks, rows)."""
+WEEK = 7 * DAY              # the radar's revenue: the last 48 hours, at most the average of the last WEEK
+
+
+def _mark(rows, est):
+    """One mark's rows and the radar's revenue of each -> (features centered, targets centered, APR ranks, rows,
+    revenue)."""
     if len(rows) < 10:
         return None
     pr = [(None, r[1], r[3], r[4], r[5]) for r in rows]
     fs = _centered(pr)
     ys = [r[2] for r in rows]
     my = _median(ys)
-    order = sorted(range(len(rows)), key=lambda i: -(rows[i][6] / rows[i][1]))
+    order = sorted(range(len(rows)), key=lambda i: -(est[i] / rows[i][1]))
     rank = [0] * len(rows)
     for pos, i in enumerate(order):
         rank[i] = pos
-    return fs, [y - my for y in ys], rank, rows
+    return fs, [y - my for y in ys], rank, rows, est
+
+
+def _estimates(b, t, rows, rev):
+    """What the radar expects of each pool of a mark: its 48 hours' revenue, at most its average of the WEEK before
+    (a burst rarely lasts: see aero.fees_week)."""
+    gi = b.get("gi") or []
+    out = []
+    for r in rows:
+        k = gi[r[0]] if r[0] < len(gi) else None
+        wk = rev(k, t - WEEK, t) * 48 * HOUR / WEEK if k else None
+        out.append(min(r[6], wk) if wk is not None and wk > 0 else r[6])
+    return out
 
 
 def fit(state, now, log):
     """Fits the regression on the marks before the last TEST days, checks it on those, then fits it on everything."""
     b = book(state)
-    marks = {int(t): _mark(r) for t, r in (b.get("rows") or {}).items()}
+    rev = revenue_fn(state)
+    marks = {int(t): _mark(r, _estimates(b, int(t), r, rev)) for t, r in (b.get("rows") or {}).items()}
     marks = {t: m for t, m in marks.items() if m}
     if len(marks) < 4 * 7 + 4 * 3:            # a week to check and at least three days to learn from
         return None
@@ -608,7 +625,7 @@ def fit(state, now, log):
     def data(ts):
         out = []
         for t in ts:
-            fs, ys, rank, _ = marks[t]
+            fs, ys, rank, _, _ = marks[t]
             out += [(f, y, TOP_W if r < TOP_N else 1.0) for f, y, r in zip(fs, ys, rank)]
         return out
     train = [t for t in marks if t + AHEAD * HOUR <= cut]
@@ -619,7 +636,7 @@ def fit(state, now, log):
     err = {"all": [0.0, 0.0, 0], "top5": [0.0, 0.0, 0], "top10": [0.0, 0.0, 0]}
     real = {n: [0.0, 0.0, 0, 0, 0] for n in (3, 5, 10)}
     for t in test:
-        fs, ys, rank, rows = marks[t]
+        fs, ys, rank, rows, est = marks[t]
         pred = [sum(c * x for c, x in zip(coef, f)) for f in fs]
         for y, p, r in zip(ys, pred, rank):
             for k in ("all",) + (("top5",) if r < 5 else ("top10",) if r < 10 else ()):
@@ -631,8 +648,9 @@ def fit(state, now, log):
         mk = _median(paid)
         if mk <= 0:
             continue
-        still = sorted(range(len(rows)), key=lambda i: -(rows[i][6] / rows[i][1]))
-        model = sorted(range(len(rows)), key=lambda i: -(rows[i][6] / (rows[i][1] * math.exp(pred[i]))))
+        # chosen as the radar chooses: its revenue (est) per vote, today's votes or the votes forecast
+        still = sorted(range(len(rows)), key=lambda i: -(est[i] / rows[i][1]))
+        model = sorted(range(len(rows)), key=lambda i: -(est[i] / (rows[i][1] * math.exp(pred[i]))))
         for n in real:
             a = sum(paid[i] for i in still[:n]) / n / mk
             c = sum(paid[i] for i in model[:n]) / n / mk
