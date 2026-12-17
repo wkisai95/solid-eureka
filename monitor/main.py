@@ -342,6 +342,7 @@ def run(args):
         T.repair_broken_prices(tr, now, log)
         state["repairs"].append("broken_prices_1")
     aero_key = A.tkey(C.BASE_CHAIN, params["aero"])
+    T.repair_history(tr, state, log)
     T.accrue(tr, state, prices, fresh_fees, now, params["cooldown"])
     # fees that had waited and were credited in this run: the pool history spreads them like the fee hours do
     waited = state.pop("respread", None) or {}

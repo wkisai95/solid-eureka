@@ -35,6 +35,7 @@ diluisce ogni pool. Tutte le opzioni della vecchia app:
 | Allocation Power, prezzo AERO | La tua posizione (resta solo sul dispositivo); il prezzo serve solo per l'APR |
 | Calcola sull'APR (48 ore) | La finestra su cui stimare quanto renderà ogni pool: le ultime 48 ore, o le ultime 24, 12, 6 ore o l'ultima ora, con le fee misurate sul gauge in quelle ore portate a 48 ore più gli incentivi programmati; con una finestra corta trend e taglio dei picchi sono spenti |
 | Correggi per il giorno della settimana | Porta le fee della finestra ai giorni delle prossime 48 ore con le tendenze di ogni pool (vedi «Tendenze fee»), tra 0,6× e 1,6×; spento di default |
+| Sconta le fee fatte in poche ore (acceso) | Se una parte grande delle fee di 48 ore viene dalle 6 ore migliori di fila (`fees_pk6`), il radar ne conta meno: tutte fino al 15%, poi a scendere fino al 45% da metà in su. I pool scelti con un quarto o più delle fee in 6 ore hanno reso molto meno della stima (la metà sopra la metà), quelli regolari quanto la stima. Ora per ora dall'11 al 15/12 le scelte hanno reso il 6% in più a 349.000 voti, l'11% a 30.000, il 3% a 1 milione |
 | Fee al massimo come la media di 7 giorni (acceso) | Di ogni pool conta al massimo le sue fee medie degli ultimi 7 giorni per 48 ore (dal primo giorno di fee, per un pool più giovane; nulla sotto i 3 giorni), in ogni finestra e nella «Best choice»: un picco di fee dura di rado. Gli incentivi programmati restano interi. Sullo storico, contando solo i dati che esistevano al momento di ogni scelta, ha reso fino al 14% in più delle 48 ore secondo il periodo e la dimensione (in un periodo, a 1 milione di voti, l'1% in meno); la simulazione lo segue come la pagina |
 | Peso del trend fee | Corregge le fee delle ultime 48 ore della loro variazione rispetto alle 48 prima |
 | Concorrenza attesa | Nessun pool rende più del multiplo scelto della media del mercato (o «voti fermi») |
@@ -303,6 +304,20 @@ A ogni giro il monitor misura quanto hanno incassato tutte le allocazioni salvat
 ore, negli ultimi 7 giorni e dall'inizio, con il confronto tra incassato e previsto. C'è anche una posizione virtuale
 che si sposta solo a fine cooldown. I risultati sono in `tracker.json` sul ramo `data` e nella pagina. La raccolta non
 si azzera mai da sola né da un tasto.
+
+«Pool che rendono di più nel tempo» mostra, per i pool migliori sia per 1000 sAERO sia per la dimensione della
+simulazione, quanto avrebbero reso i sAERO del Radar tutti lì («Per te», ora per ora con i voti che il pool aveva,
+da `poolhist.json`), lo stesso senza le 6 ore migliori, la stima del Radar con i voti di adesso (★ se è nella sua
+allocazione) e quanto avrebbero reso 1000 sAERO. ⚡ segna i pool in cui quelle 6 ore sono quasi tutto il reso e quelli
+in cui i voti sono cresciuti o calati di molto: sono i pool che a posteriori sembrano i migliori e che il Radar non
+sceglie, perché un picco di rado si ripete e dopo arrivano molti voti (WETH/TLOS il 16/12/2026: il 72% del reso di 7
+giorni in 6 ore, poi voti ×6).
+
+La quota di un'ora di fee va a chi aveva votato in base ai voti letti a quel giro e a quello prima, il più grande
+dei due: un relay che esce da un pool e rientra dopo pochi minuti, letto da un solo giro, lasciava il pool quasi vuoto
+per tutto il giro (USDG/CRCL l'11/12/2026 alle 18: 1000 voti avevano preso lì $9,11, quanto nel resto della
+settimana). Lo storico è stato riportato una volta a quanto permettono i ricavi e i voti di ogni ora (×1,5) o giorno
+(×3), e USDC/HTZc ha perso i ricavi fatti del prezzo rotto di HTZc.
 
 ## Pagina e app
 

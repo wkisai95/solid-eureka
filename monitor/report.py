@@ -174,6 +174,9 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
         week = A.fees_week(state, key, now)
         if week is not None:
             r["fees48_7d"] = round(week, 2)          # fees of the last 7 days per 48 hours: the radar's ceiling
+        pk = A.fees_peak6(state, key, now)
+        if pk is not None:
+            r["fees_pk6"] = round(pk, 3)             # share of the 48 hours' fees in the best 6: the radar's discount
         if m.get("ok") is False:
             r["blocked"] = True
         if aero_usd and ap > 0:

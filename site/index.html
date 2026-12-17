@@ -518,6 +518,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       <div class="field"><label for="rd-trend">Peso del trend fee: <span id="rd-trend-v">0%</span></label><input id="rd-trend" type="range" min="0" max="100" step="5"><small id="rd-trend-s">Segue la variazione delle fee di ogni pool rispetto alle 48 ore prima</small></div>
       <div class="field"><span class="flabel">Correggi per il giorno della settimana</span><label class="switch"><input id="rd-sea" type="checkbox" role="switch"><span id="rd-sea-s">Spento</span></label>
         <small id="rd-sea-info">Porta le fee della finestra scelta ai giorni delle prossime 48 ore, con le tendenze di ogni pool (sotto, «Tendenze fee»)</small></div>
+      <div class="field"><span class="flabel">Sconta le fee fatte in poche ore</span><label class="switch"><input id="rd-pk" type="checkbox" role="switch"><span id="rd-pk-s">Acceso</span></label>
+        <small id="rd-pk-info">Se una parte grande delle fee di 48 ore viene dalle 6 ore migliori, il radar ne conta meno: tutte fino al 15%, il 45% da metà in su</small></div>
       <div class="field"><span class="flabel">Fee al massimo come la media di 7 giorni</span><label class="switch"><input id="rd-wk" type="checkbox" role="switch"><span id="rd-wk-s">Acceso</span></label>
         <small id="rd-wk-info">Un picco di fee dura di rado: di ogni pool conta al massimo le fee medie degli ultimi 7 giorni (per 48 ore). Gli incentivi programmati restano interi</small></div>
       <div class="field"><label for="rd-comp">Concorrenza attesa</label><select id="rd-comp"><option value="0">Nessuna: voti fermi</option><option value="8">Max 8× la media del mercato</option><option value="5">Max 5× la media del mercato</option><option value="3">Max 3× la media del mercato</option><option value="2">Max 2× la media del mercato</option><option value="1.5">Max 1,5× la media del mercato</option></select><small id="rd-comp-s">Gli altri allocatori arrivano dove si guadagna di più</small></div>
@@ -733,12 +735,13 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   <details class="panel fold" data-fold="yield">
     <summary class="panel-head"><h2>Pool che rendono di più nel tempo</h2><span class="sub" id="yield-count"></span></summary>
     <div class="fold-body">
-    <p class="note">Quanto avrebbero reso 1000 sAERO in più su ogni pool, in dollari al giorno, e quanto hanno reso davvero le allocazioni consigliate lì rispetto alla previsione.</p>
+    <p class="note">«Per te» è quanto avrebbero reso i sAERO del Radar (<span id="yield-x">la tua AP</span>) tutti su quel pool, ora per ora con i voti che il pool aveva: è il numero da confrontare con i consigli. «Stima ora» è quello che il Radar si aspetta dalle prossime 48 ore con i voti di adesso (★ = nella sua allocazione). «7g senza picco» toglie le 6 ore migliori: ⚡ segna i pool in cui quelle ore sono quasi tutto, un picco che di rado si ripete e dopo il quale di solito arrivano molti voti. Le colonne «1000 sAERO» dicono quanto avrebbero reso 1000 sAERO in più: nei pool con pochi voti, o quando un relay esce per qualche ora, 1000 voti prendono molto e una posizione grande molto meno.</p>
     <div class="controls"><label class="toggle"><input type="checkbox" id="yield-big" checked> Solo pool con almeno 10k sAERO allocati</label></div>
     <div class="tbl">
       <table>
         <thead><tr>
-          <th data-y="name">Pool</th><th data-y="ap">Allocazione</th><th data-y="m1000_24h">$/g 24h</th><th data-y="m1000_7d">$/g 7g</th>
+          <th data-y="name">Pool</th><th data-y="ap">Allocazione</th><th data-y="me_24h">Per te 24h</th><th data-y="me_7d">Per te 7g</th>
+          <th data-y="me_flat">7g senza picco</th><th data-y="est">Stima ora</th><th data-y="m1000_24h">1000 sAERO $/g 24h</th><th data-y="m1000_7d">$/g 7g</th>
           <th data-y="m1000_30d">$/g 30g</th><th data-y="apr_7d">APR 7g</th><th data-y="reco_n_7d">Consigliato</th>
           <th data-y="reco_real_1000_day">Reso se consigliato</th><th data-y="reco_real_vs_pred">Reale / previsto</th>
         </tr></thead>
@@ -1578,7 +1581,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
 
 
   // ---------------------------------------------------------------- simulation
-  let SIM = null, ySort = "m1000_7d", yDir = -1;
+  let SIM = null, ySort = "me_7d", yDir = -1;
   const SCOL = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];   // follows the method, in the tracker's fixed order
   let simMode = "rate";
   try { simMode = localStorage.getItem("radar-sim-mode") || "rate"; } catch (e) {}
@@ -1726,9 +1729,41 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     host.parentElement.append(tip);
   }
 
+  // X votes all on a pool over the last hours, from the hourly history (poolhist.json): each hour's revenue times
+  // X / (the pool's votes + X). {apr, flat: the APR without its best 6 hours, peak: their share and start, vx: the
+  // pool's votes now over those at the start}
+  function meApr(key, X, hours) {
+    const e = PH && PH.p && PH.p[key], px = rdPrice();
+    if (!e || !(X > 0) || !(px > 0)) return null;
+    const [first, rev, ap] = e, n = PH.n || 192, lo = Math.max(0, n - hours), per = [];
+    for (let i = lo; i < n; i++) {
+      const j = i - first;
+      per.push(j >= 0 && j < rev.length ? (rev[j] || 0) * X / ((ap[j] || 0) + X) : 0);
+    }
+    const usd = per.reduce((a, b) => a + b, 0), k = (24 * 365 / (X * px)) * 100;
+    let best = 0, at = 0, run = 0;
+    for (let i = 0; i < per.length; i++) { run += per[i] - (i >= 6 ? per[i - 6] : 0); if (run > best) { best = run; at = i - 5; } }
+    const a0 = ap[Math.max(0, lo - first)] || 0, a1 = ap[ap.length - 1] || 0;
+    return { apr: usd / hours * k, flat: (usd - best) / Math.max(1, hours - 6) * k, peak: usd > 0 ? best / usd : 0,
+      peakAt: (PH.t0 || 0) + (lo + Math.max(0, at)) * 3600, vx: a0 > 0 ? a1 / a0 : null };
+  }
+  let yieldPH = false;
   function yieldTable(t) {
     const big = $("yield-big").checked;
-    let rows = (t.pools || []).filter(p => !big || p.ap >= 10000);
+    if (!PH && !yieldPH) {
+      yieldPH = true;
+      dataFetch("poolhist.json").then(r => r.ok ? r.json() : null).then(j => { if (j) { PH = j; SIM && yieldTable(SIM); } }).catch(() => {});
+    }
+    // the Radar's view of each pool: its estimate for X votes all there, with the votes of now, and its allocation
+    const rl = rdLast && rdLast.r, X = (rl && rl.ap) || rdNum(RD.ap, 0), px = rdPrice(), cal = rdCal().f;
+    const act = new Map(((rl && rl.act) || []).map(o => [o.p.key, o]));
+    let rows = (t.pools || []).filter(p => !big || p.ap >= 10000).map(p => {
+      const o = act.get(p.key);
+      const est = o && X > 0 && px > 0 ? cal * o.R * X / (o.A + X) / 2 * 365 / (X * px) * 100 : null;
+      const d = meApr(p.key, X, 24), w = meApr(p.key, X, 168);
+      return { ...p, me_24h: d && d.apr, me_7d: w && w.apr, me_flat: w && w.flat, me_w: w, est, inRd: !!(o && o.k > 0) };
+    });
+    $("yield-x").textContent = X > 0 ? `${fmtN(X)} sAERO` : "la tua AP, da scrivere nel Radar";
     const val = p => ySort === "name" ? p.name.toLowerCase() : p[ySort];
     rows.sort((a, b) => { const va = val(a), vb = val(b); if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return (va > vb ? 1 : va < vb ? -1 : 0) * yDir; });
     $("yield-count").textContent = `${rows.length} pool`;
@@ -1741,8 +1776,15 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const tr = document.createElement("tr");
       const c0 = document.createElement("td"); c0.append(el("span", "nm", p.name));
       if (p.chain && p.chain !== "Base") c0.append(el("span", "tag", p.chain));
-      if (p.ap < 10000) c0.append(el("span", "kd", "quasi vuoto")); tr.append(c0);
+      if (p.ap < 10000) c0.append(el("span", "kd", "quasi vuoto"));
+      { const w = p.me_w, bits = [];
+        if (w && w.peak >= 0.4 && w.apr > 0) bits.push(`⚡ ${Math.round(w.peak * 100)}% in 6 ore (${when(w.peakAt)})`);
+        if (w && w.vx != null && (w.vx >= 2 || w.vx <= 0.5)) bits.push(w.vx >= 2 ? `voti ${fmtX(w.vx)} in 7 giorni` : `voti ÷${fmtX(1 / w.vx).slice(1)} in 7 giorni`);
+        if (bits.length) c0.append(el("div", "kd", bits.join(" · "))); }
+      tr.append(c0);
       tr.append(el("td", "num", fmtN(p.ap)));
+      for (const k of ["me_24h", "me_7d", "me_flat"]) tr.append(el("td", "num", p[k] == null ? "—" : fmtPct(p[k])));
+      tr.append(el("td", "num" + (p.inRd ? " up" : ""), p.est == null ? "—" : (p.inRd ? "★ " : "") + fmtPct(p.est)));
       for (const k of ["m1000_24h", "m1000_7d", "m1000_30d"]) tr.append(el("td", "num", usd4(p[k])));
       tr.append(el("td", "num", fmtPct(p.apr_7d)));
       tr.append(el("td", "num", p.reco_n_7d ? `${p.reco_n_7d} volte` : p.reco_open ? `in corso (${p.reco_open})` : "—"));
@@ -1751,7 +1793,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       tr.append(el("td", "num " + (r == null ? "muted" : r >= 0.9 ? "up" : r < 0.6 ? "down" : ""), r == null ? "—" : Math.round(r * 100) + "%"));
       tb.append(tr);
     }
-    if (!rows.length) { const tr = document.createElement("tr"); const td = el("td", "muted", "Dati in raccolta."); td.colSpan = 9; tr.append(td); tb.append(tr); }
+    if (!rows.length) { const tr = document.createElement("tr"); const td = el("td", "muted", "Dati in raccolta."); td.colSpan = 13; tr.append(td); tb.append(tr); }
     const days = t.collected_h / 24;
     $("yield-foot").textContent = (days < 30 ? `Le colonne 7g e 30g coprono ${days < 1 ? Math.round(t.collected_h) + " ore" : days.toFixed(1).replace(".", ",") + " giorni"}: la raccolta è iniziata ${when(t.start)}. ` : "") +
       "«Reso se consigliato» è in dollari al giorno per 1000 sAERO, sulle allocazioni chiuse negli ultimi 7 giorni.";
@@ -1823,7 +1865,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   // ---------------------------------------------------------------- Radar sAERO: the old app, on the monitor's data
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } };
-  const RD_DEF = { ap: "235000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false, wk: true };
+  const RD_DEF = { ap: "235000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false, wk: true, pk: true };
   let RD = { ...RD_DEF };
   try { RD = { ...RD_DEF, ...(JSON.parse(lsGet("radar-rd") || "null") || {}) }; } catch (e) {}
   let XS = { keys: new Set(), rules: [], chainsOff: [] };
@@ -1914,8 +1956,12 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   // the monitor; brought to the days of the next 48 hours with the weekday option). Option «Fee al massimo come la
   // media di 7 giorni»; nothing for a pool younger than 3 days
   const wkCap = p => RD.wk && p.wk != null ? p.wk * (RD.sea ? seasonX(p.key, 168) : 1) : Infinity;
+  // fees made in a few hours count less: with a share pk of the 48 hours' fees in the best 6 hours in a row, all up to
+  // 15%, down to 45% from 70% on (the picks with a quarter or more in 6 hours made much less than expected, half above
+  // a half; on 11-15/12/2026, hour by hour, the picks made 4-11% more with it). Option «Sconta le fee fatte in poche ore»
+  const pkFactor = p => RD.pk && p.pk != null ? Math.max(0.45, Math.min(1, 1.15 - p.pk)) : 1;
   // expected in the next 48 hours: those fees plus the scheduled incentives
-  const projected = (p, w) => Math.max(0, p.inc + Math.max(0, Math.min(feeRaw(p, w), wkCap(p))));
+  const projected = (p, w) => Math.max(0, p.inc + Math.max(0, Math.min(feeRaw(p, w), wkCap(p)) * pkFactor(p)));
 
   // votes of the positions being reallocated, per pool: when they move, they leave these pools
   function myVotes() {
@@ -1968,7 +2014,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           bcf: p.bc_f != null ? p.bc_f : null, bce: p.bc_e || null, bca: p.bc_a || null,
           d6: p.d6h || 0, d24: p.d24h || 0, fa: p.free_now_active || 0,
           othf: p.oth_f || null, otho: p.oth_o || 0, othi: p.oth_i || 0, othr: p.oth_r || 0,
-          wk: p.fees48_7d != null ? p.fees48_7d : null };
+          wk: p.fees48_7d != null ? p.fees48_7d : null, pk: p.fees_pk6 != null ? p.fees_pk6 : null };
         q.on = !(XS.keys.has(q.key) || ruleFor(q) || chainOff(q));
         return q;
       });
@@ -2138,7 +2184,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   const rdCal = () => {
     const c = SIM && SIM.calib, f = c && +c.f;
     return f > 0 ? { f: Math.min(1.2, Math.max(0.3, f)), p25: +c.p25 || null, p75: +c.p75 || null, n: c.n || 0, src: c.src }
-      : { f: 0.7, p25: 0.55, p75: 1.0, n: 0, src: "history" };
+      : { f: 0.73, p25: 0.6, p75: 1.15, n: 0, src: "history" };
   };
 
   // the Radar's allocation: 1% slices to the pool that pays most on the next slice, within the options
@@ -2262,6 +2308,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (!DATA) return;
     const list = rdPools(), r = rdAllocate(list), price = rdPrice();
     rdLast = { list, r };
+    if (SIM && shown("yield")) yieldTable(SIM);
     // a big smallest share costs: the same estimates with 10%
     { const h = $("rd-hint"), mA = +RD.minA || 0; let txt = "";
       if (mA > 10 && r.ap > 0 && r.total > 0) {
@@ -2309,7 +2356,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     const used = r.act.filter(o => o.k > 0).sort((a, b) => b.k - a.k);
     $("rd-k48").textContent = r$(r.total);
     { const c = rdCal(), pc = x => Math.round(x * 100) + "%";
-      $("rd-cal").textContent = `Stime già corrette: le allocazioni del radar ${c.src === "sim" ? `degli ultimi 14 giorni (${c.n} nella simulazione)` : "sullo storico dal 17/11 al 15/12"} hanno incassato il ${pc(c.f)} di quanto stimato`
+      $("rd-cal").textContent = `Stime già corrette: le allocazioni del radar ${c.src === "sim" ? `degli ultimi 14 giorni (${c.n} nella simulazione)` : "sullo storico, ora per ora dall'11 al 15/12,"} hanno incassato il ${pc(c.f)} di quanto stimato`
         + (c.p25 && c.p75 ? `, di solito tra il ${pc(c.p25)} e il ${pc(c.p75)}` : "") + ". I pool con l'APR più alto sono anche quelli in cui la stima sbaglia di più."; }
     const per1k = r.ap > 0 ? r.total / r.ap * 1000 : NaN;
     const apr = price > 0 && r.ap > 0 ? r.total / (r.ap * price) * 182.5 * 100 : NaN;
@@ -2359,6 +2406,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           `: se esce, ${exitGain(Math.min(apx.share, 0.99))}.`));
       }
       if (rc.warn) left.append(el("div", "spk", "⚠ Picco: " + rc.warn));
+      { const f = pkFactor(o.p);
+        if (f < 0.995) left.append(el("div", "apx", `⚡ Il ${Math.round(o.p.pk * 100)}% delle fee di 48 ore in 6 ore: contate al ${Math.round(f * 100)}%, un picco di rado si ripete`)); }
       { const raw = feeRaw(o.p, r.w), c = wkCap(o.p);
         if (raw > c * 1.005) left.append(el("div", "apx", `📉 Fee contate come la media degli ultimi 7 giorni: ${r$(c)} invece di ${r$(raw)} in 48 ore` +
           (raw > c * 1.5 ? ". Le ultime 48 ore sono un picco: di rado dura" : ""))); }
@@ -2433,6 +2482,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     $("rd-spk-s").textContent = RD.spk ? "Acceso" : "Spento";
     $("rd-sea-s").textContent = RD.sea ? "Acceso" : "Spento";
     $("rd-wk-s").textContent = RD.wk ? "Acceso" : "Spento";
+    $("rd-pk-s").textContent = RD.pk ? "Acceso" : "Spento";
     { const cut = list.filter(p => p.on && p.wk != null && feeRaw(p, r.w) > p.wk * 1.005), nW = list.filter(p => p.wk != null).length;
       const big = cut.slice().sort((a, b) => (feeRaw(b, r.w) - b.wk) - (feeRaw(a, r.w) - a.wk)).slice(0, 3)
         .map(p => `${p.name} ${r$(feeRaw(p, r.w))} → ${r$(p.wk)}`);
@@ -2876,10 +2926,10 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   function rdOptions() {
     return { cap: +RD.cap || 100, min: +RD.minA || 0, chains_off: XS.chainsOff.slice().sort(), excl: [...XS.keys].sort(),
       rules: XS.rules.slice(), spike: !!RD.spk, spike_k: Math.min(1000, Math.max(0, rdNum(RD.spkK, 0))), trend: +RD.trend || 0, comp: +RD.comp || 0,
-      stable: !!RD.stb, stable_k: Math.min(100, Math.max(1.1, rdNum(RD.stbK, 2))), others: !!RD.oth, week: !!RD.wk };
+      stable: !!RD.stb, stable_k: Math.min(100, Math.max(1.1, rdNum(RD.stbK, 2))), others: !!RD.oth, week: !!RD.wk, peak: !!RD.pk };
   }
   const optsKey = o => JSON.stringify([+o.cap, +o.min, (o.chains_off || []).slice().sort(), (o.excl || []).slice().sort(),
-    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others, o.week !== false]);
+    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others, o.week !== false, o.peak !== false]);
   function optsText(o) {
     const parts = [+o.cap < 100 ? `massimo ${o.cap}% per pool` : "nessun massimo per pool", +o.min ? `minimo ${o.min}%` : "nessun minimo"];
     if ((o.chains_off || []).length) parts.push("senza " + o.chains_off.join(", "));
@@ -2890,6 +2940,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (o.stable) parts.push(`APR instabili scartati (oltre ${String(o.stable_k).replace(".", ",")}× le 48 ore)`);
     if (o.others) parts.push("voti degli altri allocatori previsti");
     parts.push(o.week !== false ? "fee al massimo come la media di 7 giorni" : "senza il tetto della media di 7 giorni");
+    parts.push(o.peak !== false ? "fee fatte in poche ore scontate" : "fee fatte in poche ore contate intere");
     return parts.join(", ");
   }
   let optsRun = false;
@@ -2914,7 +2965,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   };
   rdBind("rd-ap", "ap"); rdBind("rd-price", "price"); rdBind("rd-win", "win", "change"); rdBind("rd-trend", "trend"); rdBind("rd-comp", "comp", "change");
   rdBind("rd-sea", "sea", "change"); rdBind("rd-spk", "spk", "change"); rdBind("rd-spkK", "spkK"); rdBind("rd-stb", "stb", "change"); rdBind("rd-stbK", "stbK"); rdBind("rd-min", "minA", "change"); rdBind("rd-cap", "cap", "change");
-  rdBind("rd-sort", "sortBy", "change"); rdBind("rd-oth", "oth", "change"); rdBind("rd-wk", "wk", "change");
+  rdBind("rd-sort", "sortBy", "change"); rdBind("rd-oth", "oth", "change"); rdBind("rd-wk", "wk", "change"); rdBind("rd-pk", "pk", "change");
   $("rd-saved").value = RD.saved || "";
   $("rd-saved").addEventListener("input", () => { RD.saved = $("rd-saved").value; saveRD(); rdCooldown(); });
   document.querySelectorAll("#rd-mov-seg button").forEach(b => b.addEventListener("click", () => { RD.movH = +b.dataset.h; saveRD(); rdRender(); }));

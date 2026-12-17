@@ -1044,6 +1044,20 @@ def fees_usd(state, key, start, end):
     return sum(v for h, v in fee_hours(state, key).items() if start <= h < end)
 
 
+def fees_peak6(state, key, now):
+    """The share of the pool's fees of the last 48 hours made in its best 6 hours in a row: near 1 for a pool whose
+    48 hours are one burst (WETH/TLOS on 16/12/2026: 72%), near 0.125 for one that trades evenly. The pools the radar
+    picks with a share above a quarter made much less than it expected (half, above a half). None without fees."""
+    hours = fee_hours(state, key)
+    h1 = now - now % HOUR
+    per = [hours.get(h1 - i * HOUR, 0.0) for i in range(47, -1, -1)]
+    tot = sum(per)
+    if tot <= 0:
+        return None
+    best = max(sum(per[i:i + 6]) for i in range(len(per) - 5))
+    return best / tot
+
+
 WEEK_BOOK_DAYS = 4      # whole days fees_week takes from trends' daily book, before the hourly book's last days
 WEEK_MIN_H = 72         # hours of fees a pool needs before fees_week says anything
 

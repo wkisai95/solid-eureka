@@ -26,7 +26,7 @@ PERF_DAYS = 30
 STRATEGIES = {"radar": "Radar"}
 OPTIONS = {}        # the page's options loaded into the simulations (state["options"]), set by main
 DEFAULT_OPTIONS = {"cap": 100, "min": 0, "chains_off": [], "excl": [], "rules": [], "spike": False, "spike_k": 75,
-                   "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False, "week": True}
+                   "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False, "week": True, "peak": True}
 STABLE_WINDOWS = (6, 12, 18, 24)
 KEY_RE = re.compile(r"\d{1,7}:0x[0-9a-f]{40}")
 
@@ -79,6 +79,8 @@ def parse_options(raw):
         o["others"] = bool(raw["others"])
     if "week" in raw:
         o["week"] = bool(raw["week"])
+    if "peak" in raw:
+        o["peak"] = bool(raw["peak"])
     for k, limit in (("chains_off", 20), ("excl", 3000), ("rules", 100)):
         v = raw.get(k)
         if v is not None and (not isinstance(v, list) or len(v) > limit):
@@ -112,6 +114,8 @@ def describe_options(o):
                      f"against the market)")
     if o.get("week", True):
         parts.append("fees at most the pool's average of the last 7 days")
+    if o.get("peak", True):
+        parts.append("fees made in a few hours discounted")
     parts.append(f"radar trend {o['trend']:g}%, competition {o['comp']:g}x")
     if o.get("others"):
         parts.append("votes of the other allocators forecast (others.py) where there is a forecast")
@@ -231,7 +235,7 @@ _INPUTS = {}
 
 def _inputs(state, prices, now, cooldown):
     """Per pool, once per run: fees of 48 and 12 hours, incentives over the next cooldown, fee change, fees of the
-    last 7 days per 48 hours (None for a new pool)."""
+    last 7 days per 48 hours (None for a new pool), share of the 48 hours' fees in the best 6."""
     tag = (id(state), now, cooldown)
     if _INPUTS.get("tag") != tag:
         keys = set(state["fees"]) | set(state.get("acc") or {}) | {p["g"] for p in state["incentives"].values()}
@@ -241,10 +245,17 @@ def _inputs(state, prices, now, cooldown):
                        A.fees_usd(state, k, now - 12 * HOUR, now + HOUR),
                        A.incentive_usd(state, prices, k, now, now + cooldown),
                        A.fee_change(state, k, now)[0],
-                       A.fees_week(state, k, now))
+                       A.fees_week(state, k, now),
+                       A.fees_peak6(state, k, now))
         _INPUTS.clear()
         _INPUTS.update({"tag": tag, "rows": rows})
     return _INPUTS["rows"]
+
+
+def peak_factor(pk):
+    """What the fees of a pool count when a share pk of its 48 hours' fees came in its best 6 hours: all up to 15%,
+    down to 45% from 70% on. On 11-15/12/2026, hour by hour, the radar's picks made 4-11% more with it."""
+    return max(0.45, min(1.0, 1.15 - pk))
 
 
 def candidates(state, prices, now, cooldown, opts=None):
@@ -262,8 +273,8 @@ def candidates(state, prices, now, cooldown, opts=None):
         dm = mk[0] if mk else 0.0
     out, mkt_rev, mkt_ap = {}, 0.0, 0.0
     w = float(opts.get("trend", 0)) / 100
-    week = opts.get("week", True)
-    for k, (f48, f12, inc, d, wk) in rows.items():
+    week, peak = opts.get("week", True), opts.get("peak", True)
+    for k, (f48, f12, inc, d, wk, pk) in rows.items():
         # the fee part follows its 48-hour change as much as the trend weight says; incentives are scheduled
         base = f48 * (1 + w * max(-100.0, min(200.0, d or 0.0)) / 100)
         if k in spiked:
@@ -272,6 +283,9 @@ def candidates(state, prices, now, cooldown, opts=None):
         if week and wk is not None:
             # nor does a burst: the fees count at most as the pool's average of the last 7 days (as on the page)
             base = min(base, wk)
+        if peak and pk is not None:
+            # and fees made in a few hours count less (as on the page: peak_factor)
+            base *= peak_factor(pk)
         rev = max(0.0, base) * cooldown / (48 * HOUR) + inc
         a = float(ap.get(k, 0.0))
         mkt_rev += rev
@@ -370,9 +384,19 @@ def interval_revenue(state, prices, fresh_fees, start, end):
     return rev
 
 
-def _record_market(tr, state, rev, now):
-    hour = str(now - now % HOUR)
+def votes_seen(tr, state):
+    """The votes each pool had over the run just ended: the larger of those read now and at the run before. A relay
+    that leaves a pool and comes back within minutes, caught by one reading, left the pool almost empty for the
+    whole run otherwise, and the run's fees went in full to whoever stayed (USDG/CRCL, 11/12/2026 18:00: 1000 votes
+    made $9.11 there, as much as in the rest of the week). Votes that really leave count from the next run."""
+    prev = tr.get("ap_prev") or {}
     ap = state["ap"]
+    return {k: max(float(ap.get(k, 0.0)), float(prev.get(k, 0.0))) for k in set(ap) | set(prev)}
+
+
+def _record_market(tr, state, rev, now, seen=None):
+    hour = str(now - now % HOUR)
+    ap = seen if seen is not None else state["ap"]
     for k, r in rev.items():
         a = float(ap.get(k, 0.0))
         h = tr["pool_hist"].setdefault(k, {})
@@ -417,6 +441,45 @@ def pool_history(tr, now):
             first = next(i for i, x in enumerate(rev) if x)
             out[k] = [first, rev[first:], ap[first:]]
     return {"generated": now, "t0": t0, "n": HIST_HOURS, "p": out}
+
+
+HTZC = "8453:0x0670af5d474f0ea5c972ca8f704d6a4fc11fce70"     # USDC/HTZc: HTZc read at $21 million since November
+
+
+def repair_history(tr, state, log):
+    """Once: what a marginal 1000 votes made, hour by hour and day by day, back to what the pool's revenue and the
+    votes read at the end of the hour (or the day, and the one before) allow, with room for the moves within it
+    (x1.5 an hour, x3 a day): the readings caught by a relay's passing move (see votes_seen) made some pools look
+    like the best of the week. And USDC/HTZc's revenue before the fee hours put back on 15/12/2026, all made of
+    HTZc's broken price (the pool's measured fees were nil every day)."""
+    done = tr.setdefault("fixed", [])
+    if "p1k-2026-12" not in done:
+        n = 0
+        for book, room in ((tr.get("pool_hist") or {}, 1.5), (tr.get("pool_daily") or {}, 3.0)):
+            for k, h in book.items():
+                prev = None
+                for t in sorted(h, key=int):
+                    v = h[t]
+                    lo = min(v[1], prev) if prev is not None else v[1]
+                    cap = v[0] * 1000 / (lo + 1000) * room
+                    if v[2] > cap + 1e-6:
+                        v[2] = round(cap, 6)
+                        n += 1
+                    prev = v[1]
+        done.append("p1k-2026-12")
+        log(f"tracker: {n} hours or days of a marginal 1000 votes brought back to the pool's revenue and votes")
+    if "htzc-2026-12" not in done:
+        days = ((state.get("trend") or {}).get("f") or {}).get(HTZC) or {}
+        h = (tr.get("pool_hist") or {}).get(HTZC) or {}
+        for t, v in h.items():
+            if int(t) < 1797001200:
+                h[t] = [0.0, v[1], 0.0]
+        d = (tr.get("pool_daily") or {}).get(HTZC) or {}
+        for t, v in d.items():
+            f = float(days.get(t, 0.0))
+            d[t] = [round(f, 4), v[1], round(f * 1000 / (v[1] + 1000), 6)]
+        done.append("htzc-2026-12")
+        log("tracker: USDC/HTZc's revenue made of a broken price taken off its history")
 
 
 def repair_broken_prices(tr, now, log, limit=1e7):
@@ -528,8 +591,9 @@ def accrue(tr, state, prices, fresh_fees, now, cooldown):
     if not last or now <= last:
         return {}
     rev = interval_revenue(state, prices, fresh_fees, last, now)
-    ap = state["ap"]
-    _record_market(tr, state, rev, now)
+    ap = votes_seen(tr, state)
+    tr["ap_prev"] = {k: round(float(v)) for k, v in state["ap"].items() if v}
+    _record_market(tr, state, rev, now, ap)
     dt = now - last
 
     def earned(alloc):
@@ -722,10 +786,10 @@ def _perf(tr, s, now, cooldown, size, aero_usd):
             "saved": saved, "series": series}
 
 
-METHOD_SINCE = 1797359000    # first run of the current estimate (fees at most the 7-day average, 15/12/2026)
+METHOD_SINCE = 1797530400    # first run of the current estimate (7-day ceiling 15/12, peaks discounted 17/12/2026)
 CALIB_DAYS = 14
 CALIB_MIN = 96               # closed allocations of the current estimate before their ratio replaces CALIB_DEFAULT
-CALIB_DEFAULT = (0.70, 0.55, 1.0)    # real / estimate of the radar's allocations on the history 17/11-15/12 (sum, p25, p75)
+CALIB_DEFAULT = (0.73, 0.6, 1.15)    # real / estimate of the radar's allocations, hour by hour 11-15/12 (sum, p25, p75)
 
 
 def calibration(tr, now, s="radar"):
@@ -826,8 +890,17 @@ def summary(tr, state, now, aero_usd, cooldown, latest):
             for label in ("24h", "7d", "30d"):
                 v = row.get(f"m1000_{label}")
                 row[f"apr_{label}"] = apr(v, 1000) if v is not None else None
+            # what the simulation's sAERO all there would have made in 7 days, hour by hour with the pool's votes: a big
+            # position earns little where 1000 votes earn a lot (few votes), and the most in big pools
+            got = sum(v[0] * size / (v[1] + size) for t, v in (tr["pool_hist"].get(k) or {}).items()
+                      if int(t) >= now - 7 * DAY)
+            row["size_usd_7d"] = round(got, 2)
             pools.append(row)
+    # the 150 best for 1000 votes and the 150 best for the simulation's size
+    by_size = sorted(pools, key=lambda r: -r["size_usd_7d"])[:150]
     pools.sort(key=lambda r: -(r.get("m1000_7d") or r.get("m1000_24h") or 0))
+    keep = {r["key"] for r in pools[:150]} | {r["key"] for r in by_size}
+    pools = [r for r in pools if r["key"] in keep]
     # the ranking: the longest window every method has data for
     def best(st):
         p = st["perf"]
@@ -841,4 +914,4 @@ def summary(tr, state, now, aero_usd, cooldown, latest):
             "options": {**opts, "at": OPTIONS.get("at")} if OPTIONS else None,
             "ranking": ranking, "rank_by": rank_by,
             "cooldown_h": round(cooldown / HOUR, 2), "aero_usd": aero_usd, "strategies": strategies,
-            "calib": calibration(tr, now), "pools": pools[:150]}
+            "calib": calibration(tr, now), "pools": pools}
