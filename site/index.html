@@ -553,6 +553,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           <div class="kpi"><div class="v" id="rd-k1k">—</div><div class="k" id="rd-k1k-l">$ per 1.000 voti / 48 ore</div></div>
           <div class="kpi"><div class="v" id="rd-kn">—</div><div class="k">pool usati</div></div>
         </div>
+        <p class="note" id="rd-cal"></p>
+        <p class="warnline" id="rd-hint" hidden></p>
         <div class="strips" id="rd-strips"></div>
         <div class="exits" id="rd-exits"></div>
         <div class="controls"><button type="button" id="rd-use">Usa questa allocazione</button><button type="button" class="ghost" id="rd-watch">Monitora questa allocazione</button><button type="button" class="ghost" id="rd-copy">Copia pesi</button><a href="https://app.aero.xyz" target="_blank" rel="noopener">Apri Aero ↗</a></div>
@@ -1805,6 +1807,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (!r.ok) throw new Error("HTTP " + r.status);
       SIM = await r.json();
       simRender();
+      if (rdLast) rdRender();
     } catch (e) {
       empty($("sim-cards"), "La simulazione parte con il prossimo aggiornamento.");
     }
@@ -2129,6 +2132,15 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     return p.alloc > 0 && gone > 0 ? p.othf * Math.exp(-c * gone / p.alloc) : p.othf;
   }
 
+  // the estimate of the pools the radar picks runs high: they are the best of many noisy figures, and the others'
+  // votes follow them. What its allocations really made of their estimate: from the simulation (tracker.json «calib»:
+  // its allocations of the current estimate closed in the last 14 days) or, until there are enough, from the history
+  const rdCal = () => {
+    const c = SIM && SIM.calib, f = c && +c.f;
+    return f > 0 ? { f: Math.min(1.2, Math.max(0.3, f)), p25: +c.p25 || null, p75: +c.p75 || null, n: c.n || 0, src: c.src }
+      : { f: 0.7, p25: 0.55, p75: 1.0, n: 0, src: "history" };
+  };
+
   // the Radar's allocation: 1% slices to the pool that pays most on the next slice, within the options
   // (apOver: the same allocation for another number of votes, for «Pool da avviare»)
   function rdAllocate(list, apOver) {
@@ -2191,8 +2203,10 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const Rc = best ? p.inc + Math.max(0, R - p.inc) / Math.sqrt(bestErr(p)) : R;
       return { p, R, Rc, A0, fo, A: N && avg > 0 && !fo ? Math.max(Ae, R / (N * avg)) : Ae, k: 0 };
     });
-    const slice = ap / 100;
-    const earn = (o, k) => { const x = k * slice; return x <= 0 ? 0 : o.R * x / (o.A + x); };
+    const slice = ap / 100, cal = rdCal().f;
+    // what you would earn: the estimate times what the radar's allocations really made of theirs (rdCal); the choice
+    // above does not depend on it
+    const earn = (o, k) => { const x = k * slice; return x <= 0 ? 0 : cal * o.R * x / (o.A + x); };
     const pick = (o, k) => { const x = k * slice; return x <= 0 ? 0 : o.Rc * x / (o.A + x); };
     const run = cands => {
       act.forEach(o => o.k = 0);
@@ -2248,6 +2262,17 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (!DATA) return;
     const list = rdPools(), r = rdAllocate(list), price = rdPrice();
     rdLast = { list, r };
+    // a big smallest share costs: the same estimates with 10%
+    { const h = $("rd-hint"), mA = +RD.minA || 0; let txt = "";
+      if (mA > 10 && r.ap > 0 && r.total > 0) {
+        const keep = RD.minA; let alt = null;
+        RD.minA = "10";
+        try { alt = rdAllocate(list); } finally { RD.minA = keep; }
+        if (alt && alt.total > r.total * 1.03)
+          txt = `Con un minimo del 10% per pool la stima sarebbe ${r$(alt.total)} invece di ${r$(r.total)} (+${Math.round((alt.total / r.total - 1) * 100)}%), su ${alt.act.filter(o => o.k > 0).length} pool. `
+            + `Sullo storico dal 17/11 al 15/12 un minimo del 34% ha incassato il 12% in meno del 10% con 349.000 voti, il 15% in meno con 1 milione: con pochi pool i tuoi voti diluiscono di più quelli scelti.`;
+      }
+      h.textContent = txt; h.hidden = !txt; }
     rdHead();
     if (waits("radar", rdRender)) { bootSoon(); return; }      // closed: the estimate stays in its header
     pfRender();
@@ -2283,6 +2308,9 @@ table.rank th { white-space: normal; vertical-align: bottom; }
 
     const used = r.act.filter(o => o.k > 0).sort((a, b) => b.k - a.k);
     $("rd-k48").textContent = r$(r.total);
+    { const c = rdCal(), pc = x => Math.round(x * 100) + "%";
+      $("rd-cal").textContent = `Stime già corrette: le allocazioni del radar ${c.src === "sim" ? `degli ultimi 14 giorni (${c.n} nella simulazione)` : "sullo storico dal 17/11 al 15/12"} hanno incassato il ${pc(c.f)} di quanto stimato`
+        + (c.p25 && c.p75 ? `, di solito tra il ${pc(c.p25)} e il ${pc(c.p75)}` : "") + ". I pool con l'APR più alto sono anche quelli in cui la stima sbaglia di più."; }
     const per1k = r.ap > 0 ? r.total / r.ap * 1000 : NaN;
     const apr = price > 0 && r.ap > 0 ? r.total / (r.ap * price) * 182.5 * 100 : NaN;
     $("rd-k1k").textContent = isFinite(per1k) && r.total > 0 ? f1k(per1k) : "—";
@@ -2733,7 +2761,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const A = gen > m.ts ? Math.max(p.alloc, row[4]) : p.alloc + row[4];   // after you voted, the pool's votes include yours
       tot += A > 0 ? projected(p, w) * row[4] / A : 0;
     }
-    return { tot, found };
+    return { tot: tot * rdCal().f, found };
   }
   let replaceArmed = 0;
   function useAllocation() {

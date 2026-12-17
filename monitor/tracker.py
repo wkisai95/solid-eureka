@@ -722,6 +722,26 @@ def _perf(tr, s, now, cooldown, size, aero_usd):
             "saved": saved, "series": series}
 
 
+METHOD_SINCE = 1797359000    # first run of the current estimate (fees at most the 7-day average, 15/12/2026)
+CALIB_DAYS = 14
+CALIB_MIN = 96               # closed allocations of the current estimate before their ratio replaces CALIB_DEFAULT
+CALIB_DEFAULT = (0.70, 0.55, 1.0)    # real / estimate of the radar's allocations on the history 17/11-15/12 (sum, p25, p75)
+
+
+def calibration(tr, now, s="radar"):
+    """What the radar's allocations really earned of their estimate: the estimate of the pools it picks runs high (the
+    best of many noisy figures, and the others' votes follow them). From the simulation's allocations of the current
+    estimate closed in the last CALIB_DAYS, once there are CALIB_MIN; before, from the history."""
+    cur = [c for c in tr["closed"].get(s, []) if c[0] >= max(METHOD_SINCE, now - CALIB_DAYS * DAY) and c[1] > 0]
+    if len(cur) >= CALIB_MIN:
+        q = sorted(c[2] / c[1] for c in cur)
+        f = sum(c[2] for c in cur) / sum(c[1] for c in cur)
+        return {"f": round(min(1.2, max(0.3, f)), 3), "p25": round(q[len(q) // 4], 3), "p75": round(q[3 * len(q) // 4], 3),
+                "n": len(cur), "src": "sim", "since": METHOD_SINCE}
+    f, p25, p75 = CALIB_DEFAULT
+    return {"f": f, "p25": p25, "p75": p75, "n": len(cur), "src": "history", "since": METHOD_SINCE}
+
+
 def summary(tr, state, now, aero_usd, cooldown, latest):
     size = tr["size"]
     collected_h = (now - tr["start"]) / HOUR
@@ -821,4 +841,4 @@ def summary(tr, state, now, aero_usd, cooldown, latest):
             "options": {**opts, "at": OPTIONS.get("at")} if OPTIONS else None,
             "ranking": ranking, "rank_by": rank_by,
             "cooldown_h": round(cooldown / HOUR, 2), "aero_usd": aero_usd, "strategies": strategies,
-            "pools": pools[:150]}
+            "calib": calibration(tr, now), "pools": pools[:150]}
