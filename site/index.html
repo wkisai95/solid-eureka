@@ -181,6 +181,8 @@ table.stk svg { width: 72px; height: 18px; display: block; }
 .claim .res { font: 600 15px/1.35 var(--f-num); }
 .claim .d { font-size: 12px; color: var(--ink-2); }
 .warnline { color: var(--warn); font-size: 13px; }
+.lessons { margin: 10px 0 12px; padding-left: 18px; font-size: 14px; line-height: 1.5; max-width: 72ch; }
+.lessons li + li { margin-top: 6px; }
 .stat .k { font-size: 12px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
 .stat .v { font: 500 20px/1.2 var(--f-num); }
 .chart { width: 100%; overflow-x: auto; }
@@ -729,6 +731,20 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       <summary><span class="fold-t">Nel dettaglio</span><span class="sub">consiglio di adesso e posizione virtuale</span></summary>
       <div class="fold-body"><div class="cards" id="sim-cards"></div></div>
     </details>
+    </div>
+  </details>
+
+  <details class="panel fold" data-fold="learn">
+    <summary class="panel-head"><h2>Cosa impara il radar</h2><span class="sub" id="learn-sub"></span></summary>
+    <div class="fold-body">
+    <p class="note">Ogni ora il monitor salva i pool che il radar ha pesato per la simulazione, con quello che sapeva di ognuno. Dopo il cooldown guarda quanto hanno reso davvero: da lì vede dove la stima ha sbagliato. Una volta al giorno rifà quei consigli con altre impostazioni della stima e, se una rende stabilmente di più, la adotta un passo alla volta. Le opzioni della simulazione (minimo per pool, concorrenza) restano tue: qui vedi solo cosa avrebbero cambiato.</p>
+    <ul class="lessons" id="learn-lessons"></ul>
+    <div class="tbl"><table class="data">
+      <thead><tr><th>Tetto 7 giorni</th><th>Sconto picchi</th><th class="num">Incassato</th><th class="num">Rispetto ad ora</th><th class="num">1ª metà</th><th class="num">2ª metà</th></tr></thead>
+      <tbody id="learn-table"></tbody></table></div>
+    <div class="tbl"><table class="data">
+      <thead><tr><th>Pool che hanno sbagliato di più (7 giorni)</th><th class="num">Stimato</th><th class="num">Incassato</th><th class="num">Fee</th><th class="num">Incentivi</th><th class="num">Voti</th></tr></thead>
+      <tbody id="learn-worst"></tbody></table></div>
     </div>
   </details>
 
@@ -1831,6 +1847,53 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       : "Nessuna opzione caricata dal Radar: per ora la simulazione non ha limiti per pool. Le carichi dal Radar in cima alla pagina.";
   }
 
+  // «Cosa impara il radar»: the learning book of the monitor, in words and two tables
+  function learnRender() {
+    const L = SIM && SIM.learn, ul = $("learn-lessons"), tb = $("learn-table"), tw = $("learn-worst");
+    if (!ul) return;
+    ul.replaceChildren(); tb.replaceChildren(); tw.replaceChildren();
+    const li = t => ul.append(el("li", "", t)), pc = x => (x >= 0 ? "+" : "") + Math.round(x * 100) + "%";
+    const capT = c => c == null ? "nessuno" : `×${fmtX(c).slice(1)}`, pkT = a => a == null ? "nessuno" : a <= 1 ? "su tutte, in proporzione" : `sopra il ${Math.round((a - 1) * 100)}% in 6 ore`;
+    if (!L) { li("Dati in raccolta."); $("learn-sub").textContent = ""; return; }
+    const f = L.fit || {}, d = f.diag || {}, p = L.params || {};
+    $("learn-sub").textContent = `${fmtN(L.closed)} consigli chiusi, ${fmtN(L.open)} in corso`;
+    li(`Stima di adesso: fee al massimo ${p.cap == null ? "senza tetto" : capT(p.cap) + " la media di 7 giorni"}; ${p.peak == null ? "nessuno sconto delle fee fatte in poche ore" : p.peak <= 1 ? "fee scontate in proporzione alla parte delle 48 ore arrivata nelle 6 ore migliori" : `fee scontate quando più del ${Math.round((p.peak - 1) * 100)}% di quelle di 48 ore arriva in 6 ore`}.`);
+    if (!L.closed) li(`I primi consigli salvati si chiudono dopo il cooldown: le prime lezioni arrivano tra due giorni, il primo confronto delle impostazioni dopo 5 giorni di consigli chiusi.`);
+    if (d.n) {
+      const gap = d.real - d.est, parts = [["fee", d.fees], ["incentivi", d.inc], ["voti", d.votes]].sort((a, b) => a[1] - b[1]);
+      li(`Negli ultimi 7 giorni le allocazioni della simulazione hanno incassato ${r$(d.real)} su ${r$(d.est)} stimati (${Math.round(d.real / Math.max(d.est, 1e-9) * 100)}%).`
+        + (Math.abs(gap) > 1 ? ` La differenza viene da: ${parts.map(([n, v]) => `${n} ${v >= 0 ? "+" : "−"}${r$(Math.abs(v))}`).join(", ")}.` : ""));
+      const [n0, v0] = parts[0], [n2, v2] = parts[2];
+      if (gap < -1 && v0 < gap * 0.3) li(n0 === "voti" ? "L'errore più grande sono i voti: nei pool scelti ne sono arrivati più di quanti la stima ne contava. Le righe sulla concorrenza dicono se metterne in conto di più avrebbe reso."
+        : n0 === "fee" ? "L'errore più grande sono le fee: i pool scelti ne hanno fatte meno di quelle stimate. Il confronto qui sotto dice se un tetto o uno sconto più forte avrebbe reso."
+        : "L'errore più grande sono gli incentivi: ne sono arrivati meno di quelli programmati, o valevano meno.");
+      else if (gap > 1 && v2 > gap * 0.3) li(`Hanno incassato più della stima, soprattutto ${n2 === "voti" ? "perché nei pool scelti i voti sono stati meno del previsto" : n2 === "fee" ? "perché i pool scelti hanno fatto più fee del previsto" : "per incentivi più alti del previsto"}.`);
+    }
+    if (f.n) {
+      const base = f.base || 0, best = (f.table || [])[0];
+      li(`Rifatti ${fmtN(f.n)} consigli degli ultimi ${String(f.days).replace(".", ",")} giorni con ogni impostazione: ` + (f.changed ? `adottata ${capT(p.cap)} / ${pkT(p.peak)}.`
+        : best && base > 0 && best.real > base * 1.005 ? `la migliore (tetto ${capT(best.cap)}, sconto ${pkT(best.peak)}) avrebbe incassato ${pc(best.real / base - 1)}. Il radar cambia un passo alla volta, e solo se il passo rende almeno il 5% in più in tutte e due le metà del periodo, con almeno 5 giorni di consigli: per ora resta com'è.` : "quella di adesso resta la migliore."));
+      for (const h of f.hints || []) if (h.gain != null && Math.abs(h.gain) >= 0.03)
+        li(h.id.startsWith("min") ? `Con un minimo del ${h.min}% per pool (ora ${f.min}%) la simulazione avrebbe incassato ${pc(h.gain)}.` : `Con la concorrenza a ${h.comp} (ora ${f.comp}) la simulazione avrebbe incassato ${pc(h.gain)}.`);
+      for (const r of (f.table || []).slice(0, 8)) {
+        const tr = document.createElement("tr"), cur = r.cap === p.cap && r.peak === p.peak;
+        tr.append(el("td", cur ? "up" : "", capT(r.cap) + (cur ? " ★" : "")), el("td", "", pkT(r.peak)), el("td", "num", r$(r.real)),
+          el("td", "num", base > 0 ? pc(r.real / base - 1) : "—"), el("td", "num", r$(r.h1)), el("td", "num", r$(r.h2)));
+        tb.append(tr);
+      }
+    }
+    for (const c of (L.changes || []).slice(-3).reverse())
+      li(`${when(c[0])}: da ${capT(c[1].cap)} / ${pkT(c[1].peak)} a ${capT(c[2].cap)} / ${pkT(c[2].peak)} (${pc(c[3])} sui consigli rifatti).`);
+    for (const w of (f.worst || [])) {
+      const tr = document.createElement("tr");
+      tr.append(el("td", "", w.name), el("td", "num", r$(w.est)), el("td", "num", r$(w.real)),
+        ...["fees", "inc", "votes"].map(k => el("td", "num" + (w[k] < -0.5 ? " down" : ""), (w[k] >= 0 ? "+" : "−") + r$(Math.abs(w[k])))));
+      tw.append(tr);
+    }
+    if (!tb.children.length) { const tr = document.createElement("tr"), td = el("td", "muted", "Nessun confronto ancora."); td.colSpan = 6; tr.append(td); tb.append(tr); }
+    if (!tw.children.length) { const tr = document.createElement("tr"), td = el("td", "muted", "Nessun consiglio chiuso ancora."); td.colSpan = 6; tr.append(td); tw.append(tr); }
+  }
+
   function simRender() {
     if (!SIM) return;
     rdLoadState(); yieldTable(SIM);
@@ -1849,6 +1912,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (!r.ok) throw new Error("HTTP " + r.status);
       SIM = await r.json();
       simRender();
+      learnRender();
       if (rdLast) rdRender();
     } catch (e) {
       empty($("sim-cards"), "La simulazione parte con il prossimo aggiornamento.");
@@ -1955,11 +2019,17 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   // a burst of fees rarely lasts: they count at most as the pool's average of the last 7 days per 48 hours (wk, from
   // the monitor; brought to the days of the next 48 hours with the weekday option). Option «Fee al massimo come la
   // media di 7 giorni»; nothing for a pool younger than 3 days
-  const wkCap = p => RD.wk && p.wk != null ? p.wk * (RD.sea ? seasonX(p.key, 168) : 1) : Infinity;
+  // the estimate's two settings learned from the radar's own suggestions (tracker.json «learn», learn.py): the
+  // ceiling as a multiple of the 7-day average and the start of the peak discount; null: off
+  const lrnP = () => {
+    const p = SIM && SIM.learn && SIM.learn.params;
+    return { cap: p && "cap" in p ? p.cap : 1, peak: p && "peak" in p ? p.peak : 1.15 };
+  };
+  const wkCap = p => { const c = lrnP().cap; return RD.wk && p.wk != null && c != null ? c * p.wk * (RD.sea ? seasonX(p.key, 168) : 1) : Infinity; };
   // fees made in a few hours count less: with a share pk of the 48 hours' fees in the best 6 hours in a row, all up to
   // 15%, down to 45% from 70% on (the picks with a quarter or more in 6 hours made much less than expected, half above
   // a half; on 11-15/12/2026, hour by hour, the picks made 4-11% more with it). Option «Sconta le fee fatte in poche ore»
-  const pkFactor = p => RD.pk && p.pk != null ? Math.max(0.45, Math.min(1, 1.15 - p.pk)) : 1;
+  const pkFactor = p => { const a = lrnP().peak; return RD.pk && p.pk != null && a != null ? Math.max(0.45, Math.min(1, a - p.pk)) : 1; };
   // expected in the next 48 hours: those fees plus the scheduled incentives
   const projected = (p, w) => Math.max(0, p.inc + Math.max(0, Math.min(feeRaw(p, w), wkCap(p)) * pkFactor(p)));
 

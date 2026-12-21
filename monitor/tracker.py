@@ -252,10 +252,23 @@ def _inputs(state, prices, now, cooldown):
     return _INPUTS["rows"]
 
 
-def peak_factor(pk):
-    """What the fees of a pool count when a share pk of its 48 hours' fees came in its best 6 hours: all up to 15%,
-    down to 45% from 70% on. On 11-15/12/2026, hour by hour, the radar's picks made 4-11% more with it."""
-    return max(0.45, min(1.0, 1.15 - pk))
+LEARN_DEFAULT = {"cap": 1.0, "peak": 1.15}   # the estimate's settings until learn.py has learned better ones
+
+
+def learned(state):
+    """The estimate's settings learned from the radar's own suggestions (learn.py): the ceiling as a multiple of the
+    7-day average and the peak discount's start (None: off)."""
+    p = ((state.get("tracker") or {}).get("learn") or {}).get("params") or {}
+    return {**LEARN_DEFAULT, **p}
+
+
+def peak_factor(pk, a=1.15):
+    """What the fees of a pool count when a share pk of its 48 hours' fees came in its best 6 hours: with a = 1.15,
+    all up to 15%, down to 45% from 70% on (on 11-15/12/2026, hour by hour, the radar's picks made 4-11% more with
+    it). a is learned (learn.py); None: no discount."""
+    if a is None or pk is None:
+        return 1.0
+    return max(0.45, min(1.0, a - pk))
 
 
 def candidates(state, prices, now, cooldown, opts=None):
@@ -274,18 +287,20 @@ def candidates(state, prices, now, cooldown, opts=None):
     out, mkt_rev, mkt_ap = {}, 0.0, 0.0
     w = float(opts.get("trend", 0)) / 100
     week, peak = opts.get("week", True), opts.get("peak", True)
+    lp = learned(state)
     for k, (f48, f12, inc, d, wk, pk) in rows.items():
         # the fee part follows its 48-hour change as much as the trend weight says; incentives are scheduled
         base = f48 * (1 + w * max(-100.0, min(200.0, d or 0.0)) / 100)
         if k in spiked:
             # a spike rarely repeats: fees go back to the 48 hours before, moved like the market; incentives stay
             base = min(base, max(0.0, spiked[k] * (1 + dm / 100)))
-        if week and wk is not None:
-            # nor does a burst: the fees count at most as the pool's average of the last 7 days (as on the page)
-            base = min(base, wk)
+        if week and wk is not None and lp.get("cap") is not None:
+            # nor does a burst: the fees count at most as the pool's average of the last 7 days times the learned
+            # ceiling (as on the page)
+            base = min(base, lp["cap"] * wk)
         if peak and pk is not None:
-            # and fees made in a few hours count less (as on the page: peak_factor)
-            base *= peak_factor(pk)
+            # and fees made in a few hours count less (as on the page: peak_factor, with the learned start)
+            base *= peak_factor(pk, lp.get("peak"))
         rev = max(0.0, base) * cooldown / (48 * HOUR) + inc
         a = float(ap.get(k, 0.0))
         mkt_rev += rev

@@ -305,6 +305,26 @@ ore, negli ultimi 7 giorni e dall'inizio, con il confronto tra incassato e previ
 che si sposta solo a fine cooldown. I risultati sono in `tracker.json` sul ramo `data` e nella pagina. La raccolta non
 si azzera mai da sola né da un tasto.
 
+## Cosa impara il radar
+
+Ogni ora `monitor/learn.py` salva i pool che il radar ha pesato per la posizione della simulazione (i 25 migliori per
+la stima di adesso, i 25 migliori per le sole 48 ore e quelli dell'allocazione), con quello che sapeva di ognuno in
+quel momento: voti, fee di 48 ore, media di 7 giorni, parte delle 48 ore nelle 6 ore migliori, incentivi programmati
+e quanto ci metteva la simulazione. Dopo il cooldown scrive accanto quanto ogni pool ha fatto davvero (fee, incentivi)
+e i voti che ha avuto in media. Ne ricava due cose, nella sezione «Cosa impara il radar»:
+
+- dove la stima ha sbagliato: delle allocazioni della simulazione degli ultimi 7 giorni, quanto della differenza tra
+  stimato e incassato viene dalle fee, dagli incentivi e dai voti, e i pool che hanno sbagliato di più;
+- come stimare meglio: una volta al giorno rifà i consigli degli ultimi 14 giorni con ogni combinazione del tetto (×1;
+  ×1,25; ×1,5 la media di 7 giorni, o nessuno) e dello sconto dei picchi (nessuno, o da 0%, 15%, 30% in 6 ore), con le
+  opzioni della simulazione. Si sposta di un passo alla volta verso la migliore, solo se il passo rende almeno il 5%
+  in più in tutte e due le metà del periodo e con almeno 5 giorni di consigli chiusi: i consigli a un'ora di distanza
+  condividono quasi tutto il cooldown, e pochi giorni sono pochi tentativi davvero diversi. Le impostazioni imparate
+  valgono per la simulazione e per la pagina (`tracker.json` → `learn.params`).
+
+Dice anche cosa avrebbero cambiato le opzioni della simulazione (minimo per pool al 10% o al 5%, concorrenza a 3 o
+spenta), ma non le tocca: sono tue.
+
 «Pool che rendono di più nel tempo» mostra, per i pool migliori sia per 1000 sAERO sia per la dimensione della
 simulazione, quanto avrebbero reso i sAERO del Radar tutti lì («Per te», ora per ora con i voti che il pool aveva,
 da `poolhist.json`), lo stesso senza le 6 ore migliori, la stima del Radar con i voti di adesso (★ se è nella sua

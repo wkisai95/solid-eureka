@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from . import aero as A
 from . import bestchoice as BC
 from . import bootstrap as BS
+from . import learn as LR
 from . import earnings as E
 from . import alerts as N
 from . import big as B
@@ -374,7 +375,12 @@ def run(args):
         status["errors"].append("others: " + traceback.format_exc()[-200:])
         log(f"others failed: {traceback.format_exc()[-600:]}")
     latest_reco = T.snapshot(tr, state, prices, now, params["cooldown"], params["max_gauges"])
+    # the radar learns from its suggestions: keeps them, settles them one cooldown later, tries other settings daily
+    LR.settle(tr, state, prices, now, params["cooldown"])
+    LR.record(tr, state, prices, now, params["cooldown"], latest_reco)
+    LR.fit(tr, state, now, params["cooldown"], params["max_gauges"], log)
     tracker_report = T.summary(tr, state, now, prices.get(aero_key), params["cooldown"], latest_reco)
+    tracker_report["learn"] = LR.summary(tr, state, now)
     log(f"tracker: size {size:,.0f}, " + ", ".join(
         f"{x['id']} {x['usd_total']:.2f} USD in {x['hours']:.1f} h, now {x['now']['pred_47h']:.2f} USD/47h on "
         f"{len(x['now']['pools'])} pools (" + " ".join(f"{c} {pc}%" for c, _, pc in x["now"]["chains"]) + ")"
