@@ -737,10 +737,11 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   <details class="panel fold" data-fold="learn">
     <summary class="panel-head"><h2>Cosa impara il radar</h2><span class="sub" id="learn-sub"></span></summary>
     <div class="fold-body">
-    <p class="note">Ogni ora il monitor salva i pool che il radar ha pesato per la simulazione, con quello che sapeva di ognuno. Dopo il cooldown guarda quanto hanno reso davvero: da lì vede dove la stima ha sbagliato. Una volta al giorno rifà quei consigli con altre impostazioni della stima e, se una rende stabilmente di più, la adotta un passo alla volta. Le opzioni della simulazione (minimo per pool, concorrenza) restano tue: qui vedi solo cosa avrebbero cambiato.</p>
+    <p class="note">Ogni ora il monitor salva i pool che il radar ha pesato per la simulazione, con quello che sapeva di ognuno. Dopo il cooldown guarda quanto hanno reso davvero: da lì vede dove la stima ha sbagliato. Una volta al giorno rifà quei consigli provando tutte le impostazioni del radar (tetto e sconto della stima, concorrenza, minimo e massimo per pool, trend, APR instabile, picchi di volume) e, se una combinazione rende stabilmente di più delle tue, la adotta per la posizione «Radar imparato» della simulazione. Con il tasto la puoi usare anche nel radar.</p>
     <ul class="lessons" id="learn-lessons"></ul>
+    <p><button type="button" class="ghost" id="learn-apply" hidden>Usa queste impostazioni nel radar</button></p>
     <div class="tbl"><table class="data">
-      <thead><tr><th>Tetto 7 giorni</th><th>Sconto picchi</th><th class="num">Incassato</th><th class="num">Rispetto ad ora</th><th class="num">1ª metà</th><th class="num">2ª metà</th></tr></thead>
+      <thead><tr><th>Una impostazione alla volta, dalle tue</th><th>Valore</th><th class="num">Incassato</th></tr></thead>
       <tbody id="learn-table"></tbody></table></div>
     <div class="tbl"><table class="data">
       <thead><tr><th>Pool che hanno sbagliato di più (7 giorni)</th><th class="num">Stimato</th><th class="num">Incassato</th><th class="num">Fee</th><th class="num">Incentivi</th><th class="num">Voti</th></tr></thead>
@@ -1847,50 +1848,64 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       : "Nessuna opzione caricata dal Radar: per ora la simulazione non ha limiti per pool. Le carichi dal Radar in cima alla pagina.";
   }
 
-  // «Cosa impara il radar»: the learning book of the monitor, in words and two tables
+  // «Cosa impara il radar»: the learning book of the monitor (tracker.json «learn», learn.py), in words and two tables
+  const LRN_LABEL = { cap7: "Tetto alla media di 7 giorni", peak_a: "Sconto delle fee fatte in poche ore", comp: "Concorrenza attesa",
+    min: "Minimo per pool", cap: "Massimo per pool", trend: "Peso del trend fee", stable_k: "Scarta i pool con APR instabile", spike_k: "Taglia i picchi di volume" };
+  const lrnVal = (dim, v) => dim === "cap7" ? (v == null ? "nessuno" : `×${fmtX(v).slice(1)}`)
+    : dim === "peak_a" ? (v == null ? "nessuno" : v <= 1 ? "su tutte, in proporzione" : `sopra il ${Math.round((v - 1) * 100)}% in 6 ore`)
+    : dim === "comp" ? (v ? `${String(v).replace(".", ",")}× il mercato` : "nessuna")
+    : dim === "min" || dim === "cap" || dim === "trend" ? `${v}%`
+    : dim === "stable_k" ? (v == null ? "no" : `oltre ×${String(v).replace(".", ",")}`) : (v == null ? "no" : "sì");
+  function applyLearned(b) {
+    const fire = (id, v) => { const e = $(id); if (!e) return; if (e.type === "checkbox") e.checked = !!v; else e.value = String(v);
+      e.dispatchEvent(new Event(e.tagName === "SELECT" || e.type === "checkbox" ? "change" : "input", { bubbles: true })); };
+    fire("rd-comp", b.comp); fire("rd-min", b.min); fire("rd-cap", b.cap); fire("rd-trend", b.trend);
+    fire("rd-stb", b.stable_k != null); if (b.stable_k != null) fire("rd-stbK", b.stable_k);
+    fire("rd-spk", b.spike_k != null); if (b.spike_k != null) fire("rd-spkK", b.spike_k);
+  }
   function learnRender() {
-    const L = SIM && SIM.learn, ul = $("learn-lessons"), tb = $("learn-table"), tw = $("learn-worst");
+    const L = SIM && SIM.learn, ul = $("learn-lessons"), tb = $("learn-table"), tw = $("learn-worst"), btn = $("learn-apply");
     if (!ul) return;
-    ul.replaceChildren(); tb.replaceChildren(); tw.replaceChildren();
-    const li = t => ul.append(el("li", "", t)), pc = x => (x >= 0 ? "+" : "") + Math.round(x * 100) + "%";
-    const capT = c => c == null ? "nessuno" : `×${fmtX(c).slice(1)}`, pkT = a => a == null ? "nessuno" : a <= 1 ? "su tutte, in proporzione" : `sopra il ${Math.round((a - 1) * 100)}% in 6 ore`;
+    ul.replaceChildren(); tb.replaceChildren(); tw.replaceChildren(); btn.hidden = true;
+    const li = t => ul.append(el("li", "", t)), pc = x => (x >= 0 ? "+" : "−") + Math.abs(Math.round(x * 100)) + "%";
     if (!L) { li("Dati in raccolta."); $("learn-sub").textContent = ""; return; }
     const f = L.fit || {}, d = f.diag || {}, p = L.params || {};
     $("learn-sub").textContent = `${fmtN(L.closed)} consigli chiusi, ${fmtN(L.open)} in corso`;
-    li(`Stima di adesso: fee al massimo ${p.cap == null ? "senza tetto" : capT(p.cap) + " la media di 7 giorni"}; ${p.peak == null ? "nessuno sconto delle fee fatte in poche ore" : p.peak <= 1 ? "fee scontate in proporzione alla parte delle 48 ore arrivata nelle 6 ore migliori" : `fee scontate quando più del ${Math.round((p.peak - 1) * 100)}% di quelle di 48 ore arriva in 6 ore`}.`);
-    if (!L.closed) li(`I primi consigli salvati si chiudono dopo il cooldown: le prime lezioni arrivano tra due giorni, il primo confronto delle impostazioni dopo 5 giorni di consigli chiusi.`);
+    li(`Impara per una posizione di ${fmtN(L.size || SIM.size)} sAERO. Stima di adesso: ${lrnVal("cap7", p.cap) === "nessuno" ? "fee senza tetto" : "fee al massimo " + lrnVal("cap7", p.cap) + " la media di 7 giorni"}; sconto delle fee fatte in poche ore: ${lrnVal("peak_a", p.peak)}.`);
+    if (!L.closed) li("I primi consigli salvati si chiudono dopo il cooldown: le prime lezioni arrivano tra due giorni, la prima prova di tutte le impostazioni il giorno dopo, e il radar ne adotta una solo dopo 5 giorni di consigli chiusi.");
     if (d.n) {
       const gap = d.real - d.est, parts = [["fee", d.fees], ["incentivi", d.inc], ["voti", d.votes]].sort((a, b) => a[1] - b[1]);
       li(`Negli ultimi 7 giorni le allocazioni della simulazione hanno incassato ${r$(d.real)} su ${r$(d.est)} stimati (${Math.round(d.real / Math.max(d.est, 1e-9) * 100)}%).`
         + (Math.abs(gap) > 1 ? ` La differenza viene da: ${parts.map(([n, v]) => `${n} ${v >= 0 ? "+" : "−"}${r$(Math.abs(v))}`).join(", ")}.` : ""));
       const [n0, v0] = parts[0], [n2, v2] = parts[2];
-      if (gap < -1 && v0 < gap * 0.3) li(n0 === "voti" ? "L'errore più grande sono i voti: nei pool scelti ne sono arrivati più di quanti la stima ne contava. Le righe sulla concorrenza dicono se metterne in conto di più avrebbe reso."
-        : n0 === "fee" ? "L'errore più grande sono le fee: i pool scelti ne hanno fatte meno di quelle stimate. Il confronto qui sotto dice se un tetto o uno sconto più forte avrebbe reso."
+      if (gap < -1 && v0 < gap * 0.3) li(n0 === "voti" ? "L'errore più grande sono i voti: nei pool scelti ne sono arrivati più di quanti la stima ne contava."
+        : n0 === "fee" ? "L'errore più grande sono le fee: i pool scelti ne hanno fatte meno di quelle stimate."
         : "L'errore più grande sono gli incentivi: ne sono arrivati meno di quelli programmati, o valevano meno.");
       else if (gap > 1 && v2 > gap * 0.3) li(`Hanno incassato più della stima, soprattutto ${n2 === "voti" ? "perché nei pool scelti i voti sono stati meno del previsto" : n2 === "fee" ? "perché i pool scelti hanno fatto più fee del previsto" : "per incentivi più alti del previsto"}.`);
     }
     if (f.n) {
-      const base = f.base || 0, best = (f.table || [])[0];
-      li(`Rifatti ${fmtN(f.n)} consigli degli ultimi ${String(f.days).replace(".", ",")} giorni con ogni impostazione: ` + (f.changed ? `adottata ${capT(p.cap)} / ${pkT(p.peak)}.`
-        : best && base > 0 && best.real > base * 1.005 ? `la migliore (tetto ${capT(best.cap)}, sconto ${pkT(best.peak)}) avrebbe incassato ${pc(best.real / base - 1)}. Il radar cambia un passo alla volta, e solo se il passo rende almeno il 5% in più in tutte e due le metà del periodo, con almeno 5 giorni di consigli: per ora resta com'è.` : "quella di adesso resta la migliore."));
-      for (const h of f.hints || []) if (h.gain != null && Math.abs(h.gain) >= 0.03)
-        li(h.id.startsWith("min") ? `Con un minimo del ${h.min}% per pool (ora ${f.min}%) la simulazione avrebbe incassato ${pc(h.gain)}.` : `Con la concorrenza a ${h.comp} (ora ${f.comp}) la simulazione avrebbe incassato ${pc(h.gain)}.`);
-      for (const r of (f.table || []).slice(0, 8)) {
-        const tr = document.createElement("tr"), cur = r.cap === p.cap && r.peak === p.peak;
-        tr.append(el("td", cur ? "up" : "", capT(r.cap) + (cur ? " ★" : "")), el("td", "", pkT(r.peak)), el("td", "num", r$(r.real)),
-          el("td", "num", base > 0 ? pc(r.real / base - 1) : "—"), el("td", "num", r$(r.h1)), el("td", "num", r$(r.h2)));
+      const ur = f.user_real || 0, br = f.best_real || 0, b = f.best || {}, u = f.user || {};
+      const diff = Object.keys(LRN_LABEL).filter(k => b[k] !== u[k]);
+      li(`Rifatti ${fmtN(f.n)} consigli degli ultimi ${String(f.days).replace(".", ",")} giorni provando ${fmtN(f.tried)} combinazioni di impostazioni, una alla volta dalle tue finché nessuna rende di più. `
+        + (!diff.length ? "Le tue restano le migliori." : `La migliore cambia ${diff.map(k => `${LRN_LABEL[k].toLowerCase()} (${lrnVal(k, u[k])} → ${lrnVal(k, b[k])})`).join(", ")} e avrebbe incassato ${pc(br / Math.max(ur, 1e-9) - 1)} (${pc((f.best_h || [0])[0] / Math.max((f.user_h || [1])[0], 1e-9) - 1)} nella prima metà, ${pc((f.best_h || [0, 0])[1] / Math.max((f.user_h || [1, 1])[1], 1e-9) - 1)} nella seconda).`)
+        + (diff.length ? (f.adopted ? " Adottata per la posizione «Radar imparato» della simulazione e per la stima della pagina." : " Non ancora adottata: serve almeno il 5% in più in tutte e due le metà, con almeno 5 giorni di consigli chiusi.") : ""));
+      if (diff.length) { btn.hidden = false; btn.onclick = () => { applyLearned(b); btn.textContent = "Impostazioni applicate al radar"; }; btn.textContent = "Usa queste impostazioni nel radar"; }
+      const eff = (f.effects || []).slice().sort((a, b) => b[2] - a[2]);
+      for (const [dim, v, g] of eff.slice(0, 6).concat(eff.slice(-3))) {
+        const tr = document.createElement("tr");
+        tr.append(el("td", "", LRN_LABEL[dim]), el("td", "", `${lrnVal(dim, u[dim])} → ${lrnVal(dim, v)}`), el("td", "num " + (g > 0.005 ? "up" : g < -0.005 ? "down" : ""), pc(g)));
         tb.append(tr);
       }
     }
     for (const c of (L.changes || []).slice(-3).reverse())
-      li(`${when(c[0])}: da ${capT(c[1].cap)} / ${pkT(c[1].peak)} a ${capT(c[2].cap)} / ${pkT(c[2].peak)} (${pc(c[3])} sui consigli rifatti).`);
+      li(`${when(c[0])}: adottate nuove impostazioni (${pc(c[3])} sulle tue nei consigli rifatti).`);
     for (const w of (f.worst || [])) {
       const tr = document.createElement("tr");
       tr.append(el("td", "", w.name), el("td", "num", r$(w.est)), el("td", "num", r$(w.real)),
         ...["fees", "inc", "votes"].map(k => el("td", "num" + (w[k] < -0.5 ? " down" : ""), (w[k] >= 0 ? "+" : "−") + r$(Math.abs(w[k])))));
       tw.append(tr);
     }
-    if (!tb.children.length) { const tr = document.createElement("tr"), td = el("td", "muted", "Nessun confronto ancora."); td.colSpan = 6; tr.append(td); tb.append(tr); }
+    if (!tb.children.length) { const tr = document.createElement("tr"), td = el("td", "muted", "Nessuna prova ancora."); td.colSpan = 3; tr.append(td); tb.append(tr); }
     if (!tw.children.length) { const tr = document.createElement("tr"), td = el("td", "muted", "Nessun consiglio chiuso ancora."); td.colSpan = 6; tr.append(td); tw.append(tr); }
   }
 
@@ -1929,7 +1944,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   // ---------------------------------------------------------------- Radar sAERO: the old app, on the monitor's data
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } };
-  const RD_DEF = { ap: "235000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false, wk: true, pk: true };
+  const RD_DEF = { ap: "381000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false, wk: true, pk: true };
   let RD = { ...RD_DEF };
   try { RD = { ...RD_DEF, ...(JSON.parse(lsGet("radar-rd") || "null") || {}) }; } catch (e) {}
   let XS = { keys: new Set(), rules: [], chainsOff: [] };

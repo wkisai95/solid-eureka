@@ -23,7 +23,7 @@ HIST_HOURS = 8 * 24
 DAILY_DAYS = 90
 CLOSED_DAYS = 30
 PERF_DAYS = 30
-STRATEGIES = {"radar": "Radar"}
+STRATEGIES = {"radar": "Radar", "learned": "Radar imparato"}   # the user's options; the best learn.py found
 OPTIONS = {}        # the page's options loaded into the simulations (state["options"]), set by main
 DEFAULT_OPTIONS = {"cap": 100, "min": 0, "chains_off": [], "excl": [], "rules": [], "spike": False, "spike_k": 75,
                    "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False, "week": True, "peak": True}
@@ -262,6 +262,19 @@ def learned(state):
     return {**LEARN_DEFAULT, **p}
 
 
+def strategy_options(tr, s):
+    """The options of a simulated position: «radar» the user's, «learned» the best settings learn.py adopted (the
+    user's until then)."""
+    o = options()
+    b = (tr.get("learn") or {}).get("best") if s == "learned" else None
+    if not b:
+        return o
+    return {**o, "comp": b["comp"], "min": b["min"], "cap": b["cap"], "trend": b["trend"],
+            "stable": b["stable_k"] is not None, "stable_k": b["stable_k"] or 2.0,
+            "spike": b["spike_k"] is not None, "spike_k": b["spike_k"] or 75.0,
+            "cap7": b["cap7"], "peak_a": b["peak_a"]}
+
+
 def peak_factor(pk, a=1.15):
     """What the fees of a pool count when a share pk of its 48 hours' fees came in its best 6 hours: with a = 1.15,
     all up to 15%, down to 45% from 70% on (on 11-15/12/2026, hour by hour, the radar's picks made 4-11% more with
@@ -288,6 +301,8 @@ def candidates(state, prices, now, cooldown, opts=None):
     w = float(opts.get("trend", 0)) / 100
     week, peak = opts.get("week", True), opts.get("peak", True)
     lp = learned(state)
+    if "cap7" in opts:
+        lp = {"cap": opts["cap7"], "peak": opts.get("peak_a")}
     for k, (f48, f12, inc, d, wk, pk) in rows.items():
         # the fee part follows its 48-hour change as much as the trend weight says; incentives are scheduled
         base = f48 * (1 + w * max(-100.0, min(200.0, d or 0.0)) / 100)
@@ -677,9 +692,9 @@ def accrue(tr, state, prices, fresh_fees, now, cooldown):
 def snapshot(tr, state, prices, now, cooldown, max_pools):
     """Records the recommendation of every strategy; the virtual positions rebalance when their cooldown ends."""
     latest = {}
-    opts = options()
     opt_at = int(OPTIONS.get("at") or 0)
     for s in STRATEGIES:
+        opts = strategy_options(tr, s)
         cands = candidates(state, prices, now, cooldown, opts)
         alloc, pred = recommend(cands, tr["size"], max_pools, cap=opts["cap"], min_pct=opts["min"])
         rows = {k: [round(x, 2), round(cands[k][0] * x / (cands[k][1] + x), 6), 0.0] for k, x in alloc.items()}

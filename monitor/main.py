@@ -111,9 +111,18 @@ def routing_targets(state, cfg, chains_cfg):
 
 
 def tracker_settings(state, cfg, log):
-    """Size of the simulation. It starts once and then keeps collecting: nothing in a run resets it."""
+    """Size of the simulation. It starts once and then keeps collecting: nothing in a run resets it. The size comes
+    from the SIM_SIZE secret when set, else from config.json (tracker.size); when it changes the collection goes on
+    with the new size (its APRs stay comparable) and tr["sizes"] keeps when."""
     tr = state.get("tracker")
-    size = (tr or {}).get("size") or float(cfg.get("tracker", {}).get("size", 235_000))
+    want = os.environ.get("SIM_SIZE", "").strip().replace("_", "").replace(".", "").replace(",", "")
+    want = float(want) if want.isdigit() and 1000 <= float(want) <= 1e9 else None
+    want = want or float(cfg.get("tracker", {}).get("size", 235_000))
+    size = (tr or {}).get("size") or want
+    if tr and want and want != float(tr.get("size") or 0):
+        log(f"tracker: size {float(tr['size']):,.0f} -> {want:,.0f} sAERO")
+        tr["size"] = size = want
+        tr.setdefault("sizes", []).append([int(time.time()), size])
     return size, not tr
 
 

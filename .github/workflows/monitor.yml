@@ -90,6 +90,7 @@ jobs:
           MIN_INTERVAL_S: ${{ (github.event_name == 'schedule' || inputs.cycle) && '480' || '0' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           MY_POSITIONS: ${{ secrets.MY_POSITIONS }}
+          SIM_SIZE: ${{ secrets.SIM_SIZE }}
         run: python -m monitor.main --out out
 
       - name: Publish data branch
