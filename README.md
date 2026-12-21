@@ -321,7 +321,7 @@ programmati e quanto ci metteva la simulazione. Dopo il cooldown scrive accanto 
   impostazioni del radar: tetto alla media di 7 giorni (×1; ×1,25; ×1,5; nessuno), sconto delle fee fatte in poche ore
   (nessuno, in proporzione, sopra il 15% o il 30% in 6 ore), concorrenza (nessuna, 2, 3, 5), minimo per pool (0, 5, 10,
   20, 34%), massimo per pool (100, 50, 34%), peso del trend (0, 25, 50%), APR instabile (no, oltre ×2 o ×3) e picchi di
-  volume (sì, no). Tutte insieme sarebbero 23 mila combinazioni: le cerca una alla volta partendo dalle opzioni
+  volume (sì, no). Tutte insieme sarebbero 17 mila combinazioni: le cerca una alla volta partendo dalle opzioni
   caricate nella simulazione, e rifà il giro finché nessuna rende di più. La migliore diventa la posizione «Radar
   imparato» della simulazione, accanto a «Radar» con le tue opzioni, e le sue due impostazioni della stima valgono anche
   per la pagina, solo se rende almeno il 5% più delle tue opzioni in tutte e due le metà del periodo e con almeno 5

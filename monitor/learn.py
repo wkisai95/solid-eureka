@@ -12,7 +12,7 @@ From those suggestions it learns in two ways:
 - which settings earn most: once a day it suggests again, on the last FIT_DAYS, with the settings of the radar
   (ceiling of the 7-day average, discount of the fees made in a few hours, competition, smallest and largest share
   per pool, trend weight, stability check, spike trim), searching them one at a time from the current ones and going
-  round again until nothing earns more (all of them together would be 20 thousand). The best one is adopted for the
+  round again until nothing earns more (all of them together would be 17 thousand). The best one is adopted for the
   simulation's «learned» position, and its two estimate settings for the page, only if it earns at least MIN_GAIN
   more than the user's own options in both halves of the period, over at least MIN_DAYS of suggestions: suggestions
   an hour apart share most of their cooldown, so a few days are only a few independent tries. The page shows it and
