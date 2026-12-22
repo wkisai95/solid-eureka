@@ -192,6 +192,8 @@ def run(args):
                 cs["last_block"] = head - args.max_blocks
             lp = C.read_leaf_params(rpc)
             cs["params"] = {k: v for k, v in lp.items() if v is not None} or cs.get("params", {})
+            if lp.get("local_voting") is not None:
+                log(f"{C.chain_short(cid)}: local voting by operators {'open' if lp['local_voting'] else 'closed'}")
             events = A.fetch_voter_events(rpc, cid, cs, head, ccfg, log, deadline=read_deadline)
         except Exception as e:
             log(f"{C.chain_short(cid)}: read failed: {type(e).__name__}: {str(e)[:300]}")

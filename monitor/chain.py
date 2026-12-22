@@ -150,6 +150,7 @@ S = {k: sel(v) for k, v in {
     "maxGauges": "maxGauges()",
     "factoryRegistry": "FACTORY_REGISTRY()",
     "chainStatus": "chainStatus()",
+    "localVoting": "localVotingEnabled()",
     "incentiveCount": "incentiveCount()",
     "incentive": "incentive(uint256)",
     "isActivated": "isActivated(address)",
@@ -235,7 +236,7 @@ def read_params(rpc):
 def read_leaf_params(rpc):
     """Settings of the LeafVoter of one chain."""
     res = rpc.multicall([(LEAF, S["allocationCooldown"]), (LEAF, S["maxReduction"]), (LEAF, S["maxGauges"]),
-                         (LEAF, S["factoryRegistry"]), (LEAF, S["chainStatus"])])
+                         (LEAF, S["factoryRegistry"]), (LEAF, S["chainStatus"]), (LEAF, S["localVoting"])])
     cooldown = _dec(["uint48"], *res[0])
     max_red = _dec(["uint48"], *res[1])
     max_gauges = _dec(["uint256"], *res[2])
@@ -244,7 +245,9 @@ def read_leaf_params(rpc):
             "max_reduction": int(max_red) if max_red is not None else None,
             "max_gauges": int(max_gauges) if max_gauges else None,
             "factory_registry": _dec_addr(*res[3]),
-            "status": int(status) if status is not None else None}
+            "status": int(status) if status is not None else None,
+            # the operator of a position (Voter.setOperator) can allocate on this chain by itself only when open
+            "local_voting": _dec(["bool"], *res[5]) if len(res) > 5 else None}
 
 
 def read_token_states(rpc, token_ids):
