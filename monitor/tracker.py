@@ -865,6 +865,9 @@ def summary(tr, state, now, aero_usd, cooldown, latest):
         cands = reco.get("cands") or {}
         strategies.append({
             "id": s, "label": label,
+            # for agent/aero_agent.py: the allocation of now as shares of the position, by gauge (chain:gauge)
+            "alloc": {k: round(x / size, 6) for k, x in alloc if x > 0},
+            "alloc_at": now,
             "usd_total": round(v.get("usd", 0.0), 2), "hours": round(hrs, 1),
             "usd_24h": round(gained_since(now - DAY), 2) if curve else None,
             "usd_day": round(day_rate, 2) if day_rate is not None else None,
