@@ -10,9 +10,9 @@ From those suggestions it learns in two ways:
 - where the estimate went wrong: for the allocations it suggested, how much of the gap between estimated and earned
   came from the fees, the incentives and the votes, and which pools missed most;
 - which settings earn most: once a day it suggests again, on the last FIT_DAYS, with the settings of the radar
-  (ceiling of the 7-day average, discount of the fees made in a few hours, competition, smallest and largest share
+  (hours of fees the estimate starts from, ceiling of the 7-day average, discount of the fees made in a few hours, competition, smallest and largest share
   per pool, trend weight, stability check, spike trim), searching them one at a time from the current ones and going
-  round again until nothing earns more (all of them together would be 17 thousand). The best one is adopted for the
+  round again until nothing earns more (all of them together would be 86 thousand). The best one is adopted for the
   simulation's «learned» position, and its two estimate settings for the page, only if it earns at least MIN_GAIN
   more than the user's own options in both halves of the period, over at least MIN_DAYS of suggestions: suggestions
   an hour apart share most of their cooldown, so a few days are only a few independent tries. The page shows it and
@@ -32,8 +32,10 @@ TOP = 25                     # pools kept per suggestion: the best by the curren
 MIN_GAIN = 0.05
 MIN_DAYS = 5.0
 REPLAY_TOP = 20              # pools a replay allocates among: the best 20 for a tenth of the position
-ROW = 11                     # fields of a pool as known when suggested; then fees, incentives and votes it really had
+ROW = 15                     # fields of a pool as known when suggested; then fees, incentives and votes it really had
+OLD_ROW = 11                 # suggestions kept before 22/12/2026 have no fees of 1, 6, 12 and 24 hours: as 48 there
 SPACE = {                    # the values tried for each setting
+    "win": (48.0, 24.0, 12.0, 6.0, 1.0),     # hours of fees the estimate starts from, brought to 48
     "cap7": (1.0, 1.25, 1.5, None),          # fees at most this times the 7-day average (None: no ceiling)
     "peak_a": (None, 1.0, 1.15, 1.3),        # fees x clamp(this - share in the best 6 hours, 0.45, 1)
     "comp": (0.0, 2.0, 3.0, 5.0),            # no pool keeps more than this times the market's yield per vote
@@ -53,14 +55,15 @@ def book(tr):
     L.setdefault("at", 0)
     L.setdefault("changes", [])
     # suggestions kept before the stability, trend and spike fields were added cannot be replayed with them
-    L["open"] = [e for e in L["open"] if e[2] and len(e[2][0]) == ROW]
-    L["closed"] = [e for e in L["closed"] if e[2] and len(e[2][0]) == ROW + 3]
+    L["open"] = [e for e in L["open"] if e[2] and len(e[2][0]) in (ROW, OLD_ROW)]
+    L["closed"] = [e for e in L["closed"] if e[2] and len(e[2][0]) in (ROW + 3, OLD_ROW + 3)]
     return L
 
 
 def user_point(opts, params):
     """The user's options (and the estimate's current settings) as a point of SPACE."""
-    return {"cap7": params.get("cap"), "peak_a": params.get("peak"), "comp": float(opts.get("comp", 0)),
+    return {"win": float(opts.get("win", 48)), "cap7": params.get("cap"), "peak_a": params.get("peak"),
+            "comp": float(opts.get("comp", 0)),
             "min": float(opts.get("min", 0)), "cap": float(opts.get("cap", 100)),
             "trend": float(opts.get("trend", 0)),
             "stable_k": float(opts.get("stable_k", 2)) if opts.get("stable") else None,
@@ -69,7 +72,7 @@ def user_point(opts, params):
 
 def as_options(p):
     """A point of SPACE as the simulation's options (tracker.options keys) and the estimate's settings."""
-    return {"comp": p["comp"], "min": p["min"], "cap": p["cap"], "trend": p["trend"],
+    return {"win": p.get("win", 48.0), "comp": p["comp"], "min": p["min"], "cap": p["cap"], "trend": p["trend"],
             "stable": p["stable_k"] is not None, "stable_k": p["stable_k"] or 2.0,
             "spike": p["spike_k"] is not None, "spike_k": p["spike_k"] or 75.0,
             "cap7": p["cap7"], "peak_a": p["peak_a"]}
@@ -101,7 +104,8 @@ def record(tr, state, prices, now, cooldown, latest):
     dev = {k: abs(math.log(r)) for k, (_n, r) in T.unsteady(state, rows, now, cooldown, 1.000001)[0].items() if r > 0}
     cur, raw, change = {}, {}, {}
     mrev = map_ = cur48 = prev48 = 0.0
-    for k, (f48, _f12, inc, _d, wk, pk) in rows.items():
+    for k, row in rows.items():
+        f48, _f12, inc, _d, wk, pk = row[:6]
         base = f48
         if p.get("cap") is not None and wk is not None:
             base = min(base, p["cap"] * wk)
@@ -122,13 +126,14 @@ def record(tr, state, prices, now, cooldown, latest):
     keep |= {k for k in alloc if k in rows}
     out = []
     for k in keep:
-        f48, _f12, inc, _d, wk, pk = rows[k]
+        f48, f12, inc, _d, wk, pk, f1, f6, f24 = rows[k]
         dd, prev = change[k]
         out.append([k, round(float(ap.get(k, 0.0))), round(f48, 2), None if wk is None else round(wk, 2),
                     None if pk is None else round(pk, 3), round(inc, 2), round(alloc.get(k, 0.0), 2),
                     round(cands[k][1]) if k in cands else round(float(ap.get(k, 0.0))),
                     None if dd is None or dd <= -100 else round(dd, 1), round(prev, 2),
-                    round(dev.get(k, 0.0), 4) if k in dev or _checked(state, k, now) else None])
+                    round(dev.get(k, 0.0), 4) if k in dev or _checked(state, k, now) else None,
+                    round(f1, 2), round(f6, 2), round(f12, 2), round(f24, 2)])
     dm = (cur48 / prev48 - 1) * 100 if prev48 > 0 else 0.0
     L["open"].append([now, round(mrev / map_, 12) if map_ > 0 else 0.0, out, dict(p),
                       float(T.options().get("comp", 0)), round(dm, 2)])
@@ -167,10 +172,18 @@ def settle(tr, state, prices, now, cooldown):
     L["closed"] = [c for c in L["closed"] if c[0] >= cut]
 
 
+def _fees_win(r, win):
+    """The fees of the window win brought to 48 hours, from a kept row (48 hours for rows kept before 22/12)."""
+    if win == 48 or len(r) < ROW:
+        return r[2]
+    f1, f6, f12, f24 = r[11], r[12], r[13], r[14]
+    return {24: f24 * 2, 12: f12 * 4, 6: f6 * 8, 1: f1 * 48}.get(int(win), r[2])
+
+
 def _estimate(r, p, scale, dm):
     """A pool's expected revenue over the cooldown with the settings p, from what was known (row r)."""
-    f48, wk, pk, inc, d, prev = r[2], r[3], r[4], r[5], r[8], r[9]
-    base = f48 * (1 + p["trend"] / 100 * max(-100.0, min(200.0, d or 0.0)) / 100)
+    wk, pk, inc, d, prev = r[3], r[4], r[5], r[8], r[9]
+    base = _fees_win(r, p.get("win", 48.0)) * (1 + p["trend"] / 100 * max(-100.0, min(200.0, d or 0.0)) / 100)
     if p["spike_k"] is not None and d is not None:
         if d > dm + p["spike_k"] / 100 * abs(dm):
             base = min(base, max(0.0, prev * (1 + dm / 100)))
@@ -196,7 +209,7 @@ def _replay(entry, p, size, max_pools, cooldown):
         if p["comp"] > 0 and avg > 0:
             a = max(a, rev / (p["comp"] * avg))
         cands[r[0]] = (rev, a)
-        real[r[0]] = (r[11] + r[12], r[13])
+        real[r[0]] = (r[-3] + r[-2], r[-1])
     s = size / 10
     top = sorted(cands, key=lambda k: -cands[k][0] * s / (cands[k][1] + s))[:REPLAY_TOP]
     cands = {k: cands[k] for k in top}
@@ -222,7 +235,7 @@ def _diagnose(closed, cooldown, since):
             k, f48, wk, pk, inc, a = r[0], r[2], r[3], r[4], r[5], float(r[7])
             base = min(f48, p["cap"] * wk) if p.get("cap") is not None and wk is not None else f48
             fee_est = max(0.0, base) * T.peak_factor(pk, p.get("peak")) * scale
-            fees_r, inc_r, v = r[11], r[12], float(r[13])
+            fees_r, inc_r, v = r[-3], r[-2], float(r[-1])
             sh_e, sh_r = x / (a + x), x / (v + x)
             d = {"est": (fee_est + inc) * sh_e, "real": (fees_r + inc_r) * sh_r, "fees": (fees_r - fee_est) * sh_e,
                  "inc": (inc_r - inc) * sh_e, "votes": (fees_r + inc_r) * (sh_r - sh_e)}

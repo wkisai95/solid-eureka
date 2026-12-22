@@ -54,6 +54,7 @@ RPCS = {8453: ["https://base-rpc.publicnode.com", "https://mainnet.base.org"],
         99901: ["https://rpc.elysium.kinetiq.xyz", "https://elysium-rpc.publicnode.com"]}
 DATA_URL = "https://raw.githubusercontent.com/wkisai95/solid-eureka/data/tracker.json"
 MAX_CHECKPOINTS = 50
+RECHECK = 3600               # a chain free to move is looked at again every hour
 UINT_MAX = 2 ** 256 - 1
 
 CLAIM_PARAMS = "(uint256,uint256,uint256,address,(address,uint256)[],(address,uint256,uint256)[])[]"
@@ -190,10 +191,10 @@ class Agent:
                 say(f"{NAMES[c]}: non leggibile ({e}); resta fuori da questo giro")
         return pos
 
-    def ready_at(self, pos):
-        ends = [ch["last"] + ch["cooldown"] - ch["reduction"] for ch in pos["chains"].values()
-                if ch["power"] > 0 or ch["gauges"]]
-        return max(ends) if ends else 0
+    def ends(self, pos):
+        """When each chain's cooldown ends (0: nothing there, free now)."""
+        return {c: (ch["last"] + ch["cooldown"] - ch["reduction"]) if (ch["power"] > 0 or ch["gauges"]) else 0
+                for c, ch in pos["chains"].items()}
 
     # ---- rewards ----------------------------------------------------------------------------------------------
     def earned(self, tid, pos):
@@ -284,14 +285,21 @@ class Agent:
             out.setdefault(int(c), {})[g.lower()] = int(pos["ap"] * sh)
         return out
 
-    def allocate(self, tid, pos):
+    def allocate(self, tid, pos, ready):
+        """Allocates as the radar says on the chains whose cooldown is over (ready); the others stay as they are."""
         want = self.target(pos)
         have = {c: sum(ch["gauges"].values()) for c, ch in pos["chains"].items()}
         unknown = [c for c in want if c not in pos["chains"]]
         if unknown:
             say("Il radar usa reti che qui non si leggono: " + ", ".join(NAMES.get(c, str(c)) for c in unknown))
             want = {c: g for c, g in want.items() if c not in unknown}
+        locked = {c for c in pos["chains"] if c not in ready}
+        if locked:
+            say("Ancora in cooldown: " + ", ".join(NAMES[c] for c in sorted(locked)) + " (restano come sono)")
         moves = {c for c in set(want) | set(have) if c != BASE and sum(want.get(c, {}).values()) != have.get(c, 0)}
+        if locked & moves:
+            # power cannot leave or reach a chain still in cooldown: there the radar waits
+            moves -= locked
         if moves and not self.cross:
             # without cross-chain moves each chain keeps its power: the radar's choice inside each chain, scaled to it
             say("Il radar sposterebbe potere tra reti (" + ", ".join(NAMES[c] for c in sorted(moves))
@@ -310,8 +318,9 @@ class Agent:
         if self.cross:
             # a chain the radar leaves gets an empty allocation, which gives its power back
             for c in have:
-                if c != BASE and have[c] > 0 and c not in want:
+                if c != BASE and have[c] > 0 and c not in want and c in ready:
                     want[c] = {}
+        want = {c: g for c, g in want.items() if c in ready}
         chain_d, gauge_d, total = [], [], 0
         for c in sorted(want):
             gauges = [[g, a, b""] for g, a in sorted(want[c].items()) if a > 0]
@@ -342,6 +351,8 @@ class Agent:
         if total / 1e18 > self.max_msg_eth:
             say(f"Messaggi tra reti per {total / 1e18:.5f} ETH, sopra MAX_MESSAGE_FEE_ETH: non alloco.")
             return
+        # the rewards are claimed when the allocation changes, right before it
+        self.claim(tid, pos)
         data = cd(SIG["allocate"], ["uint256", CHAIN_DISP, GAUGE_DISP, "address"], [tid, chain_d, gauge_d, self.me])
         self.tx(BASE, VOTER, data, total, "allocazione")
 
@@ -455,14 +466,25 @@ class Agent:
             say("La posizione non è di questo wallet: solo prova.")
             self.send_on = False
         self.convert()
-        ready = self.ready_at(pos)
-        if time.time() < ready and not force:
-            say(f"Cooldown fino alle {time.strftime('%d/%m %H:%M', time.localtime(ready))}: riscuoto e rialloco allora.")
+        ends = self.ends(pos)
+        now = time.time()
+        ready = {c for c, t in ends.items() if force or t <= now}
+        for c, t in sorted(ends.items(), key=lambda x: x[1]):
+            if t > now:
+                say(f"{NAMES[c]}: cooldown fino alle {time.strftime('%d/%m %H:%M', time.localtime(t))}")
+        # each chain moves as soon as its own cooldown is over, and is looked at again every hour while it is free:
+        # it changes only if the radar's allocation there changed (the claim goes right before)
+        last = self.state.get("moved") or {}
+        due = {c for c in ready if now - float(last.get(str(c), 0)) >= RECHECK}
+        if not due and not force:
+            say("Nessuna rete da guardare adesso: le reti libere sono state controllate nell'ultima ora.")
             self.save()
             return
-        self.claim(tid, pos)
         try:
-            self.allocate(tid, pos)
+            self.allocate(tid, pos, due)
+            for c in due:
+                last[str(c)] = now
+            self.state["moved"] = last
         except RuntimeError as e:
             say(f"Allocazione saltata: {e}")
         self.save()

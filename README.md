@@ -318,16 +318,27 @@ programmati e quanto ci metteva la simulazione. Dopo il cooldown scrive accanto 
 - dove la stima ha sbagliato: delle allocazioni della simulazione degli ultimi 7 giorni, quanto della differenza tra
   stimato e incassato viene dalle fee, dagli incentivi e dai voti, e i pool che hanno sbagliato di più;
 - quali impostazioni rendono di più: una volta al giorno rifà i consigli degli ultimi 14 giorni provando tutte le
-  impostazioni del radar: tetto alla media di 7 giorni (×1; ×1,25; ×1,5; nessuno), sconto delle fee fatte in poche ore
+  impostazioni del radar: ore di fee da cui parte la stima (48, 24, 12, 6 o l'ultima ora, portate a 48), tetto alla
+  media di 7 giorni (×1; ×1,25; ×1,5; nessuno), sconto delle fee fatte in poche ore
   (nessuno, in proporzione, sopra il 15% o il 30% in 6 ore), concorrenza (nessuna, 2, 3, 5), minimo per pool (0, 5, 10,
   20, 34%), massimo per pool (100, 50, 34%), peso del trend (0, 25, 50%), APR instabile (no, oltre ×2 o ×3) e picchi di
-  volume (sì, no). Tutte insieme sarebbero 17 mila combinazioni: le cerca una alla volta partendo dalle opzioni
+  volume (sì, no). Tutte insieme sarebbero 86 mila combinazioni: le cerca una alla volta partendo dalle opzioni
   caricate nella simulazione, e rifà il giro finché nessuna rende di più. La migliore diventa la posizione «Radar
   imparato» della simulazione, accanto a «Radar» con le tue opzioni, e le sue due impostazioni della stima valgono anche
   per la pagina, solo se rende almeno il 5% più delle tue opzioni in tutte e due le metà del periodo e con almeno 5
   giorni di consigli chiusi: i consigli a un'ora di distanza condividono quasi tutto il cooldown, e pochi giorni sono
   pochi tentativi davvero diversi. Nella sezione c'è anche l'effetto di ogni impostazione da sola e il tasto «Usa
   queste impostazioni nel radar».
+
+## APR ora per ora
+
+La sezione «APR ora per ora» calcola, per ogni pool con almeno i voti scelti, l'APR di ognuna delle ultime 24 ore
+complete: i ricavi di quell'ora (fee misurate e incentivi) sui voti di quell'ora, da `poolhist.json`. «Per te» lo
+calcola con i sAERO del Radar tutti su quel pool, diluiti dai voti che c'erano; «Per voto» per un voto in più. Si
+ordina per l'ultima ora, le ultime 6 o le ultime 24; ★ segna i pool dell'allocazione del Radar e ogni casella dice
+ricavi, voti e APR di quell'ora. La simulazione e il Radar possono stimare dalle stesse ore (opzione «Calcola
+sull'APR», ora anche per la simulazione), e «Cosa impara il radar» prova ogni giorno quale finestra avrebbe reso di
+più.
 
 «Pool che rendono di più nel tempo» mostra, per i pool migliori sia per 1000 sAERO sia per la dimensione della
 simulazione, quanto avrebbero reso i sAERO del Radar tutti lì («Per te», ora per ora con i voti che il pool aveva,

@@ -26,7 +26,8 @@ PERF_DAYS = 30
 STRATEGIES = {"radar": "Radar", "learned": "Radar imparato"}   # the user's options; the best learn.py found
 OPTIONS = {}        # the page's options loaded into the simulations (state["options"]), set by main
 DEFAULT_OPTIONS = {"cap": 100, "min": 0, "chains_off": [], "excl": [], "rules": [], "spike": False, "spike_k": 75,
-                   "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False, "week": True, "peak": True}
+                   "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False, "week": True, "peak": True,
+                   "win": 48}
 STABLE_WINDOWS = (6, 12, 18, 24)
 KEY_RE = re.compile(r"\d{1,7}:0x[0-9a-f]{40}")
 
@@ -81,6 +82,12 @@ def parse_options(raw):
         o["week"] = bool(raw["week"])
     if "peak" in raw:
         o["peak"] = bool(raw["peak"])
+    if "win" in raw:
+        try:
+            w = int(float(raw["win"]))
+        except (TypeError, ValueError):
+            w = 48
+        o["win"] = w if w in WINDOWS else 48
     for k, limit in (("chains_off", 20), ("excl", 3000), ("rules", 100)):
         v = raw.get(k)
         if v is not None and (not isinstance(v, list) or len(v) > limit):
@@ -116,6 +123,8 @@ def describe_options(o):
         parts.append("fees at most the pool's average of the last 7 days")
     if o.get("peak", True):
         parts.append("fees made in a few hours discounted")
+    if int(o.get("win", 48)) != 48:
+        parts.append(f"fees of the last {int(o['win'])} hours")
     parts.append(f"radar trend {o['trend']:g}%, competition {o['comp']:g}x")
     if o.get("others"):
         parts.append("votes of the other allocators forecast (others.py) where there is a forecast")
@@ -235,7 +244,8 @@ _INPUTS = {}
 
 def _inputs(state, prices, now, cooldown):
     """Per pool, once per run: fees of 48 and 12 hours, incentives over the next cooldown, fee change, fees of the
-    last 7 days per 48 hours (None for a new pool), share of the 48 hours' fees in the best 6."""
+    last 7 days per 48 hours (None for a new pool), share of the 48 hours' fees in the best 6, fees of the last hour,
+    6 hours and 24 hours (the windows the option «win» estimates from)."""
     tag = (id(state), now, cooldown)
     if _INPUTS.get("tag") != tag:
         keys = set(state["fees"]) | set(state.get("acc") or {}) | {p["g"] for p in state["incentives"].values()}
@@ -246,13 +256,23 @@ def _inputs(state, prices, now, cooldown):
                        A.incentive_usd(state, prices, k, now, now + cooldown),
                        A.fee_change(state, k, now)[0],
                        A.fees_week(state, k, now),
-                       A.fees_peak6(state, k, now))
+                       A.fees_peak6(state, k, now),
+                       A.fees_usd(state, k, now - HOUR, now + HOUR),
+                       A.fees_usd(state, k, now - 6 * HOUR, now + HOUR),
+                       A.fees_usd(state, k, now - 24 * HOUR, now + HOUR))
         _INPUTS.clear()
         _INPUTS.update({"tag": tag, "rows": rows})
     return _INPUTS["rows"]
 
 
-LEARN_DEFAULT = {"cap": 1.0, "peak": 1.15}   # the estimate's settings until learn.py has learned better ones
+LEARN_DEFAULT = {"cap": 1.0, "peak": 1.15}
+WINDOWS = (48, 24, 12, 6, 1)   # hours of fees the estimate can start from, brought to 48 (option «win»)
+
+
+def window_fees(row, win):
+    """The fees of the window win brought to 48 hours, from an _inputs row."""
+    f48, f12, f1, f6, f24 = row[0], row[1], row[6], row[7], row[8]
+    return {48: f48, 24: f24 * 2, 12: f12 * 4, 6: f6 * 8, 1: f1 * 48}.get(int(win), f48)   # the estimate's settings until learn.py has learned better ones
 
 
 def learned(state):
@@ -269,7 +289,7 @@ def strategy_options(tr, s):
     b = (tr.get("learn") or {}).get("best") if s == "learned" else None
     if not b:
         return o
-    return {**o, "comp": b["comp"], "min": b["min"], "cap": b["cap"], "trend": b["trend"],
+    return {**o, "comp": b["comp"], "min": b["min"], "cap": b["cap"], "trend": b["trend"], "win": b.get("win", 48),
             "stable": b["stable_k"] is not None, "stable_k": b["stable_k"] or 2.0,
             "spike": b["spike_k"] is not None, "spike_k": b["spike_k"] or 75.0,
             "cap7": b["cap7"], "peak_a": b["peak_a"]}
@@ -299,13 +319,15 @@ def candidates(state, prices, now, cooldown, opts=None):
         dm = mk[0] if mk else 0.0
     out, mkt_rev, mkt_ap = {}, 0.0, 0.0
     w = float(opts.get("trend", 0)) / 100
-    week, peak = opts.get("week", True), opts.get("peak", True)
+    week, peak, win = opts.get("week", True), opts.get("peak", True), int(opts.get("win", 48))
     lp = learned(state)
     if "cap7" in opts:
         lp = {"cap": opts["cap7"], "peak": opts.get("peak_a")}
-    for k, (f48, f12, inc, d, wk, pk) in rows.items():
-        # the fee part follows its 48-hour change as much as the trend weight says; incentives are scheduled
-        base = f48 * (1 + w * max(-100.0, min(200.0, d or 0.0)) / 100)
+    for k, row in rows.items():
+        f48, f12, inc, d, wk, pk = row[:6]
+        # the fee part: the chosen window brought to 48 hours, following its 48-hour change as much as the trend
+        # weight says; incentives are scheduled
+        base = window_fees(row, win) * (1 + w * max(-100.0, min(200.0, d or 0.0)) / 100)
         if k in spiked:
             # a spike rarely repeats: fees go back to the 48 hours before, moved like the market; incentives stay
             base = min(base, max(0.0, spiked[k] * (1 + dm / 100)))

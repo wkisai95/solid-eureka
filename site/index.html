@@ -183,6 +183,8 @@ table.stk svg { width: 72px; height: 18px; display: block; }
 .warnline { color: var(--warn); font-size: 13px; }
 .lessons { margin: 10px 0 12px; padding-left: 18px; font-size: 14px; line-height: 1.5; max-width: 72ch; }
 .lessons li + li { margin-top: 6px; }
+.ctl-row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 10px; font-size: 13px; }
+.heat .hcell { font-size: 11px; padding: 4px 5px; min-width: 30px; cursor: pointer; }
 .stat .k { font-size: 12px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
 .stat .v { font: 500 20px/1.2 var(--f-num); }
 .chart { width: 100%; overflow-x: auto; }
@@ -746,6 +748,20 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     <div class="tbl"><table class="data">
       <thead><tr><th>Pool che hanno sbagliato di più (7 giorni)</th><th class="num">Stimato</th><th class="num">Incassato</th><th class="num">Fee</th><th class="num">Incentivi</th><th class="num">Voti</th></tr></thead>
       <tbody id="learn-worst"></tbody></table></div>
+    </div>
+  </details>
+
+  <details class="panel fold" data-fold="hourly">
+    <summary class="panel-head"><h2>APR ora per ora</h2><span class="sub" id="hr-sub"></span></summary>
+    <div class="fold-body">
+    <p class="note">L'APR di ogni pool in ognuna delle ultime 24 ore complete: i ricavi di quell'ora (fee e incentivi) sui voti di quell'ora. «Per te» lo calcola con i sAERO del Radar tutti su quel pool, diluiti dai voti che c'erano. ★ = nell'allocazione del Radar. Tocca una casella per i numeri di quell'ora.</p>
+    <div class="ctl-row">
+      <label>Calcolo <select id="hr-mode"><option value="me">Per te</option><option value="v">Per voto</option></select></label>
+      <label>Ordina per <select id="hr-sort"><option value="h1">Ultima ora</option><option value="h6">Ultime 6 ore</option><option value="h24">Ultime 24 ore</option></select></label>
+      <label>Voti almeno <select id="hr-min"><option value="0">0</option><option value="10000" selected>10.000</option><option value="100000">100.000</option><option value="1000000">1 milione</option></select></label>
+    </div>
+    <div class="tbl"><table class="data heat"><thead id="hr-head"></thead><tbody id="hr-rows"></tbody></table></div>
+    <p class="note" id="hr-cell"></p>
     </div>
   </details>
 
@@ -1849,9 +1865,9 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   }
 
   // «Cosa impara il radar»: the learning book of the monitor (tracker.json «learn», learn.py), in words and two tables
-  const LRN_LABEL = { cap7: "Tetto alla media di 7 giorni", peak_a: "Sconto delle fee fatte in poche ore", comp: "Concorrenza attesa",
+  const LRN_LABEL = { win: "Ore di fee su cui stimare", cap7: "Tetto alla media di 7 giorni", peak_a: "Sconto delle fee fatte in poche ore", comp: "Concorrenza attesa",
     min: "Minimo per pool", cap: "Massimo per pool", trend: "Peso del trend fee", stable_k: "Scarta i pool con APR instabile", spike_k: "Taglia i picchi di volume" };
-  const lrnVal = (dim, v) => dim === "cap7" ? (v == null ? "nessuno" : `×${fmtX(v).slice(1)}`)
+  const lrnVal = (dim, v) => dim === "win" ? (+v === 1 ? "l'ultima ora" : `${v} ore`) : dim === "cap7" ? (v == null ? "nessuno" : `×${fmtX(v).slice(1)}`)
     : dim === "peak_a" ? (v == null ? "nessuno" : v <= 1 ? "su tutte, in proporzione" : `sopra il ${Math.round((v - 1) * 100)}% in 6 ore`)
     : dim === "comp" ? (v ? `${String(v).replace(".", ",")}× il mercato` : "nessuna")
     : dim === "min" || dim === "cap" || dim === "trend" ? `${v}%`
@@ -1859,6 +1875,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   function applyLearned(b) {
     const fire = (id, v) => { const e = $(id); if (!e) return; if (e.type === "checkbox") e.checked = !!v; else e.value = String(v);
       e.dispatchEvent(new Event(e.tagName === "SELECT" || e.type === "checkbox" ? "change" : "input", { bubbles: true })); };
+    if (b.win != null) fire("rd-win", b.win);
     fire("rd-comp", b.comp); fire("rd-min", b.min); fire("rd-cap", b.cap); fire("rd-trend", b.trend);
     fire("rd-stb", b.stable_k != null); if (b.stable_k != null) fire("rd-stbK", b.stable_k);
     fire("rd-spk", b.spike_k != null); if (b.spike_k != null) fire("rd-spkK", b.spike_k);
@@ -1908,6 +1925,62 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (!tb.children.length) { const tr = document.createElement("tr"), td = el("td", "muted", "Nessuna prova ancora."); td.colSpan = 3; tr.append(td); tb.append(tr); }
     if (!tw.children.length) { const tr = document.createElement("tr"), td = el("td", "muted", "Nessun consiglio chiuso ancora."); td.colSpan = 6; tr.append(td); tw.append(tr); }
   }
+
+  // «APR ora per ora»: every pool's APR in each of the last 24 complete hours, from poolhist.json
+  let hrPH = false;
+  function hourlyRender() {
+    const head = $("hr-head"), tb = $("hr-rows");
+    if (!head) return;
+    if (!PH) {
+      if (!hrPH) { hrPH = true; dataFetch("poolhist.json").then(r => r.ok ? r.json() : null).then(j => { if (j) { PH = j; hourlyRender(); } }).catch(() => {}); }
+      tb.replaceChildren(); const tr = document.createElement("tr"), td = el("td", "muted", "Carico lo storico orario…"); td.colSpan = 30; tr.append(td); tb.append(tr);
+      return;
+    }
+    const px = rdPrice(), rl = rdLast && rdLast.r, X = (rl && rl.ap) || rdNum(RD.ap, 0), me = $("hr-mode").value === "me" && X > 0;
+    const minV = +$("hr-min").value || 0, by = $("hr-sort").value, n = PH.n || 192, t0 = PH.t0 || 0;
+    const names = new Map(((DATA && DATA.pools) || []).map(p => [p.key, p]));
+    const picked = new Set(((rl && rl.act) || []).filter(o => o.k > 0).map(o => o.p.key));
+    const H = 24, lo = n - 1 - H;                     // the last 24 complete hours (the hour in progress is left out)
+    const k = 8760 / (px || 1) * 100;
+    const rows = [];
+    for (const [key, e] of Object.entries(PH.p || {})) {
+      const [first, rev, ap] = e, info = names.get(key), votes = ap[ap.length - 1] || 0;
+      if (votes < minV || !(px > 0)) continue;
+      const cells = [];
+      for (let i = lo; i < n - 1; i++) {
+        const j = i - first, r = j >= 0 && j < rev.length ? rev[j] || 0 : 0, v = j >= 0 && j < ap.length ? ap[j] || 0 : 0;
+        const apr = me ? r * X / (v + X) / X * k : (v > 0 ? r / v * k : null);
+        cells.push({ t: t0 + i * 3600, r, v, apr });
+      }
+      const avg = m => { const xs = cells.slice(-m).filter(c => c.apr != null); return xs.length ? xs.reduce((a, c) => a + c.apr, 0) / m : null; };
+      rows.push({ key, name: info ? `${info.name} · ${info.chain}` : key, votes, cells, h1: avg(1), h6: avg(6), h24: avg(24), star: picked.has(key) });
+    }
+    rows.sort((a, b) => (b[by] ?? -1) - (a[by] ?? -1));
+    const shown = rows.slice(0, 120);
+    const all = shown.flatMap(r => r.cells.map(c => c.apr).filter(x => x > 0)).sort((a, b) => a - b);
+    const top = all.length ? all[Math.floor(all.length * 0.95)] : 1;
+    const hr = document.createElement("tr");
+    hr.append(el("th", "", "Pool"), el("th", "num", "Voti"), el("th", "num", "Ultima ora"), el("th", "num", "6 ore"), el("th", "num", "24 ore"));
+    for (const c of (shown[0] || { cells: [] }).cells) hr.append(el("th", "num hcell", new Date(c.t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit" })));
+    head.replaceChildren(hr);
+    tb.replaceChildren();
+    const short = x => x == null ? "—" : x >= 1000 ? `${(x / 1000).toFixed(1).replace(".", ",")}k` : `${Math.round(x)}`;
+    for (const r of shown) {
+      const tr = document.createElement("tr");
+      tr.append(el("td", r.star ? "up" : "", (r.star ? "★ " : "") + r.name), el("td", "num", fmtN(r.votes)),
+        el("td", "num", r.h1 == null ? "—" : fmtPct(r.h1)), el("td", "num", r.h6 == null ? "—" : fmtPct(r.h6)), el("td", "num", r.h24 == null ? "—" : fmtPct(r.h24)));
+      for (const c of r.cells) {
+        const td = el("td", "num hcell", short(c.apr));
+        if (c.apr > 0) td.style.background = `rgba(34, 160, 90, ${Math.min(0.85, 0.12 + 0.73 * Math.min(1, c.apr / top)).toFixed(2)})`;
+        td.onclick = () => { $("hr-cell").textContent = `${r.name}, ${new Date(c.t * 1000).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}: ricavi ${r$(c.r)}, voti ${fmtN(c.v)}, APR ${c.apr == null ? "—" : fmtPct(c.apr)}${me ? ` con ${fmtN(X)} sAERO` : " per voto"}.`; };
+        tr.append(td);
+      }
+      tb.append(tr);
+    }
+    $("hr-sub").textContent = `${fmtN(rows.length)} pool, ${me ? `per ${fmtN(X)} sAERO` : "per voto"}`;
+  }
+  for (const id of ["hr-mode", "hr-sort", "hr-min"]) $(id).addEventListener("change", hourlyRender);
+  document.querySelector('details[data-fold="hourly"]').addEventListener("toggle", e => { if (e.target.open) hourlyRender(); });
 
   function simRender() {
     if (!SIM) return;
@@ -3011,10 +3084,11 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   function rdOptions() {
     return { cap: +RD.cap || 100, min: +RD.minA || 0, chains_off: XS.chainsOff.slice().sort(), excl: [...XS.keys].sort(),
       rules: XS.rules.slice(), spike: !!RD.spk, spike_k: Math.min(1000, Math.max(0, rdNum(RD.spkK, 0))), trend: +RD.trend || 0, comp: +RD.comp || 0,
-      stable: !!RD.stb, stable_k: Math.min(100, Math.max(1.1, rdNum(RD.stbK, 2))), others: !!RD.oth, week: !!RD.wk, peak: !!RD.pk };
+      stable: !!RD.stb, stable_k: Math.min(100, Math.max(1.1, rdNum(RD.stbK, 2))), others: !!RD.oth, week: !!RD.wk, peak: !!RD.pk,
+      win: [48, 24, 12, 6, 1].includes(+RD.win) ? +RD.win : 48 };
   }
   const optsKey = o => JSON.stringify([+o.cap, +o.min, (o.chains_off || []).slice().sort(), (o.excl || []).slice().sort(),
-    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others, o.week !== false, o.peak !== false]);
+    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others, o.week !== false, o.peak !== false, +(o.win || 48)]);
   function optsText(o) {
     const parts = [+o.cap < 100 ? `massimo ${o.cap}% per pool` : "nessun massimo per pool", +o.min ? `minimo ${o.min}%` : "nessun minimo"];
     if ((o.chains_off || []).length) parts.push("senza " + o.chains_off.join(", "));
@@ -3026,6 +3100,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (o.others) parts.push("voti degli altri allocatori previsti");
     parts.push(o.week !== false ? "fee al massimo come la media di 7 giorni" : "senza il tetto della media di 7 giorni");
     parts.push(o.peak !== false ? "fee fatte in poche ore scontate" : "fee fatte in poche ore contate intere");
+    if (+(o.win || 48) !== 48) parts.push(`stima sulle fee delle ultime ${+o.win === 1 ? "ora" : o.win + " ore"}`);
     return parts.join(", ");
   }
   let optsRun = false;

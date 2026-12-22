@@ -5,9 +5,10 @@ Gestisce una posizione sAERO come suggerisce il radar, dal tuo server. A ogni gi
 1. converte in USDC quello che il wallet dell'agente ha riscosso (KyberSwap su Base, OP, Arbitrum ed Ethereum) e lo
    manda al tuo wallet principale; sulle reti senza aggregatore (Ink, Robinhood, Elysium, Arc) manda i token così come
    sono (`FORWARD_RAW=0` li tiene);
-2. a cooldown finito riscuote i premi di tutte le reti (una transazione su Base, i messaggi verso le altre reti si
-   pagano in ETH su Base) e rialloca la posizione come l'allocazione di adesso della simulazione del radar
-   (`tracker.json`, posizione «Radar imparato» o «Radar»).
+2. ogni rete si muove appena finisce il suo cooldown, e finché è libera la riguarda ogni ora: se l'allocazione di
+   adesso della simulazione del radar (`tracker.json`, posizione «Radar imparato» o «Radar») lì è cambiata, riscuote
+   i premi di tutte le reti (una transazione su Base, i messaggi verso le altre reti si pagano in ETH su Base) e
+   rialloca quella rete. Le reti ancora in cooldown restano come sono.
 
 Senza `--send` è una prova: stampa ogni transazione che invierebbe. Con `--send` ogni transazione viene prima simulata
 dal wallet dell'agente e parte solo se la simulazione passa. L'agente non tocca mai la posizione sAERO (niente
