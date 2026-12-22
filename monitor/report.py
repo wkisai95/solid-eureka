@@ -64,6 +64,13 @@ def positions(state, default_cooldown):
     return out
 
 
+# the wrapped form of each chain's gas coin (None: the gas coin is USDC itself)
+GAS_WRAPPED = {8453: "0x4200000000000000000000000000000000000006", 10: "0x4200000000000000000000000000000000000006",
+               1: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2", 42161: "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+               57073: "0x4200000000000000000000000000000000000006", 4663: "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+               99901: "0xba876237b0f021a6c6d852d6c26e107997cc5e81", 5042: None}
+
+
 def build(state, params, prices, now, cfg, routing_errors=None, status=None):
     cooldown = params["cooldown"]
     aero_usd = prices.get(A.tkey(C.BASE_CHAIN, params["aero"]))
@@ -290,8 +297,10 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
     active_ids = {p[1] for p in pos if p[5]}
     return {
         "generated": now, "cooldown_h": round(cooldown / HOUR, 2), "aero_usd": aero_usd,
-        # ETH on Base, for whoever needs to put gas and message fees in dollars
+        # ETH on Base and each chain's gas coin (through its wrapped token), for whoever needs gas and message fees
+        # in dollars
         "eth_usd": prices.get(A.tkey(C.BASE_CHAIN, "0x4200000000000000000000000000000000000006")),
+        "gas_usd": {str(cid): (1.0 if w is None else prices.get(A.tkey(cid, w))) for cid, w in GAS_WRAPPED.items()},
         "status": status or {}, "routing_errors": routing_errors or {},
         "totals": {"ap_total": round(sum(state["ap"].values())),
                    "ap_base": round(sum(v for k, v in state["ap"].items() if A.chain_of(k) == C.BASE_CHAIN)),
