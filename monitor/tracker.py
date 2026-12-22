@@ -904,6 +904,10 @@ def summary(tr, state, now, aero_usd, cooldown, latest):
             "closed_7d": len(closed),
             "real_vs_pred": round(statistics.median(ratio), 3) if ratio else None,
             "avg_real_47h": round(statistics.mean(c[2] for c in closed), 2) if closed else None,
+            # the method's own forecast, pool by pool: (USD in one cooldown for all its voters, everybody else's votes),
+            # for the pools a position of this size would earn most in, so an allocation can be priced against another
+            "est": {k: [round(r, 2), round(a)] for k, (r, a) in
+                    sorted(cands.items(), key=lambda kv: -kv[1][0] * size / (kv[1][1] + size))[:300]},
             "now": {"pred_47h": round(reco.get("pred", 0.0), 2),
                     "apr": apr(reco.get("pred", 0.0) / (cooldown / DAY), size),
                     "chains": _chain_split(dict(alloc), size),

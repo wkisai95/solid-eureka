@@ -290,6 +290,8 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
     active_ids = {p[1] for p in pos if p[5]}
     return {
         "generated": now, "cooldown_h": round(cooldown / HOUR, 2), "aero_usd": aero_usd,
+        # ETH on Base, for whoever needs to put gas and message fees in dollars
+        "eth_usd": prices.get(A.tkey(C.BASE_CHAIN, "0x4200000000000000000000000000000000000006")),
         "status": status or {}, "routing_errors": routing_errors or {},
         "totals": {"ap_total": round(sum(state["ap"].values())),
                    "ap_base": round(sum(v for k, v in state["ap"].items() if A.chain_of(k) == C.BASE_CHAIN)),
