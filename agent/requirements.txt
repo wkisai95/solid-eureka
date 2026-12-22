@@ -1,3 +1,0 @@
-eth-abi>=5
-eth-hash[pycryptodome]>=0.7
-eth-account>=0.13
