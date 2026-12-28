@@ -26,6 +26,10 @@ EXPLORERS = {
     4663: "https://robinhoodchain.blockscout.com/api",
     5042: "https://arcscan.app/api",
 }
+# the widest eth_getLogs block range the chain's public nodes accept (measured 28/12/2026): where the history of a
+# position would take too many requests, the page does not try the nodes at all
+LOG_SPAN = {8453: 50_000, 10: 10_000, 1: 10_000, 42161: 10_000_000, 57073: 10_000, 4663: 1_000_000, 5042: 100_000,
+            99901: 10_000_000}
 # DefiLlama's names of the chains, for dollar prices at a past time when GeckoTerminal has none
 LLAMA = {8453: "base", 10: "optimism", 42161: "arbitrum", 1: "ethereum", 57073: "ink", 4663: "robinhood",
          5042: "arc", 99901: "elysium"}
@@ -110,6 +114,7 @@ def export(state, cfg, now, aero, aero_usd, log):
         nfpms = sorted(set(nf.values()))
         chains[cid_s] = {"name": C.chain_short(cid), "nfpm": nfpms, "rpcs": list(ccfg.get("rpc") or [])[:6],
                          "explorer": EXPLORERS.get(cid), "llama": LLAMA.get(cid), "gt": MD.GT_NETWORKS.get(cid),
+                         "logspan": LOG_SPAN.get(cid),
                          "from": C.START_BLOCK if cid == C.BASE_CHAIN else (anchors[0][0] if anchors else 0)}
         px = cs.get("lp_px") or {}
         for gauge, g in cl_gauges(state, cid):

@@ -114,6 +114,9 @@ monitor. Il monitor scrive in `lp.json` solo dati pubblici: i position manager (
 ogni rete sono due), i gauge, le pool con token, decimali e prezzo di adesso (`slot0`), le pool basic con il loro gauge, i prezzi dei
 token, gli RPC pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/lp.py`).
 
+- **Cerca in una pool**: scrivi i token (o l'indirizzo della pool) e scegli una delle pool indicizzate dal monitor
+  (concentrate e basic, con i voti e l'indirizzo per distinguerle): la pagina cerca la tua posizione solo lì, in
+  pochi secondi, e dice cosa ha visto (LP nel wallet, nel gauge, movimenti nella storia).
 - **Quali posizioni**: le cerca solo quando lo chiedi («Cerca nuove posizioni», o «Mostra» per un indirizzo mai
   cercato): quelle nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position manager), quelle nel gauge
   (`stakedValues` di ogni gauge), le pool basic dove l'indirizzo ha LP e, dall'explorer, ogni posizione che ha
