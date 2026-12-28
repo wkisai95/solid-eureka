@@ -567,6 +567,7 @@ def refresh_vote_weights(rpc, cid, state, now, log, budget=VW_BUDGET):
                 need.append((0, -last, tid, g, vrm))
             elif now - c[2] > VW_REFRESH:
                 need.append((2, c[2], tid, g, vrm))
+    cs["vw_left"] = max(0, len(need) - budget)
     if not need:
         return
     need.sort(key=lambda x: (x[0], x[1]))
