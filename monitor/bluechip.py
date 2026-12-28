@@ -21,10 +21,15 @@ WETH_BASE = "0x4200000000000000000000000000000000000006"
 CBBTC_BASE = "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf"
 
 
-def _price_map(state, prices=None):
-    if prices is not None:
-        return prices
-    return {k: v[0] for k, v in (state.get("prices") or {}).items() if v and v[0]}
+def _price_map(state, prices=None, max_age=7 * 86400):
+    """Every token's latest price: this run's (a run prices only the tokens it needs), else the state's cache when it
+    is at most a week older than the newest cached price."""
+    cached = state.get("prices") or {}
+    newest = max((v[1] for v in cached.values() if v and len(v) > 1 and v[1]), default=0)
+    px = {k: v[0] for k, v in cached.items()
+          if v and v[0] and (len(v) < 2 or not v[1] or newest - v[1] <= max_age)}
+    px.update({k: v for k, v in (prices or {}).items() if v})
+    return px
 
 
 def family(sym, price, eth, btc):
