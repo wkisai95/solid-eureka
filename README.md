@@ -114,9 +114,13 @@ monitor. Il monitor scrive in `lp.json` solo dati pubblici: i position manager (
 ogni rete sono due), i gauge, le pool con token, decimali e prezzo di adesso (`slot0`), le pool basic con il loro gauge, i prezzi dei
 token, gli RPC pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/lp.py`).
 
-- **Quali posizioni**: quelle nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position manager), quelle nel gauge
-  (`stakedValues` di ogni gauge) e, dall'explorer, ogni posizione che l'indirizzo ha ricevuto, anche chiusa o
-  bruciata (la pool di una bruciata viene dal Mint della pool nella transazione del suo primo deposito).
+- **Quali posizioni**: le cerca solo quando lo chiedi («Cerca nuove posizioni», o «Mostra» per un indirizzo mai
+  cercato): quelle nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position manager), quelle nel gauge
+  (`stakedValues` di ogni gauge), le pool basic dove l'indirizzo ha LP e, dall'explorer, ogni posizione che ha
+  ricevuto, anche chiusa o bruciata (la pool di una bruciata viene dal Mint della pool nella transazione del suo
+  primo deposito). Le posizioni trovate restano sul dispositivo e ogni aggiornamento (all'apertura, ogni 10 minuti,
+  «Aggiorna») legge solo quelle: dov'è ognuna adesso (`ownerOf`: nel wallet, nel gauge, chiusa, passata a un altro),
+  quanto vale, cosa c'è da incassare e i suoi movimenti nuovi.
 - **Pool basic**: la posizione è l'LP dell'indirizzo, nel wallet (`balanceOf` della pool) e nel gauge (`balanceOf`
   del gauge), con la sua quota delle riserve (`metadata`, `totalSupply`). Entra LP quando arriva nel wallet da
   chiunque tranne il gauge, o quando qualcun altro lo mette nel gauge per l'indirizzo (uno zap: `Deposit` con
