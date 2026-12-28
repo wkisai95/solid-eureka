@@ -100,7 +100,16 @@ h2 { font: 600 19px/1.2 var(--f-display); margin: 0; text-wrap: balance; }
 .row .d { grid-column: 1 / -1; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
 .stats { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .stat .d { font-size: 12px; color: var(--ink-2); font-family: var(--f-num); }
-#me-addr { flex: 1 1 260px; font-family: var(--f-num); }
+#me-addr, #lp-addr { flex: 1 1 260px; font-family: var(--f-num); }
+.lp-pos { display: grid; gap: 3px; font: 12px/1.45 var(--f-num); color: var(--ink-2); overflow-wrap: anywhere; }
+#lp-list { display: grid; gap: 12px; }
+.lp-cards { display: grid; gap: 14px 28px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); align-items: start; }
+#lp-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 18px; }
+.lpkv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; font-size: 13px; max-width: 560px; }
+.lpkv .k { color: var(--ink-2); }
+.lpkv .v { font-family: var(--f-num); text-align: right; white-space: nowrap; }
+.lpkv .s { grid-column: 1 / -1; font: 12px/1.35 var(--f-num); color: var(--ink-2); margin: -2px 0 3px; overflow-wrap: anywhere; }
+#lp-state:empty { display: none; }
 .mepos { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
 .stk-chains { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
 .stkc { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
@@ -488,6 +497,21 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     <div class="merank" id="me-rank"></div>
     <div class="chartbox"><div class="chart" id="me-chart"></div></div>
     <div id="me-list"></div>
+    </div>
+  </details>
+
+  <details class="panel fold" data-fold="lp" open id="lp">
+    <summary class="panel-head"><h2>Le tue posizioni di liquidità</h2><span class="sub" id="lp-when"></span></summary>
+    <div class="fold-body">
+    <form class="controls" id="lp-form">
+      <input type="text" id="lp-addr" autocomplete="off" spellcheck="false" placeholder="Indirizzo 0x… (anche più di uno, separati da uno spazio)" aria-label="Indirizzi dei wallet con la liquidità">
+      <button type="submit">Mostra</button>
+      <button type="button" class="ghost" id="lp-again">Aggiorna</button>
+    </form>
+    <p class="note">Le tue posizioni nelle pool concentrate di Aero, nel wallet o nel gauge, su tutte le reti. L'indirizzo resta su questo dispositivo: la pagina chiede ai nodi pubblici e agli explorer delle chain, mai al monitor. Ogni deposito conta al prezzo del suo momento (candele orarie della pool stessa). Un reward che rimetti nella stessa pool entro 48 ore è un nuovo deposito: da lì in poi il suo profitto segue il prezzo della pool. L'impermanent loss confronta il valore di adesso con quello dei token che hai messo, se li avessi tenuti.</p>
+    <div class="note" id="lp-state" aria-live="polite"></div>
+    <div class="stats" id="lp-stats"></div>
+    <div id="lp-list"></div>
     </div>
   </details>
 
@@ -1243,9 +1267,930 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (v && !/^0x[0-9a-fA-F]{40}$/.test(v)) { meErr = "L'indirizzo deve essere 0x seguito da 40 caratteri esadecimali."; ME = null; return meRender(); }
     meAddr = v;
     try { if (v) localStorage.setItem("radar-addr", v); else localStorage.removeItem("radar-addr"); } catch (x) {}
+    try { if (!localStorage.getItem("radar-lp-addr")) $("lp-addr").value = v; } catch (x) {}      // the liquidity follows it
     meRefresh();
   });
   meRefresh();
+
+  // LP-PURE-BEGIN
+  // ABI words, Multicall3, the amounts of a concentrated position and the ledger of a pool: no network here
+  const LPX = (() => {
+    const strip = h => (h || "0x").replace(/^0x/i, "").toLowerCase();
+    const w = x => (typeof x === "bigint" ? x : BigInt(x)).toString(16).padStart(64, "0");
+    const wa = a => strip(a).padStart(64, "0");
+    const at = (h, i) => BigInt("0x" + (strip(h).slice(64 * i, 64 * i + 64) || "0"));
+    const addrAt = (h, i) => "0x" + strip(h).slice(64 * i + 24, 64 * i + 64);
+    const i24 = v => { let x = BigInt(v) & 0xffffffn; if (x >= 0x800000n) x -= 0x1000000n; return Number(x); };
+    const MAX128 = (1n << 128n) - 1n;
+    const S = {
+      balanceOf: "0x70a08231", ownerByIndex: "0x2f745c59", positions: "0x99fbab88", stakedValues: "0x4b937763",
+      earned: "0xd942be03", deferred: "0xba135be9", slot0: "0x3850c7bd", collect: "0xfc6f7865", factory: "0xc45a0155",
+      getPool: "0x28af8d0b", decimals: "0x313ce567", symbol: "0x95d89b41", aggregate3: "0x82ad56cb"
+    };
+    const T = {     // event topics
+      inc: "0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f",
+      dec: "0x26f6a048ee9138f2c0ce266f322cb99228e8d619ae2bff30c67f8dcf9d2377b4",
+      col: "0x40d0efd1a53d60ecbf40971b9daf7dc90178c3aadc7aab1765632738fa8b8f01",
+      transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+      emc: "0x7b6bd720815adbeaaaed4fc759e1a535705901f33709fbb33e62ee9a89427bb1",
+      emd: "0x2ad7173ab987287bf4caa28f7c0e5c78f70563cd51632f7a3f2dc3d25c284efb",
+      pen: "0x84d24bc2eee194c09c5b44197d9c64101dca6178c60ee7544cd3b7016360be87",
+      mint: "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
+    };
+    const call = {
+      balanceOf: a => S.balanceOf + wa(a),
+      ownerByIndex: (a, i) => S.ownerByIndex + wa(a) + w(i),
+      positions: id => S.positions + w(id),
+      stakedValues: a => S.stakedValues + wa(a),
+      earned: (a, ids) => S.earned + wa(a) + w(64) + w(ids.length) + ids.map(w).join(""),
+      deferred: a => S.deferred + wa(a),
+      collect: (id, a) => S.collect + w(id) + wa(a) + w(MAX128) + w(MAX128),
+      getPool: (t0, t1, ts) => S.getPool + wa(t0) + wa(t1) + w(BigInt.asUintN(256, BigInt(ts))),
+      topic: x => "0x" + (typeof x === "string" && /^0x/i.test(x) && x.length === 42 ? wa(x) : w(x))
+    };
+    // Multicall3.aggregate3((address target, bool allowFailure, bytes callData)[]), every call allowed to fail
+    function agg3(calls) {
+      const parts = calls.map(c => {
+        const d = strip(c.data), len = d.length / 2;
+        return wa(c.to) + w(1) + w(96) + w(len) + d.padEnd(Math.ceil(len / 32) * 64, "0");
+      });
+      let off = 32 * parts.length, head = "";
+      for (const p of parts) { head += w(off); off += p.length / 2; }
+      return S.aggregate3 + w(32) + w(parts.length) + head + parts.join("");
+    }
+    // its answer, (bool success, bytes returnData)[] -> [[ok, "0x…"], …]
+    function agg3Out(h) {
+      const s = strip(h), word = i => Number(BigInt("0x" + (s.slice(64 * i, 64 * i + 64) || "0")));
+      const base = word(0) / 32, n = word(base), out = [];
+      for (let k = 0; k < n; k++) {
+        const t = base + 1 + word(base + 1 + k) / 32, b = t + word(t + 1) / 32, len = word(b);
+        out.push([word(t) !== 0, "0x" + s.slice(64 * (b + 1), 64 * (b + 1) + 2 * len)]);
+      }
+      return out;
+    }
+    function uintArr(h) {
+      if (!h || strip(h).length < 128) return [];
+      const o = Number(at(h, 0)) / 32, n = Number(at(h, o));
+      return Array.from({ length: Math.min(n, 1000) }, (_, i) => at(h, o + 1 + i));
+    }
+    function str(h) {      // a string answer, or the bytes32 some old tokens return
+      const s = strip(h);
+      if (!s) return "";
+      let bytes;
+      if (s.length === 64) bytes = s;
+      else { const o = Number(at(h, 0)) / 32, n = Number(at(h, o)); bytes = s.slice(64 * (o + 1), 64 * (o + 1) + 2 * n); }
+      let out = "";
+      for (let i = 0; i + 1 < bytes.length; i += 2) { const c = parseInt(bytes.slice(i, i + 2), 16); if (c) out += String.fromCharCode(c); }
+      return out.replace(/[^\x20-\x7e]/g, "").slice(0, 24);
+    }
+    // positions(tokenId) of the position manager
+    function position(h) {
+      if (!h || strip(h).length < 64 * 12) return null;
+      return { t0: addrAt(h, 2), t1: addrAt(h, 3), ts: i24(at(h, 4)), tl: i24(at(h, 5)), tu: i24(at(h, 6)),
+        L: Number(at(h, 7)), Lb: at(h, 7), owed0: at(h, 10), owed1: at(h, 11) };
+    }
+    // a log of the explorer -> what the page keeps of it: kind, time, block, log index, raw amounts as text
+    const topicAddr = t => "0x" + strip(t).slice(24);
+    function event(l) {
+      const k = Object.keys(T).find(x => T[x] === l.tp[0]);
+      const base = { k, t: l.t, b: l.b, i: l.i };
+      if (k === "inc" || k === "dec") return { ...base, x: l.x, l: at(l.d, 0).toString(), r0: at(l.d, 1).toString(), r1: at(l.d, 2).toString() };
+      if (k === "col") return { ...base, r0: at(l.d, 1).toString(), r1: at(l.d, 2).toString() };
+      if (k === "emc" || k === "emd" || k === "pen") return { ...base, acct: topicAddr(l.tp[1]), ra: at(l.d, 0).toString() };
+      return null;
+    }
+
+    // concentrated liquidity: the sqrt price at a tick, what a position holds at a price, the price a deposit had
+    const sqrtAt = t => Math.pow(1.0001, t / 2);
+    function amounts(L, sp, tl, tu) {        // raw units; sp: sqrt(price of token0 in token1, raw units)
+      const a = sqrtAt(tl), b = sqrtAt(tu);
+      if (!(L > 0)) return [0, 0];
+      if (sp <= a) return [L * (b - a) / (a * b), 0];
+      if (sp >= b) return [0, L * (b - a)];
+      return [L * (b - sp) / (sp * b), L * (sp - a)];
+    }
+    function impliedSqrt(a0, a1, tl, tu) {   // raw amounts of one deposit or withdrawal -> the sqrt price of that moment
+      const a = sqrtAt(tl), b = sqrtAt(tu);
+      if (!(a0 > 0) && !(a1 > 0)) return null;
+      if (!(a0 > 0)) return b;              // only token1: the price was at the top of the range or above
+      if (!(a1 > 0)) return a;
+      const r = a1 / a0, k = r - a * b;
+      return (-k + Math.sqrt(k * k + 4 * b * b * r)) / (2 * b);
+    }
+    // price of token0 in token1 (whole tokens) from a sqrt price in raw units
+    const rel = (sp, d0, d1) => sp * sp * Math.pow(10, d0 - d1);
+
+    // A dollar price at a moment from hourly candles {hour start: [open, close]}: inside the hour from open to close;
+    // a missing hour takes the close before it (up to 12 hours) or the open after it (up to 3 hours).
+    function candleAt(map, t) {
+      if (!map) return null;
+      const h = t - t % 3600, c = map.get(h);
+      if (c) return c[0] + (c[1] - c[0]) * ((t - h) / 3600);
+      for (let k = 1; k <= 12; k++) { const p = map.get(h - 3600 * k); if (p) return p[1]; if (k <= 3) { const n = map.get(h + 3600 * k); if (n) return n[0]; } }
+      return null;
+    }
+
+    // The ledger of one pool: every event of the positions an address has or had in it, in order, with the dollar
+    // prices of their moment; then what they hold now.
+    // A deposit (inc) counts at the prices of its moment. Up to what came out of the same pool in the 48 hours before
+    // it, it is not new money: first the principal taken out of a position (moved: a range reset), then rewards
+    // (reinvested). Everything else is own money. Reinvested and moved deposits are deposits all the same: from then
+    // on they follow the pool's price, and the profit counts them that way.
+    // Collected amounts beyond the principal withdrawn are fees. Emissions count when they are paid or deferred
+    // (EmissionsClaimed, EmissionsDeferred), at the price of AERO at that moment.
+    // now: {p0, p1, pa, v0, v1 (tokens in the liquidity), coll: {id: [token0, token1] collectable}, pend (AERO)}
+    function ledger(events, now, win = 48 * 3600) {
+      const R = { dep: 0, dep0: 0, dep1: 0, own: 0, rei: 0, moved: 0, wd: 0, wd0: 0, wd1: 0, fee: 0, fee0: 0, fee1: 0,
+        em: 0, emAmt: 0, pen: 0, first: 0, last: 0, deposits: 0 };
+      const owed = {}, movedQ = [], rewQ = [];
+      const take = (q, t, want) => {
+        let got = 0;
+        while (q.length && want - got > 1e-9) {
+          const f = q[0];
+          if (f.t < t - win) { q.shift(); continue; }
+          const u = Math.min(f.left, want - got);
+          f.left -= u; got += u;
+          if (f.left <= 1e-9) q.shift();
+        }
+        return got;
+      };
+      const list = events.slice().sort((a, b) => a.b - b.b || a.i - b.i);
+      for (const e of list) {
+        if (!R.first || e.t < R.first) R.first = e.t;
+        R.last = Math.max(R.last, e.t);
+        if (e.k === "inc") {
+          const u = e.a0 * e.p0 + e.a1 * e.p1;
+          R.dep += u; R.dep0 += e.a0; R.dep1 += e.a1; R.deposits++;
+          const mv = take(movedQ, e.t, u), rw = take(rewQ, e.t, u - mv);
+          R.moved += mv; R.rei += rw; R.own += u - mv - rw;
+          e.u = u; e.mv = mv; e.rw = rw;
+        } else if (e.k === "dec") {
+          const u = e.a0 * e.p0 + e.a1 * e.p1;
+          R.wd += u; R.wd0 += e.a0; R.wd1 += e.a1;
+          const o = owed[e.id] || (owed[e.id] = [0, 0]);
+          o[0] += e.a0; o[1] += e.a1;
+          if (u > 0) movedQ.push({ t: e.t, left: u });
+          e.u = u;
+        } else if (e.k === "col") {
+          const o = owed[e.id] || (owed[e.id] = [0, 0]);
+          const q0 = Math.min(e.a0, o[0]), q1 = Math.min(e.a1, o[1]);
+          o[0] -= q0; o[1] -= q1;
+          const f0 = e.a0 - q0, f1 = e.a1 - q1, u = f0 * e.p0 + f1 * e.p1;
+          R.fee += u; R.fee0 += f0; R.fee1 += f1;
+          if (u > 0) rewQ.push({ t: e.t, left: u });
+          e.u = u;
+        } else if (e.k === "emc" || e.k === "emd") {
+          const u = e.amt * e.pa;
+          R.em += u; R.emAmt += e.amt;
+          if (u > 0) rewQ.push({ t: e.t, left: u });
+          e.u = u;
+        } else if (e.k === "pen") R.pen += e.amt;
+      }
+      const { p0, p1, pa } = now;
+      R.v0 = now.v0 || 0; R.v1 = now.v1 || 0;
+      R.value = R.v0 * p0 + R.v1 * p1;
+      // fees waiting in the position manager: what is collectable beyond the principal withdrawn and not collected
+      let f0 = 0, f1 = 0;
+      for (const [id, c] of Object.entries(now.coll || {})) {
+        const o = owed[id] || [0, 0];
+        f0 += Math.max(0, c[0] - o[0]); f1 += Math.max(0, c[1] - o[1]);
+      }
+      R.feeNow0 = f0; R.feeNow1 = f1; R.feeNow = f0 * p0 + f1 * p1;
+      R.pendAmt = now.pend || 0; R.emNow = R.pendAmt * pa;
+      R.hold = (R.dep0 - R.wd0) * p0 + (R.dep1 - R.wd1) * p1;      // the tokens put in (net), held instead
+      R.il = R.value - R.hold;
+      R.ilPct = R.hold > 0 && R.value > 0 ? R.il / R.hold * 100 : null;
+      R.px = R.hold - (R.dep - R.wd);          // what the tokens put in gained or lost in price, held
+      R.pnl = R.value + R.wd - R.dep;          // profit without rewards (= il + px)
+      R.rewards = R.fee + R.feeNow + R.em + R.emNow;
+      R.net = R.pnl + R.rewards;               // profit with rewards
+      R.out = R.wd - R.moved;                  // taken out and not put back in the pool
+      R.roi = R.own > 0 ? R.net / R.own * 100 : null;
+      return R;
+    }
+    // the liquidity a position's stored history adds up to (deposits minus withdrawals)
+    const liqOf = ev => ev.reduce((s, e) => e.k === "inc" ? s + BigInt(e.l || "0") : e.k === "dec" ? s - BigInt(e.l || "0") : s, 0n);
+    return { liqOf, S, T, call, agg3, agg3Out, uintArr, str, position, event, topicAddr, at, addrAt, i24, sqrtAt, amounts, impliedSqrt, rel,
+      candleAt, ledger, strip };
+  })();
+  // LP-PURE-END
+
+  // ---------------------------------------------------------------- Le tue posizioni di liquidità
+  // The positions of one or more addresses in Aero's concentrated pools, on every chain, in the wallet or staked in a
+  // gauge. The page finds them from the device (the addresses never reach the monitor): the public nodes of each chain
+  // say what they hold now and what they have to collect, the chain's explorer gives their history (deposits,
+  // withdrawals, collected fees, emissions), GeckoTerminal's hourly candles of the pool itself the dollar price of
+  // every moment (DefiLlama when it has none). lp.json, from the monitor, gives what is public: position managers,
+  // gauges, pools, tokens, prices, nodes and explorers. The history stays on the device and only what is new is asked.
+  const LP_KEY = "radar-lp-hist", LP_AGAIN = 20 * 60;
+  const LP_STABLE = /^(usdc|usdt|usdt0|usd₮0|dai|usds|usde|usdbc|usdc\.e|crvusd|gho|lusd|frax|frxusd|dola|usd\+|eusd|pyusd|rlusd|usdm|bold|usdg|ausd)$/i;
+  const lpSleep = ms => new Promise(r => setTimeout(r, ms));
+  const lpLoad = () => { try { return JSON.parse(localStorage.getItem(LP_KEY) || "null"); } catch (e) { return null; } };
+  const lpSave = v => { try { localStorage.setItem(LP_KEY, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  let LPJ = null, LPJ_AT = 0, lpRun = 0;
+  const LP = { busy: false, err: "", res: null, note: "" };
+  try { $("lp-addr").value = localStorage.getItem("radar-lp-addr") || meAddr; } catch (e) { $("lp-addr").value = meAddr; }
+  const lpAddrs = () => [...new Set(($("lp-addr").value || "").split(/[\s,;]+/).filter(a => /^0x[0-9a-fA-F]{40}$/.test(a)).map(a => a.toLowerCase()))];
+  const lpName = cid => (LPJ && LPJ.chains[cid] && LPJ.chains[cid].name) || "chain " + cid;
+  const lpNum = v => v == null || v === "" || v === "0x" ? 0 : typeof v === "number" ? v : /^0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10) || 0;
+  const lpAmt = (r, d) => Number(BigInt(r || "0")) / 10 ** d;
+  function lpStatus(text) { const s = $("lp-state"); if (s) { s.textContent = text || ""; s.classList.remove("bad-text"); } }
+
+  async function lpJson(force) {
+    if (LPJ && !force && Date.now() - LPJ_AT < 10 * 60000) return LPJ;
+    const r = await dataFetch("lp.json");
+    if (!r.ok) throw new Error("lp.json: HTTP " + r.status);
+    const j = await r.json();
+    j.byKey = new Map(); j.byGauge = new Map(); j.byPool = new Map(); j.tok = new Map();
+    for (const a of j.pools || []) {
+      const [cid, gauge, pool, ts, t0, t1, d0, d1, s0, s1, sp, , ni] = a;
+      const c = (j.chains || {})[cid] || {};
+      const P = { cid: String(cid), gauge, pool, ts, t0, t1, d0, d1, s0, s1, sp: sp ? Number(BigInt(sp)) / 2 ** 96 : null,
+        nfpm: ni >= 0 ? (c.nfpm || [])[ni] || null : null };
+      j.byGauge.set(P.cid + ":" + gauge, P);
+      j.byPool.set(P.cid + ":" + pool, P);
+      if (P.nfpm) j.byKey.set([P.cid, P.nfpm, t0, t1, ts].join(":"), P);
+      j.tok.set(P.cid + ":" + t0, [d0, s0]); j.tok.set(P.cid + ":" + t1, [d1, s1]);
+    }
+    LPJ = j; LPJ_AT = Date.now();
+    return j;
+  }
+
+  // ---- the chain's public nodes: JSON-RPC batches, through Multicall3 where the chain has it
+  const lpEp = {}, lpMc = {}, MC3 = "0xca11bde05977b3631167028862be2a173976ca11";
+  async function lpRpc(cid, body) {
+    const urls = (LPJ.chains[cid] || {}).rpcs || [];
+    let last = null;
+    for (let k = 0; k < urls.length; k++) {
+      const i = ((lpEp[cid] || 0) + k) % urls.length, ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
+      try {
+        const r = await fetch(urls[i], { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json(), arr = Array.isArray(j) ? j : [j], out = [];
+        for (const x of arr) if (x && x.id != null) out[x.id] = x;
+        for (let n = 0; n < body.length; n++) if (!out[n]) throw new Error((arr[0] && arr[0].error && arr[0].error.message) || "risposta incompleta");
+        if (out.every(x => x.error && !/revert|execution/i.test(x.error.message || ""))) throw new Error(out[0].error.message || "errore del nodo");
+        lpEp[cid] = i;
+        return out;
+      } catch (e) { last = e; } finally { clearTimeout(tm); }
+    }
+    throw new Error(last ? last.message : "nessun nodo pubblico");
+  }
+  async function lpCalls(cid, calls) {           // [{to, data, from?}] -> [hex | null]
+    const out = [];
+    for (let i = 0; i < calls.length; i += 20) {
+      const part = calls.slice(i, i + 20);
+      const res = await lpRpc(cid, part.map((c, k) => ({ jsonrpc: "2.0", id: k, method: "eth_call",
+        params: [c.from ? { from: c.from, to: c.to, data: c.data } : { to: c.to, data: c.data }, "latest"] })));
+      for (const x of res) out.push(!x.error && x.result && x.result !== "0x" ? x.result : null);
+    }
+    return out;
+  }
+  async function lpMulti(cid, calls) {           // [{to, data}] -> [hex | null]
+    const out = [];
+    for (let i = 0; i < calls.length; i += 100) {
+      const part = calls.slice(i, i + 100);
+      if (lpMc[cid] !== false) {
+        let res = null;
+        try { [res] = await lpCalls(cid, [{ to: MC3, data: LPX.agg3(part) }]); } catch (e) { if (lpMc[cid] !== true) throw e; }
+        if (res) { lpMc[cid] = true; for (const [ok, d] of LPX.agg3Out(res)) out.push(ok && d.length > 2 ? d : null); continue; }
+        if (lpMc[cid] !== true) lpMc[cid] = false;
+      }
+      out.push(...await lpCalls(cid, part));
+    }
+    return out;
+  }
+
+  // ---- the chain's explorer (Etherscan-style API), about three requests a second
+  const exNext = {};
+  let exAsked = 0;
+  async function exGet(cid, q) {
+    const base = (LPJ.chains[cid] || {}).explorer;
+    if (!base) throw new Error("explorer non disponibile");
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const now = Date.now(), slot = Math.max(now, exNext[base] || 0);
+      exNext[base] = slot + 350;
+      if (slot > now) await lpSleep(slot - now);
+      exAsked++;
+      if (exAsked % 5 === 0) lpStatus(`Leggo la storia delle posizioni dagli explorer (${exAsked} richieste)…`);
+      let r;
+      try { r = await fetch(base + "?" + new URLSearchParams(q).toString()); }
+      catch (e) { if (attempt < 3) { await lpSleep(1200 * (attempt + 1)); continue; } throw new Error("explorer non raggiungibile"); }
+      if (r.status === 429 || r.status >= 500) { await lpSleep(1500 * (attempt + 1)); continue; }
+      if (!r.ok) throw Object.assign(new Error("explorer HTTP " + r.status), { refused: r.status === 400 || r.status === 422 });
+      const j = await r.json();
+      if (Array.isArray(j.result) && (j.status === "1" || !j.result.length)) return j.result;
+      const m = `${j.message || ""} ${typeof j.result === "string" ? j.result : ""}`.trim();
+      if (/no (records|logs|transactions|result)/i.test(m)) return [];
+      if (/rate|limit|too many|busy|timeout/i.test(m)) { await lpSleep(2000 * (attempt + 1)); continue; }
+      throw Object.assign(new Error("explorer: " + m.slice(0, 100)), { refused: true });
+    }
+    throw new Error("explorer: troppe richieste, riprova tra poco");
+  }
+  async function exLogs(cid, address, topics, from, alt) {      // every log from block 'from' on (inclusive)
+    if (alt && topics[0] == null) {
+      // one request for every kind of event of a position; an explorer that wants topic0 gets one request per kind
+      try { return await exLogs(cid, address, topics, from); }
+      catch (e) {
+        if (!e.refused) throw e;
+        const out = [];
+        for (const t0 of alt) out.push(...await exLogs(cid, address, { ...topics, 0: t0 }, from));
+        return out;
+      }
+    }
+    const keys = Object.keys(topics).map(Number).sort((a, b) => a - b), out = [], seen = new Set();
+    let start = from || 0;
+    for (let page = 0; page < 30; page++) {
+      const q = { module: "logs", action: "getLogs", fromBlock: String(start), toBlock: "latest", address };
+      for (const k of keys) q["topic" + k] = topics[k];
+      for (let j = 0; j + 1 < keys.length; j++) q[`topic${keys[j]}_${keys[j + 1]}_opr`] = "and";
+      const res = await exGet(cid, q);
+      let maxB = start;
+      for (const l of res) {
+        const x = { a: String(l.address || "").toLowerCase(), tp: (l.topics || []).filter(t => t).map(t => String(t).toLowerCase()),
+          d: l.data || "0x", b: lpNum(l.blockNumber), i: lpNum(l.logIndex), t: lpNum(l.timeStamp), x: String(l.transactionHash || "").toLowerCase() };
+        if (address && x.a && x.a !== address) continue;
+        if (seen.has(x.b + ":" + x.i)) continue;
+        seen.add(x.b + ":" + x.i); out.push(x); maxB = Math.max(maxB, x.b);
+      }
+      if (res.length < 1000 || maxB === start) break;
+      start = maxB;
+    }
+    return out;
+  }
+
+  // ---- eth_getLogs on the chain's public nodes: the history when the explorer cannot give it. Some nodes take wide
+  // ranges (Arbitrum's, Robinhood Chain's, Elysium's: millions of blocks); where none does, the history would need
+  // too many requests and the explorer stays the only way.
+  const lpSpan = {};
+  async function rpcLogs(cid, address, topics, from, alt) {
+    const urls = (LPJ.chains[cid] || {}).rpcs || [];
+    const tp = [alt && topics[0] == null ? alt : topics[0] || null, topics[1] || null, topics[2] || null, topics[3] || null];
+    while (tp.length && tp[tp.length - 1] == null) tp.pop();
+    const [hb] = await lpRpc(cid, [{ jsonrpc: "2.0", id: 0, method: "eth_blockNumber", params: [] }]);
+    const head = lpNum(hb.result);
+    if (!head) throw new Error("nodo senza blocco attuale");
+    const SPANS = [10000000, 2000000, 1000000, 500000, 100000, 50000, 10000];
+    const st = lpSpan[cid] || (lpSpan[cid] = { k: 0, url: (lpEp[cid] || 0) });
+    const out = [];
+    let lo = Math.max(0, from || 0), asked = 0;
+    while (lo <= head) {
+      if ((head - lo) / SPANS[st.k] > 80) throw new Error("storia troppo lunga per i nodi pubblici");
+      const hi = Math.min(head, lo + SPANS[st.k] - 1);
+      let got = null, err = "";
+      for (let k = 0; k < urls.length && !got; k++) {
+        const u = (st.url + k) % urls.length;
+        try {
+          const r = await fetch(urls[u], { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "eth_getLogs", params: [{ address, topics: tp, fromBlock: "0x" + lo.toString(16), toBlock: "0x" + hi.toString(16) }] }) });
+          const j = await r.json().catch(() => null);
+          if (j && Array.isArray(j.result)) { got = j.result; st.url = u; }
+          else err = String((j && j.error && j.error.message) || r.status);
+        } catch (e) { err = e.message; }
+      }
+      asked++;
+      if (!got) {
+        if (st.k < SPANS.length - 1 && /range|limit|block|too many|exceed|large|spans|max/i.test(err)) { st.k++; continue; }
+        throw new Error("nodi: " + err.slice(0, 80));
+      }
+      for (const l of got) out.push({ a: String(l.address || "").toLowerCase(), tp: (l.topics || []).map(t => String(t).toLowerCase()), d: l.data || "0x",
+        b: lpNum(l.blockNumber), i: lpNum(l.logIndex), t: lpNum(l.blockTimestamp), x: String(l.transactionHash || "").toLowerCase() });
+      lo = hi + 1;
+    }
+    // the time of each block, when the node does not put it in the logs
+    const need = [...new Set(out.filter(l => !l.t).map(l => l.b))];
+    const tsOf = new Map();
+    for (let i = 0; i < need.length; i += 20) {
+      const part = need.slice(i, i + 20);
+      const res = await lpRpc(cid, part.map((b, k) => ({ jsonrpc: "2.0", id: k, method: "eth_getBlockByNumber", params: ["0x" + b.toString(16), false] })));
+      res.forEach((x, k) => { if (x.result) tsOf.set(part[k], lpNum(x.result.timestamp)); });
+    }
+    for (const l of out) if (!l.t) l.t = tsOf.get(l.b) || 0;
+    return out.filter(l => l.t);
+  }
+
+  // ---- dollar prices of past moments: GeckoTerminal's hourly candles of a pool for one of its tokens; DefiLlama
+  const gtNext = { t: 0, down: 0 }, GTC = new Map();
+  async function gtGet(url) {
+    // the free API allows 30 requests a minute; when it keeps refusing, or cannot be reached, it rests for two minutes
+    // and the prices come from DefiLlama or the movements themselves
+    if (Date.now() < gtNext.down) return null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const now = Date.now(), slot = Math.max(now, gtNext.t);
+      gtNext.t = slot + 2100;
+      if (slot > now) await lpSleep(slot - now);
+      let r;
+      try { r = await fetch(url, { headers: { Accept: "application/json" } }); }
+      catch (e) { gtNext.down = Date.now() + 120000; return null; }
+      if (r.status === 429) { if (attempt) { gtNext.down = Date.now() + 120000; return null; } gtNext.t = Date.now() + 6000; continue; }
+      if (!r.ok) return null;
+      try { return await r.json(); } catch (e) { return null; }
+    }
+    return null;
+  }
+  async function gtSeries(net, pool, token, tss) {
+    const key = `${net}:${pool}:${token}`, have = GTC.get(key) || new Map();
+    GTC.set(key, have);
+    const need = tss.filter(t => LPX.candleAt(have, t) == null);
+    if (!need.length || !net || !pool) return have;
+    let before = Math.max(...need) + 7200;
+    const oldest = Math.min(...need) - 7200;
+    for (let page = 0; page < 6 && before > oldest; page++) {
+      const limit = Math.min(1000, Math.ceil((before - oldest) / 3600) + 1);
+      lpStatus("Leggo i prezzi dei momenti dei movimenti…");
+      const j = await gtGet(`https://api.geckoterminal.com/api/v2/networks/${net}/pools/${pool}/ohlcv/hour?aggregate=1&limit=${limit}&currency=usd&token=${token}&before_timestamp=${before}`);
+      const list = (((j || {}).data || {}).attributes || {}).ohlcv_list || [];
+      let min = before;
+      for (const c of list) { const t = +c[0]; if (+c[4] > 0) have.set(t, [+c[1] || +c[4], +c[4]]); min = Math.min(min, t); }
+      if (list.length < limit) break;
+      before = min;
+    }
+    return have;
+  }
+  async function llamaAt(coins) {            // {"base:0x…": [ts, …]} -> Map("base:0x…" -> [[ts, usd], …])
+    const out = new Map(), pairs = [];
+    for (const [k, tss] of Object.entries(coins)) for (const t of [...new Set(tss)]) pairs.push([k, t]);
+    for (let i = 0; i < pairs.length;) {
+      const part = {};
+      let n = 0;
+      while (i < pairs.length && n < 100 && (Object.keys(part).length < 8 || part[pairs[i][0]])) { (part[pairs[i][0]] = part[pairs[i][0]] || []).push(pairs[i][1]); i++; n++; }
+      try {
+        const r = await fetch("https://coins.llama.fi/batchHistorical?coins=" + encodeURIComponent(JSON.stringify(part)) + "&searchWidth=6h");
+        if (!r.ok) continue;
+        const j = await r.json();
+        for (const [k, v] of Object.entries((j && j.coins) || {})) {
+          const key = k.toLowerCase(), have = out.get(key) || [];
+          for (const p of (v && v.prices) || []) if (+p.price > 0) have.push([+p.timestamp, +p.price]);
+          out.set(key, have);
+        }
+      } catch (e) { /* GeckoTerminal or the fallbacks below */ }
+    }
+    return out;
+  }
+  const llamaNear = (list, t, within = 6 * 3600) => { let best = null; for (const p of list || []) if (Math.abs(p[0] - t) <= within && (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t))) best = p; return best ? best[1] : null; };
+
+  // ---- one chain: which positions the addresses have, had and hold now; then their history from the explorer
+  async function lpChain(cid, addrs, J, hist, doHist, warn) {
+    const C = J.chains[cid], nfpms = C.nfpm || [];
+    const gauges = [...J.byGauge.values()].filter(p => p.cid === cid && p.nfpm);
+    const ids = new Map();
+    const add = (n, id, o) => { const k = n + ":" + id, cur = ids.get(k) || { cid, nfpm: n, id: String(id) }; ids.set(k, Object.assign(cur, o)); };
+    // how many positions each address holds in each position manager, and which it has staked in each gauge
+    const q1 = [];
+    for (const a of addrs) {
+      for (const n of nfpms) q1.push({ to: n, data: LPX.call.balanceOf(a), k: ["bal", a, n] });
+      for (const g of gauges) q1.push({ to: g.gauge, data: LPX.call.stakedValues(a), k: ["stk", a, g] });
+    }
+    const r1 = await lpMulti(cid, q1), q2 = [];
+    q1.forEach((c, i) => {
+      if (c.k[0] === "bal") {
+        const nb = Math.min(200, r1[i] ? Number(LPX.at(r1[i], 0)) : 0);
+        for (let j = 0; j < nb; j++) q2.push({ to: c.k[2], data: LPX.call.ownerByIndex(c.k[1], j), k: c.k });
+      } else if (r1[i]) for (const id of LPX.uintArr(r1[i])) add(c.k[2].nfpm, id, { gauge: c.k[2].gauge, staker: c.k[1] });
+    });
+    if (q2.length) { const r2 = await lpMulti(cid, q2); q2.forEach((c, i) => { if (r2[i]) add(c.k[2], LPX.at(r2[i], 0), { owner: c.k[1] }); }); }
+    // the positions they ever received (mints included) and the gauges those came back from, from the explorer, or
+    // from the chain's nodes when there is no explorer or it does not answer
+    let viaRpc = !C.explorer, histErr = "", exErr = "";
+    const logsOf = async (address, topics, from, alt) => {
+      if (!viaRpc) { try { return await exLogs(cid, address, topics, from, alt); } catch (e) { viaRpc = true; exErr = e.message; } }
+      try { return await rpcLogs(cid, address, topics, from, alt); }
+      catch (e) { throw new Error((exErr ? exErr + "; " : C.explorer ? "" : "nessun explorer; ") + e.message); }
+    };
+    if (doHist) {
+      try {
+        for (const a of addrs) for (const n of nfpms) {
+          const rk = `${cid}:${n}:${a}`, rc = hist.recv[rk] || { ids: {}, to: 0 };
+          for (const l of await logsOf(n, { 0: LPX.T.transfer, 2: LPX.call.topic(a) }, rc.to || C.from || 0)) {
+            if (l.tp.length < 4) continue;
+            const id = BigInt(l.tp[3]).toString(), from = LPX.topicAddr(l.tp[1]), g = rc.ids[id] || (rc.ids[id] = []);
+            if (J.byGauge.has(cid + ":" + from) && !g.includes(from)) g.push(from);
+            rc.to = Math.max(rc.to, l.b);
+          }
+          hist.recv[rk] = rc;
+        }
+      } catch (e) { histErr = e.message; }
+    }
+    for (const a of addrs) for (const n of nfpms) for (const id of Object.keys((hist.recv[`${cid}:${n}:${a}`] || {}).ids || {})) if (!ids.has(n + ":" + id)) add(n, id, { past: true });
+    const list = [...ids.values()];
+    if (!list.length) return { list: [], histErr };
+    // what each position is (pool, range, liquidity)
+    const r3 = await lpMulti(cid, list.map(p => ({ to: p.nfpm, data: LPX.call.positions(p.id) })));
+    list.forEach((p, i) => { p.pos = LPX.position(r3[i]); });
+    // pools without a gauge: the position manager's factory knows them
+    const unk = list.filter(p => p.pos && !J.byKey.has([cid, p.nfpm, p.pos.t0, p.pos.t1, p.pos.ts].join(":")));
+    if (unk.length) {
+      try {
+        const nf = [...new Set(unk.map(p => p.nfpm))], fr = await lpMulti(cid, nf.map(n => ({ to: n, data: LPX.S.factory })));
+        const fac = new Map(nf.map((n, i) => [n, fr[i] ? LPX.addrAt(fr[i], 0) : null]));
+        const keys = [...new Map(unk.filter(p => fac.get(p.nfpm)).map(p => [[cid, p.nfpm, p.pos.t0, p.pos.t1, p.pos.ts].join(":"), p])).values()];
+        const pr = await lpMulti(cid, keys.map(p => ({ to: fac.get(p.nfpm), data: LPX.call.getPool(p.pos.t0, p.pos.t1, p.pos.ts) })));
+        const toks = [...new Set(keys.flatMap(p => [p.pos.t0, p.pos.t1]).filter(t => !J.tok.has(cid + ":" + t)))];
+        const tr = toks.length ? await lpMulti(cid, toks.flatMap(t => [{ to: t, data: LPX.S.decimals }, { to: t, data: LPX.S.symbol }])) : [];
+        toks.forEach((t, i) => J.tok.set(cid + ":" + t, [tr[2 * i] ? Number(LPX.at(tr[2 * i], 0)) : 18, (tr[2 * i + 1] && LPX.str(tr[2 * i + 1])) || t.slice(0, 6)]));
+        keys.forEach((p, i) => {
+          const pool = pr[i] ? LPX.addrAt(pr[i], 0) : null;
+          if (!pool || /^0x0{40}$/.test(pool)) return;
+          const [d0, s0] = J.tok.get(cid + ":" + p.pos.t0), [d1, s1] = J.tok.get(cid + ":" + p.pos.t1);
+          const P = { cid, gauge: null, pool, ts: p.pos.ts, t0: p.pos.t0, t1: p.pos.t1, d0, d1, s0, s1, sp: null, nfpm: p.nfpm, nogauge: true };
+          J.byKey.set([cid, p.nfpm, P.t0, P.t1, P.ts].join(":"), P);
+          if (!J.byPool.has(cid + ":" + pool)) J.byPool.set(cid + ":" + pool, P);
+        });
+      } catch (e) { warn.add(`${lpName(cid)}: pool senza gauge non lette (${e.message})`); }
+    }
+    for (const p of list) if (p.pos) p.P = J.byKey.get([cid, p.nfpm, p.pos.t0, p.pos.t1, p.pos.ts].join(":")) || null;
+    // a position still alive that is neither in the wallet nor staked by these addresses went to someone else
+    for (const p of list) if (p.past && p.pos && p.pos.L > 0) p.gone = true;
+    // the price of now of their pools, and what is waiting to be collected
+    const pools = [...new Set(list.filter(p => p.P && !p.gone).map(p => p.P.pool))];
+    const r4 = pools.length ? await lpMulti(cid, pools.map(a => ({ to: a, data: LPX.S.slot0 }))) : [];
+    const spNow = new Map(pools.map((a, i) => [a, r4[i] ? Number(LPX.at(r4[i], 0)) / 2 ** 96 : null]));
+    const st = list.filter(p => p.gauge && p.pos), pairs = [...new Set(st.map(p => p.staker + "|" + p.gauge))];
+    const q5 = [...st.map(p => ({ to: p.gauge, data: LPX.call.earned(p.staker, [p.id]) })),
+      ...pairs.flatMap(k => { const [a, g] = k.split("|"); return [{ to: g, data: LPX.call.earned(a, []) }, { to: g, data: LPX.call.deferred(a) }]; })];
+    const r5 = q5.length ? await lpMulti(cid, q5) : [];
+    const baseOf = {}, deferred = {};
+    pairs.forEach((k, j) => {
+      const e0 = r5[st.length + 2 * j], df = r5[st.length + 2 * j + 1];
+      deferred[k] = df ? LPX.at(df, 0) : 0n;
+      baseOf[k] = e0 ? LPX.at(e0, 0) : deferred[k];     // whatever the gauge adds to every answer (deferred emissions)
+    });
+    st.forEach((p, i) => { if (r5[i]) { const e = LPX.at(r5[i], 0) - baseOf[p.staker + "|" + p.gauge]; p.pend = Number(e > 0n ? e : 0n) / 1e18; } });
+    const un = list.filter(p => !p.gauge && p.owner && p.pos && p.P && (p.pos.L > 0 || p.pos.owed0 > 0n || p.pos.owed1 > 0n));
+    if (un.length) {
+      try {
+        const r6 = await lpCalls(cid, un.map(p => ({ from: p.owner, to: p.nfpm, data: LPX.call.collect(p.id, p.owner) })));
+        un.forEach((p, i) => { if (r6[i]) p.coll = [lpAmt(LPX.at(r6[i], 0), p.P.d0), lpAmt(LPX.at(r6[i], 1), p.P.d1)]; });
+      } catch (e) { warn.add(`${lpName(cid)}: fee da incassare non lette (${e.message})`); }
+    }
+    for (const p of list) {
+      if (!p.P || p.gone) continue;
+      p.sp = spNow.get(p.P.pool) || p.P.sp;
+      if (p.pos && p.pos.L > 0 && p.sp) {
+        const [a0, a1] = LPX.amounts(p.pos.L, p.sp, p.pos.tl, p.pos.tu);
+        p.amt = [a0 / 10 ** p.P.d0, a1 / 10 ** p.P.d1];
+      }
+    }
+    // history: what is new since the last look, position by position. A position seen for the first time, or whose
+    // stored history does not add up to its liquidity of now (a deposit since the last look), is asked at once.
+    const stale = (p, h) => !h || (p.pos && LPX.liqOf(h.ev) !== p.pos.Lb);
+    for (const p of list) {
+      const hk = `${cid}:${p.nfpm}:${p.id}`, h = hist.ids[hk];
+      p.h = h || null;
+      if (p.gone || histErr || (h && h.final)) continue;
+      if (!doHist && !stale(p, h)) continue;
+      try {
+        const H = h || { ev: [], to: 0, gto: {} };
+        const have = new Set(H.ev.map(e => e.b + ":" + e.i + ":" + e.k));
+        const keep = e => { if (e && !have.has(e.b + ":" + e.i + ":" + e.k)) { have.add(e.b + ":" + e.i + ":" + e.k); H.ev.push(e); } };
+        for (const l of await logsOf(p.nfpm, { 1: LPX.call.topic(p.id) }, H.to || C.from || 0, [LPX.T.inc, LPX.T.dec, LPX.T.col])) {
+          const e = LPX.event(l);
+          if (e && (e.k === "inc" || e.k === "dec" || e.k === "col")) keep(e);
+          H.to = Math.max(H.to, l.b);
+        }
+        const gs = new Set([...(addrs.flatMap(a => ((hist.recv[`${cid}:${p.nfpm}:${a}`] || {}).ids || {})[p.id] || [])), ...(p.gauge ? [p.gauge] : [])]);
+        const minted = H.ev.reduce((m, e) => Math.min(m, e.b), Infinity);
+        for (const g of gs) {
+          for (const l of await logsOf(g, { 2: LPX.call.topic(p.id) }, H.gto[g] || (minted < Infinity ? minted : C.from || 0), [LPX.T.emc, LPX.T.emd, LPX.T.pen])) {
+            const e = LPX.event(l);
+            if (e && (e.k === "emc" || e.k === "emd" || e.k === "pen") && addrs.includes(e.acct)) keep(e);
+            H.gto[g] = Math.max(H.gto[g] || 0, l.b);
+          }
+        }
+        // where a burned position was: the pool's Mint in the transaction of its first deposit
+        if (!H.pool) {
+          if (p.P && p.pos) { H.pool = p.P.pool; H.tl = p.pos.tl; H.tu = p.pos.tu; }
+          else {
+            const first = H.ev.filter(e => e.k === "inc" && e.x).sort((a, b) => a.b - b.b || a.i - b.i)[0];
+            if (first) {
+              const [rc] = await lpRpc(cid, [{ jsonrpc: "2.0", id: 0, method: "eth_getTransactionReceipt", params: [first.x] }]).catch(() => [null]);
+              const logs = ((rc && rc.result && rc.result.logs) || []).map(l => ({ a: String(l.address).toLowerCase(), tp: (l.topics || []).map(t => String(t).toLowerCase()), i: lpNum(l.logIndex) }))
+                .filter(l => l.tp[0] === LPX.T.mint && l.tp.length >= 4 && LPX.topicAddr(l.tp[1]) === p.nfpm && l.i < first.i && J.byPool.has(cid + ":" + l.a))
+                .sort((a, b) => b.i - a.i);
+              if (logs[0]) { H.pool = logs[0].a; H.tl = LPX.i24(BigInt(logs[0].tp[2])); H.tu = LPX.i24(BigInt(logs[0].tp[3])); }
+            }
+          }
+        }
+        H.final = !!H.pool && (!p.pos || (p.pos.L === 0 && p.pos.owed0 === 0n && p.pos.owed1 === 0n && !p.owner && !p.gauge));
+        hist.ids[hk] = H;
+        p.h = H;
+      } catch (e) { histErr = e.message; }
+    }
+    for (const p of list) {
+      if (!p.P && p.h && p.h.pool) p.P = J.byPool.get(cid + ":" + p.h.pool) || null;
+      p.short = !p.h || !p.h.ev.some(e => e.k === "inc") || stale(p, p.h);     // history missing or not adding up
+    }
+    return { list: list.filter(p => !p.gone && p.P), gone: list.filter(p => p.gone).length, lost: list.filter(p => !p.gone && !p.P).length,
+      histErr, deferred: pairs.map(k => [k.split("|")[1], Number(deferred[k]) / 1e18]) };
+  }
+
+  // ---- dollar prices for every movement that has none yet
+  async function lpFillPrices(J, groups, warn, retry) {
+    const tasks = [];
+    for (const g of groups.values()) for (const p of g.pos) for (const e of (p.h ? p.h.ev : [])) {
+      if (e.pf && retry) { delete e.p0; delete e.p1; delete e.pa; delete e.pf; }     // approximated last time: try again
+      const aero = e.k === "emc" || e.k === "emd" || e.k === "pen";
+      if (aero ? e.pa == null : e.p0 == null || e.p1 == null) tasks.push({ e, P: g.P, p, aero });
+    }
+    if (!tasks.length) return;
+    const base = J.chains["8453"] || {}, A = J.aero || {};
+    const lkey = (cid, t) => (J.chains[cid] || {}).llama ? `${J.chains[cid].llama}:${t}`.toLowerCase() : null;
+    // DefiLlama first: one request covers many moments of many tokens; a price within the hour is taken
+    lpStatus("Leggo i prezzi dei momenti dei movimenti…");
+    const want = {};
+    const ask = (k, t) => { if (k) (want[k] = want[k] || []).push(t); };
+    for (const { e, P, aero } of tasks) {
+      if (aero) ask(String(A.llama || "").toLowerCase() || null, e.t);
+      else { ask(lkey(P.cid, P.t0), e.t); ask(lkey(P.cid, P.t1), e.t); }
+    }
+    const ll = Object.keys(want).length ? await llamaAt(want) : new Map();
+    for (const x of tasks) {
+      const { e, P } = x;
+      if (x.aero) x.pa = llamaNear(ll.get(String(A.llama || "").toLowerCase()), e.t, 3600);
+      else { x.p0 = llamaNear(ll.get(lkey(P.cid, P.t0)), e.t, 3600); x.p1 = llamaNear(ll.get(lkey(P.cid, P.t1)), e.t, 3600); }
+    }
+    // then GeckoTerminal's hourly candles of the pool itself (the AERO pool for emissions)
+    const series = new Map();
+    const need = (net, pool, token, t) => { if (!net || !pool || !token) return; const k = `${net}:${pool}:${token}`; (series.get(k) || series.set(k, { net, pool, token, tss: [] }).get(k)).tss.push(t); };
+    for (const x of tasks) {
+      const { e, P } = x;
+      if (x.aero) { if (x.pa == null) need(base.gt, A.pool, A.token, e.t); continue; }
+      const net = (J.chains[P.cid] || {}).gt;
+      if (x.p0 == null) need(net, P.pool, P.t0, e.t);
+      if (x.p1 == null) need(net, P.pool, P.t1, e.t);
+    }
+    for (const w of series.values()) { try { await gtSeries(w.net, w.pool, w.token, w.tss); } catch (x) { /* the fallbacks below */ } }
+    const gt = (cid, pool, token, t) => LPX.candleAt(GTC.get(`${(J.chains[cid] || {}).gt}:${pool}:${token}`), t);
+    for (const x of tasks) {
+      const { e, P } = x;
+      if (x.aero) { if (x.pa == null) x.pa = LPX.candleAt(GTC.get(`${base.gt}:${A.pool}:${A.token}`), e.t); if (x.pa == null) x.pa = llamaNear(ll.get(String(A.llama || "").toLowerCase()), e.t); continue; }
+      if (x.p0 == null) x.p0 = gt(P.cid, P.pool, P.t0, e.t);
+      if (x.p1 == null) x.p1 = gt(P.cid, P.pool, P.t1, e.t);
+      if (x.p0 == null) x.p0 = llamaNear(ll.get(lkey(P.cid, P.t0)), e.t);       // DefiLlama within six hours
+      if (x.p1 == null) x.p1 = llamaNear(ll.get(lkey(P.cid, P.t1)), e.t);
+    }
+    const aeroNow = A.usd || (DATA && DATA.aero_usd) || null;
+    for (const x of tasks) {
+      const { e, P, p } = x;
+      if (x.aero) {
+        let pa = x.pa;
+        if (pa == null) { pa = aeroNow; e.pf = 1; }
+        e.pa = pa;
+        continue;
+      }
+      let p0 = x.p0, p1 = x.p1;
+      if (p0 == null && LP_STABLE.test(P.s0)) p0 = 1;
+      if (p1 == null && LP_STABLE.test(P.s1)) p1 = 1;
+      if (p0 == null || p1 == null) {
+        // the price of token0 in token1 at that moment: from the movement itself, or the nearest deposit or withdrawal
+        const tl = p.pos ? p.pos.tl : p.h.tl, tu = p.pos ? p.pos.tu : p.h.tu;
+        const relOf = m => { const s = LPX.impliedSqrt(Number(BigInt(m.r0)), Number(BigInt(m.r1)), tl, tu); return s ? LPX.rel(s, P.d0, P.d1) : null; };
+        let r = (e.k === "inc" || e.k === "dec") && tl != null ? relOf(e) : null;
+        if (r == null && tl != null) {
+          const near = p.h.ev.filter(m => (m.k === "inc" || m.k === "dec") && Math.abs(m.t - e.t) < 86400).sort((a, b) => Math.abs(a.t - e.t) - Math.abs(b.t - e.t))[0];
+          if (near) r = relOf(near);
+        }
+        if (r == null && p.sp) { r = LPX.rel(p.sp, P.d0, P.d1); e.pf = 1; }
+        if (r > 0 && p0 == null && p1 != null) p0 = r * p1;
+        else if (r > 0 && p1 == null && p0 != null) p1 = p0 / r;
+      }
+      if (p0 == null || p1 == null) {
+        const now = lpNowPrices(J, P, p.sp);
+        if (p0 == null) p0 = now.p0;
+        if (p1 == null) p1 = now.p1;
+        e.pf = 1;
+      }
+      e.p0 = p0; e.p1 = p1;
+    }
+  }
+  // dollar prices of now: the monitor's, the other token from the pool's own price when one is missing
+  function lpNowPrices(J, P, sp) {
+    const pr = J.prices || {};
+    let p0 = pr[P.cid + ":" + P.t0], p1 = pr[P.cid + ":" + P.t1];
+    if (p0 == null && LP_STABLE.test(P.s0)) p0 = 1;
+    if (p1 == null && LP_STABLE.test(P.s1)) p1 = 1;
+    const r = sp || P.sp ? LPX.rel(sp || P.sp, P.d0, P.d1) : null;
+    if (r > 0 && p0 == null && p1 != null) p0 = r * p1;
+    if (r > 0 && p1 == null && p0 != null) p1 = p0 / r;
+    if (P.t0 === (J.aero || {}).token && J.aero.usd) p0 = J.aero.usd;
+    if (P.t1 === (J.aero || {}).token && J.aero.usd) p1 = J.aero.usd;
+    return { p0: p0 == null ? null : p0, p1: p1 == null ? null : p1 };
+  }
+
+  async function lpRefresh(full) {
+    const addrs = lpAddrs(), run = ++lpRun;
+    if (!addrs.length) { LP.res = null; LP.err = ""; LP.busy = false; return lpRender(); }
+    LP.busy = true; LP.err = ""; exAsked = 0;
+    lpRender();
+    lpStatus("Leggo le posizioni sulle reti di Aero…");
+    const warn = new Set();
+    try {
+      const J = await lpJson(full);
+      let hist = lpLoad();
+      if (!hist || hist.v !== 1) hist = { v: 1, ids: {}, recv: {}, at: 0, addrs: [] };
+      const now = Math.floor(Date.now() / 1000);
+      const doHist = full || now - (hist.at || 0) > LP_AGAIN || addrs.some(a => !(hist.addrs || []).includes(a));
+      const cids = Object.keys(J.chains || {}).filter(c => (J.chains[c].nfpm || []).length && (J.chains[c].rpcs || []).length);
+      const noNfpm = Object.keys(J.chains || {}).filter(c => !(J.chains[c].nfpm || []).length);
+      const per = await Promise.all(cids.map(cid => lpChain(cid, addrs, J, hist, doHist, warn).catch(e => ({ list: [], err: e.message, cid }))));
+      if (run !== lpRun) return;
+      const groups = new Map(), errs = [], noHist = [];
+      let gone = 0, lost = 0;
+      per.forEach((r, i) => {
+        const cid = cids[i];
+        if (r.err) errs.push(`${lpName(cid)}: ${r.err}`);
+        if (r.histErr && r.list.length) noHist.push(`${lpName(cid)} (${r.histErr})`);
+        gone += r.gone || 0; lost += r.lost || 0;
+        for (const p of r.list) {
+          const k = p.P.cid + ":" + p.P.pool;
+          const g = groups.get(k) || { P: p.P, pos: [], deferred: 0 };
+          g.pos.push(p); groups.set(k, g);
+        }
+        for (const [gauge, amt] of r.deferred || []) { const P = J.byGauge.get(cid + ":" + gauge); const g = P && groups.get(cid + ":" + P.pool); if (g) g.deferred += amt; }
+      });
+      await lpFillPrices(J, groups, warn, doHist);
+      if (run !== lpRun) return;
+      const pools = [];
+      for (const g of groups.values()) {
+        const P = g.P, ev = [], coll = {};
+        let v0 = 0, v1 = 0, pend = 0, histOk = true, approx = 0, sp = null;
+        for (const p of g.pos) {
+          sp = sp || p.sp;
+          if (p.short) histOk = false;
+          if (p.h) for (const e of p.h.ev) {
+            if (e.pf) approx++;
+            const aero = e.k === "emc" || e.k === "emd" || e.k === "pen";
+            ev.push(aero ? { k: e.k, t: e.t, b: e.b, i: e.i, id: p.id, amt: lpAmt(e.ra, 18), pa: e.pa }
+              : { k: e.k, t: e.t, b: e.b, i: e.i, id: p.id, a0: lpAmt(e.r0, P.d0), a1: lpAmt(e.r1, P.d1), p0: e.p0, p1: e.p1 });
+          }
+          if (p.amt) { v0 += p.amt[0]; v1 += p.amt[1]; }
+          if (p.pend) pend += p.pend;
+          if (p.coll) coll[p.id] = p.coll;
+        }
+        const nowp = lpNowPrices(J, P, sp), pa = (J.aero || {}).usd || (DATA && DATA.aero_usd) || 0;
+        const priced = nowp.p0 != null && nowp.p1 != null;
+        const R = LPX.ledger(ev, { p0: nowp.p0 || 0, p1: nowp.p1 || 0, pa, v0, v1, coll, pend });
+        pools.push({ P, pos: g.pos, R, histOk, approx, priced, deferred: g.deferred, sp });
+      }
+      const sum = k => pools.filter(x => x.histOk && x.priced).reduce((s, x) => s + (x.R[k] || 0), 0);
+      const T = {};
+      for (const k of ["own", "rei", "moved", "dep", "wd", "out", "value", "hold", "il", "px", "pnl", "fee", "feeNow", "em", "emNow", "emAmt", "pendAmt", "rewards", "net"]) T[k] = sum(k);
+      T.valueAll = pools.filter(x => x.priced).reduce((s, x) => s + x.R.value, 0);
+      T.waitAll = pools.filter(x => x.priced).reduce((s, x) => s + x.R.feeNow + x.R.emNow, 0);
+      T.partial = pools.some(x => x.histOk && x.priced) && pools.some(x => !x.histOk || !x.priced);
+      T.roi = T.own > 0 ? T.net / T.own * 100 : null;
+      T.ilPct = T.hold > 0 && T.value > 0 ? T.il / T.hold * 100 : null;
+      T.first = Math.min(...pools.filter(x => x.histOk).map(x => x.R.first || Infinity));
+      // the next look asks the explorers again unless everything added up
+      hist.at = doHist && !noHist.length && pools.every(x => x.histOk) ? now : hist.at || 0;
+      hist.addrs = addrs;
+      if (!lpSave(hist)) warn.add("Lo spazio del dispositivo è pieno: la storia non resta salvata");
+      if (noNfpm.length) LP.note = `Ancora da leggere dal monitor: ${noNfpm.map(lpName).join(", ")}.`;
+      else LP.note = "";
+      LP.res = { at: now, addrs, pools: pools.sort((a, b) => b.R.value - a.R.value || b.R.dep - a.R.dep), T, errs, noHist, warn: [...warn], gone, lost };
+    } catch (e) {
+      LP.err = e.message || String(e);
+    }
+    if (run !== lpRun) return;
+    LP.busy = false;
+    lpRender();
+  }
+
+  // ---- what the section shows
+  const lpUsd = x => x == null || !isFinite(x) ? "—" : "$" + (Math.abs(x) >= 10 ? Math.round(Math.abs(x)).toLocaleString("it-IT") : Math.abs(x).toFixed(2).replace(".", ","));
+  const lpUsdS = x => x == null || !isFinite(x) ? "—" : (x > 0.005 ? "+\u2060" : x < -0.005 ? "−\u2060" : "") + lpUsd(x);     // the sign stays with its number
+  const lpPct = x => x == null || !isFinite(x) ? "" : Math.abs(x) < 0.05 ? "0%" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(Math.abs(x) >= 10 ? 0 : 1).replace(".", ",") + "%";
+  const lpTok = x => !x ? "0" : x >= 100 ? Math.round(x).toLocaleString("it-IT") : x >= 1 ? x.toFixed(2).replace(".", ",") : x.toPrecision(3).replace(".", ",");
+  const lpCls = x => x > 0.005 ? "up" : x < -0.005 ? "down" : "";
+  function lpRangeTxt(P, tl, tu) {
+    // the range as the price of the token that is not a dollar, in the other one
+    const inv = LP_STABLE.test(P.s0) && !LP_STABLE.test(P.s1);
+    const px = t => { const r = Math.pow(1.0001, t) * Math.pow(10, P.d0 - P.d1); return inv ? 1 / r : r; };
+    const fmt = v => !isFinite(v) || v >= 1e12 ? "∞" : v < 1e-9 ? "0" : v >= 1000 ? Math.round(v).toLocaleString("it-IT") : v.toPrecision(4).replace(".", ",");
+    const a = px(tl), b = px(tu), lo = Math.min(a, b), hi = Math.max(a, b);
+    return `${fmt(lo)}–${fmt(hi)} ${inv ? P.s0 : P.s1} per ${inv ? P.s1 : P.s0}`;
+  }
+
+  function lpRender() {
+    const R = LP.res;
+    if (waits("lp", lpRender)) { $("lp-when").textContent = R ? `letto ${when(R.at)}` : ""; return; }
+    const stats = $("lp-stats"), list = $("lp-list");
+    stats.replaceChildren(); list.replaceChildren();
+    $("lp-when").textContent = R ? `letto ${when(R.at)}` : "";
+    $("lp-again").disabled = LP.busy;
+    const st = $("lp-state");
+    if (!LP.busy) { st.textContent = LP.err ? "Non riesco a leggere le posizioni: " + LP.err : ""; st.classList.toggle("bad-text", !!LP.err); }
+    if (!lpAddrs().length) return empty(stats, "Scrivi l'indirizzo del wallet con cui fornisci liquidità (anche più di uno).");
+    if (!R) return LP.busy ? empty(stats, "Leggo le posizioni…") : undefined;
+    if (!R.pools.length) {
+      empty(stats, R.errs.length ? "" : "Nessuna posizione nelle pool concentrate di Aero per questo indirizzo.");
+      for (const t of [...R.errs, ...R.warn]) list.append(el("div", "warnline", t));
+      if (LP.note) list.append(el("p", "note", LP.note));
+      return;
+    }
+    const T = R.T, stat = (k, v, d, cls) => { const s = el("div", "stat"); s.append(el("div", "k", k), el("div", "v num" + (cls ? " " + cls : ""), v)); if (d) s.append(el("div", "d", d)); stats.append(s); };
+    if (!R.pools.some(x => x.histOk && x.priced)) {
+      stat("Valore ora", lpUsd(T.valueAll));
+      if (T.waitAll > 0.005) stat("Da incassare", lpUsd(T.waitAll));
+    } else {
+    stat("Messo", lpUsd(T.own), T.rei > 0.5 ? `più ${lpUsd(T.rei)} di rewards reinvestiti` : (T.first < Infinity ? "dal " + datePlain(T.first) : ""));
+    stat("Valore ora", lpUsd(T.valueAll), T.waitAll > 0.5 ? `più ${lpUsd(T.waitAll)} da incassare` : (T.out > 0.5 ? `ritirati ${lpUsd(T.out)}` : ""));
+    stat("Impermanent loss", lpUsdS(T.il), T.ilPct != null ? `${lpPct(T.ilPct)} rispetto a tenere i token` : "", lpCls(T.il));
+    stat("Rewards", lpUsd(T.rewards), [T.emAmt + T.pendAmt > 0 ? `${lpTok(T.emAmt + T.pendAmt)} AERO` : "", T.fee + T.feeNow > 0.5 ? `fee ${lpUsd(T.fee + T.feeNow)}` : ""].filter(Boolean).join(" · "));
+    stat("Profitto senza rewards", lpUsdS(T.pnl), `prezzi dei token ${lpUsdS(T.px)}, IL ${lpUsdS(T.il)}`, lpCls(T.pnl));
+    stat("Profitto con rewards", lpUsdS(T.net), T.roi != null ? `${lpPct(T.roi)} su quanto hai messo` : "", lpCls(T.net));
+    }
+    if (T.partial) list.append(el("p", "note", "Messo, impermanent loss, rewards e profitto contano solo le pool con la storia completa; il valore di adesso le conta tutte."));
+    for (const t of R.errs) list.append(el("div", "warnline", t));
+    if (R.noHist.length) list.append(el("div", "warnline", `Storia non letta su ${R.noHist.join(", ")}: lì vedi solo il valore di adesso, senza depositi, IL e profitto.`));
+    for (const t of R.warn) list.append(el("div", "warnline", t));
+    if (R.gone) list.append(el("p", "note", `${R.gone === 1 ? "Una posizione che hai avuto è passata" : R.gone + " posizioni che hai avuto sono passate"} a un altro indirizzo: non le conto.`));
+    if (R.lost) list.append(el("p", "note", `${R.lost === 1 ? "Una posizione chiusa è" : R.lost + " posizioni chiuse sono"} in pool che il monitor non segue: non le conto.`));
+    const cards = el("div", "lp-cards");
+    for (const x of R.pools) cards.append(lpCard(x));
+    list.append(cards);
+    if (LP.note) list.append(el("p", "note", LP.note));
+  }
+
+  function lpCard(x) {
+    const { P, R } = x, box = el("div", "mepos");
+    const open = x.pos.filter(p => p.pos && p.pos.L > 0);
+    const h = el("h3", null, `${P.s0}/${P.s1}`);
+    h.append(el("span", "sub", `${lpName(P.cid)} · CL${P.ts}${P.nogauge ? " · senza gauge" : ""}${R.first ? " · dal " + datePlain(R.first) : ""}`));
+    box.append(h);
+    const pills = el("div", "pills");
+    const pill = (cls, t) => pills.append(el("span", "pill " + cls, t));
+    if (!open.length) pill("pas", "chiusa");
+    else {
+      const inR = open.filter(p => x.sp && x.sp >= LPX.sqrtAt(p.pos.tl) && x.sp < LPX.sqrtAt(p.pos.tu)).length;
+      if (inR) pill("free", open.length > 1 ? `${inR} su ${open.length} in range` : "in range");
+      if (inR < open.length) pill("wait", open.length > 1 ? `${open.length - inR} fuori range` : "fuori range");
+      const staked = open.filter(p => p.gauge).length;
+      if (staked) pill("act", staked === open.length ? "nel gauge" : `${staked} nel gauge`);
+      if (staked < open.length) pill("pas", staked ? `${open.length - staked} nel wallet` : "nel wallet");
+    }
+    box.append(pills);
+    const kv = el("div", "lpkv");
+    const line = (k, v, cls, sub) => { kv.append(el("span", "k", k), el("span", "v" + (cls ? " " + cls : ""), v)); if (sub) kv.append(el("span", "s", sub)); };
+    if (!x.priced) { box.append(el("div", "warnline", "Prezzo dei token sconosciuto: non posso fare i conti di questa pool.")); return box; }
+    const tokNow = open.length ? `${lpTok(R.v0)} ${P.s0} + ${lpTok(R.v1)} ${P.s1}` : "";
+    const emTxt = R.emAmt + R.pendAmt > 0 ? `emissioni ${lpUsd(R.em + R.emNow)}, ${lpTok(R.emAmt + R.pendAmt)} AERO${R.pendAmt > 0 ? ` di cui ${lpTok(R.pendAmt)} da incassare` : ""}` : "";
+    const feeTxt = R.fee + R.feeNow > 0.005 ? `fee ${lpUsd(R.fee + R.feeNow)}${R.feeNow > 0.005 ? `, ${lpUsd(R.feeNow)} da incassare` : ""}` : "";
+    if (!x.histOk) {
+      line("Valore ora", lpUsd(R.value), null, tokNow);
+      if (R.emNow > 0.005 || R.feeNow > 0.005) line("Da incassare", lpUsd(R.emNow + R.feeNow), null, [R.pendAmt ? `${lpTok(R.pendAmt)} AERO` : "", R.feeNow > 0.005 ? `fee ${lpUsd(R.feeNow)}` : ""].filter(Boolean).join(" · "));
+      box.append(kv);
+      box.append(el("div", "warnline", x.pos.some(p => p.h) ? "La storia letta dall'explorer non torna con la liquidità di adesso (forse non ha ancora registrato l'ultimo movimento): riprovo al prossimo aggiornamento."
+        : "Storia non disponibile: depositi, IL e profitto non calcolabili."));
+    } else {
+      const extra = [R.rei > 0.005 ? `più ${lpUsd(R.rei)} di rewards reinvestiti` : "", R.moved > 0.005 ? `${lpUsd(R.moved)} spostati da un'altra tua posizione della pool` : ""].filter(Boolean);
+      line("Messo", lpUsd(R.own), null, extra.join(" · "));
+      if (R.out > 0.005) line("Ritirato", lpUsd(R.out));
+      line("Valore ora", lpUsd(R.value), null, tokNow);
+      line("Se avessi tenuto i token", lpUsd(R.hold));
+      line("Impermanent loss", `${lpUsdS(R.il)}${R.ilPct != null ? " (" + lpPct(R.ilPct) + ")" : ""}`, lpCls(R.il));
+      line("Prezzi dei token", lpUsdS(R.px), lpCls(R.px));
+      line("Profitto senza rewards", lpUsdS(R.pnl), lpCls(R.pnl));
+      if (R.rewards > 0.005) line("Rewards", "+" + lpUsd(R.rewards), null, [emTxt, feeTxt].filter(Boolean).join(" · "));
+      line("Profitto con rewards", `${lpUsdS(R.net)}${R.roi != null ? " (" + lpPct(R.roi) + ")" : ""}`, lpCls(R.net));
+      box.append(kv);
+      if (x.deferred > 0.0001) box.append(el("div", "lp-pos", `${lpTok(x.deferred)} AERO di emissioni rimandate da riscuotere sul gauge (già contate nei rewards).`));
+      if (R.pen > 0) box.append(el("div", "lp-pos", `Penalità di ritiro anticipato: ${lpTok(R.pen)} AERO (già fuori dalle emissioni pagate).`));
+      if (x.approx) box.append(el("div", "warnline", `${x.approx === 1 ? "Un movimento ha" : x.approx + " movimenti hanno"} il prezzo stimato: nessuno storico per quel momento.`));
+    }
+    const ul = el("div", "lp-pos"), np = lpNowPrices(LPJ, P, x.sp);
+    for (const p of x.pos.slice().sort((a, b) => (b.pos ? b.pos.L : 0) - (a.pos ? a.pos.L : 0))) {
+      const tl = p.pos ? p.pos.tl : p.h && p.h.tl, tu = p.pos ? p.pos.tu : p.h && p.h.tu;
+      const bits = [`#${p.id}`];
+      if (tl != null && tu != null) bits.push(lpRangeTxt(P, tl, tu));
+      if (p.pos && p.pos.L > 0) {
+        bits.push(x.sp && x.sp >= LPX.sqrtAt(p.pos.tl) && x.sp < LPX.sqrtAt(p.pos.tu) ? "in range" : "fuori range");
+        if (p.amt && x.priced) bits.push(lpUsd(p.amt[0] * np.p0 + p.amt[1] * np.p1));
+        bits.push(p.gauge ? "nel gauge" : "nel wallet");
+        if (p.pend > 0) bits.push(`${lpTok(p.pend)} AERO da incassare`);
+      } else bits.push("chiusa");
+      ul.append(el("div", null, bits.join(" · ")));
+    }
+    box.append(ul);
+    return box;
+  }
+
+  $("lp-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const v = $("lp-addr").value.trim();
+    const bad = v.split(/[\s,;]+/).filter(a => a && !/^0x[0-9a-fA-F]{40}$/.test(a));
+    if (bad.length) { LP.err = `Indirizzo non valido: ${bad[0].slice(0, 20)}`; LP.res = null; return lpRender(); }
+    try { if (v && v.toLowerCase() !== meAddr.toLowerCase()) localStorage.setItem("radar-lp-addr", v); else localStorage.removeItem("radar-lp-addr"); } catch (x) {}
+    lpRefresh(true);
+  });
+  $("lp-again").addEventListener("click", () => lpRefresh(true));
+  // the section reads the chains only while it is open; the first time it is opened, or the page loads with it open
+  let lpStarted = false;
+  function lpMaybe() {
+    if (!shown("lp") || LP.busy) return;
+    if (!lpStarted || (LP.res && Date.now() / 1000 - LP.res.at > 10 * 60)) { lpStarted = true; lpRefresh(false); }
+  }
+  document.querySelector('details[data-fold="lp"]').addEventListener("toggle", e => { if (e.target.open) lpMaybe(); });
 
   function waves(d) {
     if (waits("waves", () => DATA && waves(DATA))) return;
@@ -3185,6 +4130,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   }
 
   async function load() {
+    lpMaybe();
     try {
       const sha = await headSha(true);
       if (sha && sha === loadedSha && DATA) { header(DATA); return; }     // nothing new since the last look

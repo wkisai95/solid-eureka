@@ -51,17 +51,7 @@ diluisce ogni pool. Tutte le opzioni della vecchia app:
 | Reti, pool e ricerche scartati | Le reti spente, i pool senza spunta e le ricerche salvate restano fuori |
 
 Ci sono anche «Usa questa allocazione» con il confronto tra fee attese ed effettive, il cooldown di 47 ore, la
-media del mercato, i movimenti di allocazione (1, 6, 24 e 48 ore) e la tabella dei pool con ricerca e ordinamento.
-
-### Voti dell'Autopilot
-
-Sotto l'allocazione suggerita c'è la finestra **Voti dell'Autopilot**. L'Autopilot di Aero è fatto di contratti
-*relay*: ognuno possiede una sola posizione sAERO e la alloca per tutti i suoi depositanti, con lo stesso cooldown di
-47 ore delle altre. Il monitor li trova sulla chain (chiede `relayType()` e `relayConfig()` ai proprietari delle
-posizioni più grandi) e per ognuno mostra i voti, il conto alla rovescia alla fine del cooldown (al secondo), i pool
-in cui è con la sua quota del pool e quanto renderebbe in più chi resta se uscisse, e gli ultimi spostamenti. Nei
-pool suggeriti in cui l'Autopilot ha almeno il 20% dei voti c'è una nota con la sua quota e quando può riallocare.
-La finestra si chiude dal suo titolo e la pagina se lo ricorda, come il pannello delle 10 posizioni più grandi.
+media del mercato e la tabella dei pool con ricerca e ordinamento.
 
 ### Le 10 posizioni più grandi
 
@@ -115,57 +105,43 @@ a ogni ora delle 48 ore prima, dove gli endpoint conservano lo stato vecchio, e 
 ultime 24 ore orarie delle posizioni che non hanno cambiato allocazione; dove lo stato vecchio non c'è, le ore prima
 del passaggio restano sui trasferimenti finché escono dalle 48 ore e la variazione delle fee riparte da zero.
 
-## Pool da avviare
+## Le tue posizioni di liquidità
 
-Il gioco: un gauge quasi senza voti e senza liquidità, su una coppia che altrove scambia molto. Lo voti (le fee degli
-allocatori sono tutte tue) e ci metti tu un po' di liquidità in stake per far partire gli swap; le emissioni che i
-tuoi voti portano al pool tornano a te, che sei quasi l'unico a fornire liquidità. Per un giorno o due l'APR a 48 ore
-mostra ancora le ore morte di prima e nessun altro lo vede. `monitor/bootstrap.py` cerca due cose e le scrive in
-`bootstrap.json`:
+Sotto «I tuoi sAERO» la pagina segue le posizioni di liquidità nelle pool concentrate (CL) di Aero, nel wallet o
+messe nel gauge, su tutte le reti. Prende l'indirizzo di «I tuoi sAERO» (o altri, separati da uno spazio) e lo tiene
+solo sul dispositivo: chiede direttamente ai nodi pubblici delle chain, agli explorer e a GeckoTerminal, mai al
+monitor. Il monitor scrive in `lp.json` solo dati pubblici: i position manager (letti da `nft()` di ogni gauge: su
+ogni rete sono due), i gauge, le pool con token, decimali e prezzo di adesso (`slot0`), i prezzi dei token, gli RPC
+pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/lp.py`).
 
-- **Da avviare**: gauge votabili con meno di 250.000 voti e meno di 100.000 $ di liquidità la cui coppia scambia
-  altrove sulla rete almeno 25.000 $ al giorno, o il cui token più raro ne scambia almeno 150.000 in altre coppie.
-  Lo scambio altrove viene dall'elenco DexScreener di tutti i pool di un token (fino a 30), letto a rotazione per i
-  token di questi gauge: 60 a giro, ognuno riletto ogni sei ore, saltando il giro che legge lo snapshot orario del
-  mercato. Dove un token non è ancora stato letto vale lo snapshot orario. Gli altri pool Aero della stessa coppia
-  sono contati a parte. Un pool che DexScreener non elenca conta come vuoto solo se non ha fee misurate da due
-  giorni e il suo cap è al minimo.
-- **Appena partiti**: gauge con meno di 3 milioni di voti le cui fee misurate nelle ultime 24 ore sono almeno 10 $
-  e almeno quattro volte quelle delle 24 ore prima. Con la quota del primo votante (chi l'ha avviato), come si sono
-  mossi voti e liquidità, l'APR a ritmo di oggi contro quello a 48 ore, e un avviso quando nelle ultime 6 ore non è
-  entrato quasi niente.
-- **Emissioni**: ogni evento di allocazione porta le emissioni per voto al secondo (oggi circa 0,0011 AERO per voto
-  al giorno) e ogni gauge ha un cap in AERO al secondo (`FactoryRegistry.emissionCap`), riletto a ogni giro. A
-  un gauge va il minore tra voti × emissioni per voto e il cap. Un operatore riscrive ogni
-  pochi minuti i cap dei gauge che incassano, e questi seguono le fee: a ogni giro il monitor misura quanto vale il
-  cap rispetto al ritmo delle fee delle ultime 3 ore (di solito circa 2 volte) e lo esporta. Un gauge fermo resta
-  al cap che aveva, di solito il minimo (8,64 AERO al giorno).
+- **Quali posizioni**: quelle nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position manager), quelle nel gauge
+  (`stakedValues` di ogni gauge) e, dall'explorer, ogni posizione che l'indirizzo ha ricevuto, anche chiusa o
+  bruciata (la pool di una bruciata viene dal Mint della pool nella transazione del suo primo deposito).
+- **Storia**: dall'explorer della rete (API in stile Etherscan, Blockscout dove c'è) depositi, prelievi e incassi di
+  ogni posizione dal position manager, emissioni pagate o rimandate dal gauge. Resta sul dispositivo e la volta dopo
+  arriva solo il nuovo: l'explorer viene richiesto ogni 20 minuti, o subito se una posizione è nuova o la sua storia
+  non torna con la liquidità di adesso.
+- **Prezzi**: ogni movimento vale al prezzo del suo momento, dalle candele orarie di GeckoTerminal della pool stessa
+  (le emissioni da quelle della pool AERO); se mancano, DefiLlama, poi il prezzo della pool ricavato dal movimento
+  stesso con lo stablecoin a 1 dollaro. Un movimento senza nessuno di questi prende il prezzo di oggi ed è segnato.
+- **Messo**: i depositi ai prezzi del loro momento. Non sono soldi nuovi, fino a quanto è uscito dalla stessa pool
+  nelle 48 ore prima: prima il capitale ritirato da un'altra tua posizione della pool (un cambio di range, «spostati»),
+  poi i rewards (emissioni e fee, «reinvestiti»). Un reward reinvestito resta un deposito: dal suo momento segue il
+  prezzo della pool, e così entra nel profitto.
+- **Impermanent loss**: il valore di adesso meno quello che avresti tenendo i token messi (al netto di quelli
+  ritirati) ai prezzi di adesso. **Prezzi dei token**: quanto hanno guadagnato o perso quei token tenuti.
+- **Profitto senza rewards** = valore di adesso + ritirato − messo (cioè impermanent loss + prezzi dei token).
+  **Rewards**: emissioni AERO pagate o rimandate al prezzo del loro momento più quelle da incassare
+  (`earned`), fee di trading incassate (quanto il Collect supera il capitale ritirato) più quelle da incassare
+  (`collect` simulato dal proprietario). **Profitto con rewards** = profitto senza rewards + rewards, e la sua
+  percentuale su quanto hai messo.
 
-La sezione «Pool da avviare» della pagina porta tutto in dollari al giorno per i voti che ci metteresti e per la
-liquidità che metteresti. Sono due campi suoi, salvati sul dispositivo: i voti non toccano l'Allocation Power del
-radar e, finché il campo è vuoto, valgono quelli del radar.
-
-- **Fee**: quello che il pool scambia già, più il volume della coppia altrove × la quota che la tua liquidità
-  avrebbe sulla coppia, il tutto × la fee del pool; a te la parte dei tuoi voti. Dove la coppia non scambia altrove
-  vale la metà di quello che darebbero, alla stessa quota di liquidità, le altre coppie del token più raro. Se il
-  pool ha già almeno 2.000 $ di liquidità, la tua non conta più di quanto rende oggi ogni dollaro già dentro
-  (volume su liquidità): vale la stima più bassa.
-- **Emissioni**: il minore tra quello che chiamano i voti e il cap ricalcolato sulle fee stimate, per la tua parte
-  della liquidità del pool. Se il cap di oggi è più alto di così la riga lo segnala («cap ancora alto»).
-- **Confronto**: l'allocazione del radar ricalcolata per gli stessi voti, che non chiede capitale.
-
-Sono stime grezze: assumono che la tua liquidità prenda volume quanto la sua quota sulla coppia, a parità di fee e
-di range, che quella già nel pool continui a scambiare come oggi, e che tutta sia in stake. Per misura, a ogni giro il monitor calcola come va davvero ai pool Aero piccoli che
-già scambiano (la loro quota di volume divisa per la loro quota di liquidità: mediana e quartili) e la pagina lo
-scrive sotto l'elenco. Serve capitale tuo, con il rischio di impermanent loss; il gas non è contato. Dal contratto
-del gauge: le emissioni maturano solo sulla liquidità in stake e dentro il range (quelle maturate mentre nessuna
-posizione è nel range vanno perse), e chi incassa o ritira entro un numero minimo di blocchi dal deposito perde le
-emissioni di quella posizione (su Base, a novembre 2026, 75 blocchi: circa 15 secondi, una regola contro la
-liquidità just-in-time).
+Per ora solo le pool concentrate; le pool basic (volatile e stable) no. Elysium non ha un explorer con l'API:
+lì la pagina mostra solo il valore di adesso e quanto c'è da incassare.
 
 ## Tendenze fee
 
-Per ogni pool con almeno 50.000 voti (i 160 più votati) il monitor legge da GeckoTerminal le candele orarie delle
+Non sono più una sezione della pagina, ma il radar le usa. Per ogni pool con almeno 50.000 voti (i 160 più votati) il monitor legge da GeckoTerminal le candele orarie delle
 ultime sei settimane circa: volume e prezzo. Le fee seguono il volume, quindi la forma settimanale del volume è
 quella delle fee; le fee misurate sul gauge vengono tenute giorno per giorno e dicono quanto vale un giorno tipico
 in dollari. Dieci pool a ogni giro (limite dell'API gratuita), ognuno riletto due volte al giorno.
@@ -210,7 +186,7 @@ Un'unica voce del radar («Calcola sull'APR») che mette insieme tutto quello ch
 - **Calendario macro** (`monitor/macro.py`): decisioni della Fed sui tassi, inflazione (CPI) e lavoro (payrolls)
   dai calendari ufficiali fino a fine 2027 (da allungare in `macro.py` quando escono i nuovi), più gli eventi USA
   ad alto impatto della settimana dal feed gratuito di ForexFactory quando risponde. Il numero di eventi nelle 48
-  ore è un segnale del modello delle fee; la sezione Tendenze li elenca e li accosta ai giorni di mercato anomali.
+  ore è un segnale del modello delle fee.
 - **Movimenti di allocazione**: il modello dei voti legge anche i voti delle ultime 6 ore e, da quando ne esiste una
   settimana di registrazioni (una ogni sei ore), la quota di voti del pool che le posizioni attive possono già
   spostare. Sotto ogni pool suggerito: voti entrati o usciti in 6 e 24 ore e quota già libera.
@@ -225,8 +201,7 @@ Sotto la voce la pagina dice, con i numeri dell'ultima stima, quali dei due mode
 ## Altri allocatori
 
 Le tue rewards in un pool dipendono dai voti che avrà durante le 47 ore in cui i tuoi sono fermi. L'interruttore
-«Prevedi il comportamento degli altri allocatori» del radar e la finestra «Cosa faranno gli altri allocatori» li
-prevedono (`monitor/others.py`):
+«Prevedi il comportamento degli altri allocatori» del radar li prevede (`monitor/others.py`):
 
 - **Storico**: ogni allocazione di ogni posizione su ogni rete (l'evento GaugesAllocated del LeafVoter) resta 35
   giorni. Quelle nuove arrivano a ogni giro; le più vecchie il monitor le legge una volta dalla storia di ogni rete,
@@ -257,9 +232,8 @@ prevedono (`monitor/others.py`):
 - **I tuoi voti**: quelli che riallochi il radar li toglie già dai pool, quindi la parte di uscita che la previsione
   si aspetta da loro viene rimessa (l'export delle posizioni porta per ognuna la quota di voti che si prevede
   esca).
-- **Finestra**: voti liberi e in uscita dal cooldown, voti attesi in movimento ora per ora, pool dove ne arriveranno
-  e da dove ne usciranno di più, le posizioni che ne sposteranno di più (con abitudine e pool) e le probabilità
-  di ogni gruppo. Dati in `others.json`.
+- **Dati** in `others.json`: voti liberi e in uscita dal cooldown, voti attesi in movimento ora per ora, pool dove
+  ne arriveranno e da dove ne usciranno di più, le posizioni che ne sposteranno di più e le probabilità di ogni gruppo.
 - **Simulazione**: caricata dal radar, l'opzione vale anche per lei.
 
 ## Allocazioni monitorate
@@ -269,28 +243,6 @@ incasso previsto). In fondo alla pagina, per ognuna: quanto avrebbe reso davvero
 previsione, mentre le 48 ore passano e alla fine. Il conto usa `poolhist.json`: fee e incentivi pagati da ogni pool e
 voti presenti, ora per ora per 8 giorni, con i tuoi voti aggiunti a quelli del pool. Il risultato delle 48 ore resta
 salvato con l'allocazione. Niente lascia il dispositivo.
-
-Con cinque o sei campioni per giorno della settimana sono tendenze, non certezze: accanto a ogni giorno c'è il
-numero di settimane viste.
-
-## Stocks onchain
-
-Le azioni tokenizzate su Robinhood Chain (NVDA, TSLA, SPY…: i token dei pool Aero il cui simbolo è un ticker USA,
-tranne U che lì è una stablecoin) e
-su Base (NVDAc, TSLAc…: i token azionari con la «c» finale, 8 decimali e indirizzo che inizia con `0xb2` e venti zeri;
-più i fondi WisdomTree `wt…`). Una volta per ogni ora (al primo giro dell'ora, ad almeno 40 minuti dalla lettura
-prima) il monitor legge per ognuno, da DexScreener, tutti i suoi pool sui DEX
-della rete: volume e operazioni dell'ultima ora (acquisti e vendite), prezzo, variazione del prezzo, liquidità e
-volume delle 24 ore; dalla chain legge la supply (`totalSupply`), che da un'ora all'altra dice quante azioni sono state
-portate sulla chain o tolte. Tiene 7 giorni di storia oraria in `state.json.gz` e scrive `stocks.json` sul ramo
-`data` (72 ore per rete, 48 per titolo).
-
-Nella pagina, sotto il Radar, scegli il periodo (1, 2, 6 o 12 ore): per ogni rete il volume del periodo con la
-variazione sulle ore subito prima e sulle stesse ore di ieri, le operazioni, la supply portata sulla chain o tolta e il
-grafico delle ultime 72 ore con il periodo in evidenza e la fascia della borsa di New York aperta; poi la tabella dei
-titoli della rete scelta per lo stesso periodo (prezzo e sua variazione, volume e sua variazione, operazioni, con la
-quota di acquisti per l'ultima ora, supply, volume 24 ore, barre delle ultime 24 ore), con ricerca. Le ore senza
-lettura contano alla media delle altre del periodo. In `config.json` `"stocks": {"add": [...], "skip": [...]}` aggiunge o toglie token (chiavi `chain:indirizzo`).
 
 ## Simulazione
 
@@ -340,14 +292,6 @@ ricavi, voti e APR di quell'ora. La simulazione e il Radar possono stimare dalle
 sull'APR», ora anche per la simulazione), e «Cosa impara il radar» prova ogni giorno quale finestra avrebbe reso di
 più.
 
-«Pool che rendono di più nel tempo» mostra, per i pool migliori sia per 1000 sAERO sia per la dimensione della
-simulazione, quanto avrebbero reso i sAERO del Radar tutti lì («Per te», ora per ora con i voti che il pool aveva,
-da `poolhist.json`), lo stesso senza le 6 ore migliori, la stima del Radar con i voti di adesso (★ se è nella sua
-allocazione) e quanto avrebbero reso 1000 sAERO. ⚡ segna i pool in cui quelle 6 ore sono quasi tutto il reso e quelli
-in cui i voti sono cresciuti o calati di molto: sono i pool che a posteriori sembrano i migliori e che il Radar non
-sceglie, perché un picco di rado si ripete e dopo arrivano molti voti (WETH/TLOS il 16/12/2026: il 72% del reso di 7
-giorni in 6 ore, poi voti ×6).
-
 La quota di un'ora di fee va a chi aveva votato in base ai voti letti a quel giro e a quello prima, il più grande
 dei due: un relay che esce da un pool e rientra dopo pochi minuti, letto da un solo giro, lasciava il pool quasi vuoto
 per tutto il giro (USDG/CRCL l'11/12/2026 alle 18: 1000 voti avevano preso lì $9,11, quanto nel resto della
@@ -360,20 +304,21 @@ settimana). Lo storico è stato riportato una volta a quanto permettono i ricavi
 (Settings → Pages → Deploy from a branch → `data` / root). L'app Android **Monitor sAERO** carica la stessa pagina
 dal ramo `data`, quindi non va aggiornata quando cambia la pagina.
 
-Nella sezione «Le tue posizioni» scrivi i numeri delle tue sAERO: restano salvati solo nel dispositivo.
-
 Ogni sezione è una finestra che si apre e si chiude toccando il titolo, e la pagina ricorda quali hai lasciato
-aperte. Chiusa, una sezione tiene nel titolo la sua riga più utile (il radar la stima delle 48 ore, «Pool da
-avviare» quanti ne ha trovati). In alto c'è la barra delle sezioni, che resta in vista mentre scorri: il primo
+aperte. Chiusa, una sezione tiene nel titolo la sua riga più utile (il radar la stima delle 48 ore). In alto c'è la barra delle sezioni, che resta in vista mentre scorri: il primo
 tasto le chiude tutte (o le riapre tutte), gli altri aprono una sezione e ci portano. Dentro le sezioni più lunghe
-si ripiegano anche le parti: nel radar le opzioni, in «Tendenze fee» le card del mercato, in «Pool da avviare» le
-spiegazioni. Una sezione chiusa non viene disegnata finché non la apri, così la pagina si carica più in fretta; sul
+si ripiegano anche le parti: nel radar le opzioni e l'elenco dei pool. Una sezione chiusa non viene disegnata finché non la apri, così la pagina si carica più in fretta; sul
 telefono gli elenchi lunghi mostrano meno righe prima di «Mostra tutti».
 
 Per ora la pagina non mostra Le 10 posizioni più grandi, Simulazione (con il tasto che le carica le opzioni del
 Radar), Ondate di cooldown, Posizioni grandi in uscita, Pool, Chain e Avvisi recenti: il monitor continua a
 raccoglierne tutti i dati e gli avvisi continuano ad arrivare. La riga in fondo alla pagina le rimostra su quel
 dispositivo; per toglierle dall'elenco basta togliere il loro nome da `HIDDEN` in `site/index.html`.
+
+Dal 28/12/2026 la pagina non ha più «Altre posizioni per numero», «Voti dell'Autopilot», «Movimenti di
+allocazione», «Cosa faranno gli altri allocatori», «Come ragiona», «Pool da avviare», «Tendenze fee», «Stocks
+onchain», «Pool che rendono di più nel tempo» e «Incentivi in arrivo». Il monitor scrive ancora `bootstrap.json` e
+`stocks.json`, che la pagina non legge più; tendenze e altri allocatori restano dati del radar.
 
 «Raccogli i dati adesso» avvia subito un giro. La prima volta chiede un token GitHub *fine-grained* limitato a
 questo repository con il solo permesso **Actions: Read and write**; il token resta salvato solo nel dispositivo.
@@ -446,6 +391,8 @@ NTFY_TOPIC=... python -m monitor.main --out out
 - Pool: ogni sei ore il monitor rilegge la fee di ogni pool (su molti è dinamica) e, per i pool base, che non sono a
   liquidità concentrata, il tipo che dichiarano (`POOL_TYPE`: volatile o stable) e la fee dalla loro factory.
 - Volumi: DexScreener, GeckoTerminal, DefiLlama
+- Posizioni di liquidità (dal dispositivo): nodi pubblici delle reti, explorer Blockscout (Base, OP, Arbitrum,
+  Ethereum, Ink, Robinhood Chain) e Arcscan, candele orarie di GeckoTerminal, DefiLlama per i prezzi passati
 - Quote: KyberSwap, Velora (ParaSwap)
 
 Non è una consulenza finanziaria.
