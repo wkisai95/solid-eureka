@@ -563,6 +563,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       <div class="field"><span class="flabel">Scarta i pool con APR instabile</span><label class="switch"><input id="rd-stb" type="checkbox" role="switch"><span id="rd-stb-s">Acceso</span></label>
         <div class="inline"><small>Scarto massimo</small><input id="rd-stbK" class="short" type="text" inputmode="decimal" autocomplete="off" aria-label="Scarto massimo, in volte, tra l'APR di una finestra e quello delle 48 ore"><small>volte l'APR 48 ore</small></div>
         <small id="rd-stb-info"></small></div>
+      <div class="field"><span class="flabel">Solo pool bluechip</span><label class="switch"><input id="rd-blue" type="checkbox" role="switch"><span id="rd-blue-s">Spento</span></label>
+        <small id="rd-blue-info">Per i periodi a basso volume: solo pool con due token principali (ETH e le sue versioni in staking, BTC, stablecoin in dollari o euro)</small></div>
       <div class="field"><label for="rd-min">Minimo per pool</label><select id="rd-min"><option value="0">Nessun minimo</option><option value="2">2%</option><option value="3">3%</option><option value="5">5% (max 20 pool)</option><option value="10">10% (max 10 pool)</option><option value="15">15% (max 6 pool)</option><option value="20">20% (max 5 pool)</option><option value="25">25% (max 4 pool)</option><option value="34">34% (max 2 pool)</option></select><small>I pool sotto il minimo vengono esclusi e i loro voti ridistribuiti</small></div>
       <div class="field"><span class="flabel" id="rd-chains-l">Reti</span><details class="dd" id="rd-chains-dd"><summary id="rd-chains-sum">Tutte le reti</summary><div class="ddlist" id="rd-chains" role="group" aria-labelledby="rd-chains-l"></div></details><small>Togli la spunta alle reti su cui non vuoi allocare</small></div>
       <div class="field"><label for="rd-cap">Massimo per pool</label><select id="rd-cap"><option value="100">Nessun limite</option><option value="50">50%</option><option value="34">34%</option><option value="25">25%</option><option value="20">20%</option><option value="10">10%</option></select><small>Distribuisce il rischio di previsione</small></div>
@@ -3102,7 +3104,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   // ---------------------------------------------------------------- Radar sAERO: the old app, on the monitor's data
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } };
-  const RD_DEF = { ap: "381000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false, wk: true, pk: true };
+  const RD_DEF = { ap: "381000", price: "", win: "48", trend: "0", sea: false, comp: "3", spk: false, spkK: "75", stb: true, stbK: "2", exitOff: [], minA: "5", cap: "100", sortBy: "apr", saved: "", movH: 24, oth: false, wk: true, pk: true, blue: false };
   let RD = { ...RD_DEF };
   try { RD = { ...RD_DEF, ...(JSON.parse(lsGet("radar-rd") || "null") || {}) }; } catch (e) {}
   let XS = { keys: new Set(), rules: [], chainsOff: [] };
@@ -3137,7 +3139,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   }
   const rdNum = (v, d) => { const x = numIn(v); return isFinite(x) ? x : d; };
   const rdPrice = () => rdNum(RD.price, 0) > 0 ? rdNum(RD.price, 0) : ((DATA && DATA.aero_usd) || 0);
-  const hayOf = p => `${p.name} ${p.kind} ${p.chain}`.toLowerCase();
+  const hayOf = p => `${p.name} ${p.kind} ${p.chain}${p.blue ? " bluechip" : ""}`.toLowerCase();
   const qmatch = (p, q) => { const w = String(q).toLowerCase().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(t => hayOf(p).includes(t)); };
   const ruleFor = p => XS.rules.find(r => qmatch(p, r));
   const chainOff = p => XS.chainsOff.includes(p.chain);
@@ -3257,8 +3259,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           bcf: p.bc_f != null ? p.bc_f : null, bce: p.bc_e || null, bca: p.bc_a || null,
           d6: p.d6h || 0, d24: p.d24h || 0, fa: p.free_now_active || 0,
           othf: p.oth_f || null, otho: p.oth_o || 0, othi: p.oth_i || 0, othr: p.oth_r || 0,
-          wk: p.fees48_7d != null ? p.fees48_7d : null, pk: p.fees_pk6 != null ? p.fees_pk6 : null };
-        q.on = !(XS.keys.has(q.key) || ruleFor(q) || chainOff(q));
+          wk: p.fees48_7d != null ? p.fees48_7d : null, pk: p.fees_pk6 != null ? p.fees_pk6 : null, blue: !!p.blue };
+        q.on = !(XS.keys.has(q.key) || ruleFor(q) || chainOff(q) || (RD.blue && !q.blue));
         return q;
       });
   }
@@ -3308,11 +3310,20 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     return { w, warn, src, rev };
   }
 
+  // how the market's volume is going: the fees of every pool in the last 48 hours against their average 48 hours of
+  // the last 7 days (the same for the bluechip pools alone). Below 80%: a period of low volume
+  function lowVolume(list) {
+    let a = 0, b = 0, ba = 0, bb = 0;
+    for (const p of list) if (p.wk != null && p.wk > 0) { a += p.fee; b += p.wk; if (p.blue) { ba += p.fee; bb += p.wk; } }
+    return b > 0 ? { r: a / b, low: a / b < 0.8, blue: bb > 0 ? ba / bb : null } : null;
+  }
+
   function whyNot(p, r, pr) {
     const k = p.key, o = r.act.find(q => q.p.key === k);
     if (XS.keys.has(k)) return "escluso da te";
     if (ruleFor(p)) return `scartato dalla ricerca «${ruleFor(p)}»`;
     if (chainOff(p)) return "rete spenta";
+    if (RD.blue && !p.blue) return "non è un pool bluechip";
     if (r.stab && r.stab.ids.has(k)) { const v = r.stab.ids.get(k); return `APR instabile (${v.n} ore ×${v.r > 0 ? v.r.toFixed(2).replace(".", ",") : "0"} rispetto alle 48)`; }
     if (!(p.fee + p.inc > 0)) return "nessuna fee e nessun incentivo nelle ultime 48 ore";
     if (o && pr > 0 && r.ap > 0) {
@@ -3721,6 +3732,12 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           `Scartati ${sb.ids.size} pool su ${sb.n} con volume orario${big.length ? " (i più grandi per fee: " + big.join(", ") + ")" : ""}.`;
       }
     }
+    $("rd-blue-s").textContent = RD.blue ? "Acceso" : "Spento";
+    { const mk = lowVolume(list), nb = list.filter(p => p.blue).length, fb = list.filter(p => p.blue).reduce((a, p) => a + p.fee, 0), fa = list.reduce((a, p) => a + p.fee, 0);
+      $("rd-blue-info").textContent = (mk ? `Fee di tutti i pool nelle ultime 48 ore: ${Math.round(mk.r * 100)}% della loro media di 7 giorni${mk.low ? ", un periodo a basso volume" : ""}. ` : "")
+        + `${nb} pool bluechip su ${list.length} (${fa > 0 ? Math.round(fb / fa * 100) : 0}% delle fee di 48 ore)${mk && mk.blue != null ? `, che rispetto alla loro media di 7 giorni sono al ${Math.round(mk.blue * 100)}%` : ""}: `
+        + "due token principali, ETH e le sue versioni in staking, BTC, stablecoin in dollari o euro. "
+        + "Sullo storico dal 2/11 al 27/12, con 381.000 voti, nei 10 giorni a basso volume (48 ore sotto l'80% della media di 7 giorni) l'allocazione solo bluechip ha incassato il 95% della sua stima, quella su tutti i pool l'83%, ma in totale il 13% in meno di quest'ultima (meglio in 4 giorni su 10); dal 25 al 27/12 il 9% in più."; }
     $("rd-spk-s").textContent = RD.spk ? "Acceso" : "Spento";
     $("rd-sea-s").textContent = RD.sea ? "Acceso" : "Spento";
     $("rd-wk-s").textContent = RD.wk ? "Acceso" : "Spento";
@@ -3760,7 +3777,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     rdCooldown();
     rdLoadState();
     { const sel = $("rd-win"), how = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "";
-      $("rd-opts-sum").textContent = (r.ap > 0 ? `${fmtN(r.ap)} voti · ` : "") + (/^dell/.test(how) ? "APR " + how : how); }
+      $("rd-opts-sum").textContent = (r.ap > 0 ? `${fmtN(r.ap)} voti · ` : "") + (/^dell/.test(how) ? "APR " + how : how) + (RD.blue ? " · solo bluechip" : ""); }
   }
 
   function rdChains(list) {
@@ -3808,6 +3825,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const rl = ruleFor(p);
       if (chainOff(p)) { cb.disabled = true; cb.title = "Rete esclusa dal menù Reti"; }
       else if (rl) { cb.disabled = true; cb.title = `Scartato dalla ricerca «${rl}»`; }
+      else if (RD.blue && !p.blue) { cb.disabled = true; cb.title = "Escluso dall'opzione «Solo pool bluechip»"; }
       cb.addEventListener("change", () => { if (cb.checked) XS.keys.delete(p.key); else XS.keys.add(p.key); saveX(); rdRender(); });
       td0.append(cb); tr.append(td0);
       const tdn = el("td"); tdn.append(el("span", "nm", p.name)); if (p.kind) tdn.append(el("span", "kd", p.kind)); tr.append(tdn);
@@ -4031,16 +4049,17 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     return { cap: +RD.cap || 100, min: +RD.minA || 0, chains_off: XS.chainsOff.slice().sort(), excl: [...XS.keys].sort(),
       rules: XS.rules.slice(), spike: !!RD.spk, spike_k: Math.min(1000, Math.max(0, rdNum(RD.spkK, 0))), trend: +RD.trend || 0, comp: +RD.comp || 0,
       stable: !!RD.stb, stable_k: Math.min(100, Math.max(1.1, rdNum(RD.stbK, 2))), others: !!RD.oth, week: !!RD.wk, peak: !!RD.pk,
-      win: [48, 24, 12, 6, 1].includes(+RD.win) ? +RD.win : 48 };
+      win: [48, 24, 12, 6, 1].includes(+RD.win) ? +RD.win : 48, blue: !!RD.blue };
   }
   const optsKey = o => JSON.stringify([+o.cap, +o.min, (o.chains_off || []).slice().sort(), (o.excl || []).slice().sort(),
-    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others, o.week !== false, o.peak !== false, +(o.win || 48)]);
+    (o.rules || []).map(r => r.toLowerCase()).sort(), !!o.spike, +o.spike_k, +o.trend, +o.comp, !!o.stable, +(o.stable_k || 0), !!o.others, o.week !== false, o.peak !== false, +(o.win || 48), !!o.blue]);
   function optsText(o) {
     const parts = [+o.cap < 100 ? `massimo ${o.cap}% per pool` : "nessun massimo per pool", +o.min ? `minimo ${o.min}%` : "nessun minimo"];
     if ((o.chains_off || []).length) parts.push("senza " + o.chains_off.join(", "));
     const nx = (o.excl || []).length, nr = (o.rules || []).length;
     if (nx) parts.push(`${nx} ${nx === 1 ? "pool scartato" : "pool scartati"}`);
     if (nr) parts.push(`${nr === 1 ? "scartata la ricerca" : "scartate le ricerche"} ${o.rules.map(r => "«" + r + "»").join(", ")}`);
+    if (o.blue) parts.push("solo pool bluechip");
     if (o.spike) parts.push(`picchi di volume tagliati (tolleranza ${String(o.spike_k).replace(".", ",")}%)`);
     if (o.stable) parts.push(`APR instabili scartati (oltre ${String(o.stable_k).replace(".", ",")}× le 48 ore)`);
     if (o.others) parts.push("voti degli altri allocatori previsti");
@@ -4072,6 +4091,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   rdBind("rd-ap", "ap"); rdBind("rd-price", "price"); rdBind("rd-win", "win", "change"); rdBind("rd-trend", "trend"); rdBind("rd-comp", "comp", "change");
   rdBind("rd-sea", "sea", "change"); rdBind("rd-spk", "spk", "change"); rdBind("rd-spkK", "spkK"); rdBind("rd-stb", "stb", "change"); rdBind("rd-stbK", "stbK"); rdBind("rd-min", "minA", "change"); rdBind("rd-cap", "cap", "change");
   rdBind("rd-sort", "sortBy", "change"); rdBind("rd-oth", "oth", "change"); rdBind("rd-wk", "wk", "change"); rdBind("rd-pk", "pk", "change");
+  rdBind("rd-blue", "blue", "change");
   $("rd-saved").value = RD.saved || "";
   $("rd-saved").addEventListener("input", () => { RD.saved = $("rd-saved").value; saveRD(); rdCooldown(); });
   let rdQt = 0;

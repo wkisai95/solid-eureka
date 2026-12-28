@@ -13,6 +13,7 @@ import re
 import statistics
 
 from . import aero as A
+from . import bluechip as B
 from . import others as O
 from . import chain as C
 from . import marketdata as MD
@@ -27,7 +28,7 @@ STRATEGIES = {"radar": "Radar", "learned": "Radar imparato"}   # the user's opti
 OPTIONS = {}        # the page's options loaded into the simulations (state["options"]), set by main
 DEFAULT_OPTIONS = {"cap": 100, "min": 0, "chains_off": [], "excl": [], "rules": [], "spike": False, "spike_k": 75,
                    "trend": 0, "comp": 3, "stable": False, "stable_k": 2, "others": False, "week": True, "peak": True,
-                   "win": 48}
+                   "win": 48, "blue": False}
 STABLE_WINDOWS = (6, 12, 18, 24)
 KEY_RE = re.compile(r"\d{1,7}:0x[0-9a-f]{40}")
 
@@ -82,6 +83,8 @@ def parse_options(raw):
         o["week"] = bool(raw["week"])
     if "peak" in raw:
         o["peak"] = bool(raw["peak"])
+    if "blue" in raw:
+        o["blue"] = bool(raw["blue"])
     if "win" in raw:
         try:
             w = int(float(raw["win"]))
@@ -114,6 +117,8 @@ def describe_options(o):
         parts.append("without " + ", ".join(o["chains_off"]))
     if o["excl"] or o["rules"]:
         parts.append(f"{len(o['excl'])} pools and {len(o['rules'])} searches excluded")
+    if o.get("blue"):
+        parts.append("bluechip pools only (ETH, BTC and major stablecoins on both sides)")
     if o["spike"]:
         parts.append(f"volume spikes trimmed, incentives kept (tolerance {o['spike_k']:g}%)")
     if o.get("stable"):
@@ -131,10 +136,11 @@ def describe_options(o):
     return ", ".join(parts)
 
 
-def _hay(state, k):
+def _hay(state, k, blue=None):
     m = state["gauges"].get(k) or {}
     kind = m.get("kind") if m.get("kind") not in (None, "?") else ""
-    return f"{A.gauge_name(state, k)} {kind} {C.chain_short(A.chain_of(k))}".lower()
+    tag = " bluechip" if blue is not None and k in blue else ""
+    return f"{A.gauge_name(state, k)} {kind} {C.chain_short(A.chain_of(k))}{tag}".lower()
 
 
 def rule_hit(hay, rule):
@@ -144,15 +150,17 @@ def rule_hit(hay, rule):
 
 
 def excluded(state, keys, opts):
-    """Pools the options leave out: chains switched off, pools unticked, saved searches."""
+    """Pools the options leave out: chains switched off, pools unticked, saved searches, and with «bluechip only»
+    every pool that is not one."""
     off = set(opts.get("chains_off") or [])
     excl = set(opts.get("excl") or [])
     rules = opts.get("rules") or []
+    blue = B.blue_keys(state)
     out = set()
     for k in keys:
-        if k in excl or C.chain_short(A.chain_of(k)) in off:
+        if k in excl or C.chain_short(A.chain_of(k)) in off or (opts.get("blue") and k not in blue):
             out.add(k)
-        elif rules and any(rule_hit(_hay(state, k), r) for r in rules):
+        elif rules and any(rule_hit(_hay(state, k, blue), r) for r in rules):
             out.add(k)
     return out
 

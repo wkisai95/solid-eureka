@@ -2,6 +2,7 @@
 import statistics
 
 from . import aero as A
+from . import bluechip as B
 from . import chain as C
 from . import earnings as E
 from . import marketdata as MD
@@ -121,6 +122,7 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
     rows = []
     mkt = state.get("market") or {}
     mkt_pools = mkt.get("pools") or {}
+    blue = B.blue_keys(state, prices)
 
     def pool_row(key, ap):
         m = state["gauges"].get(key) or {}
@@ -130,6 +132,8 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
         inc_next = A.incentive_usd(state, prices, key, now, now + 48 * HOUR)
         r = {"key": key, "name": A.gauge_name(state, key), "chain": C.chain_short(cid), "cid": cid,
              "kind": m.get("kind", "?"), "pool": m.get("pool"), "ap": round(ap)}
+        if key in blue:
+            r["blue"] = True        # both tokens ETH, BTC or a major stablecoin (bluechip.py)
         # hourly fees of the last day (index 0: the current hour) and the incentives streamed in it: the page's APR
         # over 6, 12, 18 and 24 hours and its warning when the fees come from a few hours
         hourly = A.fee_hours(state, key)
