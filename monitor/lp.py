@@ -2,9 +2,10 @@
 
 Public data only, the same for everybody: for every chain its position managers (the NFT contracts of the
 positions), its public RPC endpoints, its explorer and the names price services give it; for every concentrated
-pool with a gauge its tokens, their decimals and its price of now (sqrtPriceX96 and tick); the dollar price of the
-tokens; the most liquid AERO pool on Base, whose candles give AERO's price at any past hour. The page finds the
-positions of an address on its own, from the device: the address never reaches the monitor.
+pool with a gauge its tokens, their decimals and its price of now (sqrtPriceX96 and tick); every basic pool
+(volatile or stable) with its gauge and tokens; the dollar price of the tokens; the most liquid AERO pool on Base,
+whose candles give AERO's price at any past hour. The page finds the positions of an address on its own, from the
+device: the address never reaches the monitor.
 """
 from eth_abi import decode
 
@@ -66,6 +67,13 @@ def read_chain(rpc, cid, cs, state, log):
     cs["lp_px"] = px
 
 
+def basic_gauges(state, cid):
+    """(gauge, record) of the basic pools (volatile and stable) of a chain."""
+    pre = f"{cid}:"
+    return [(k.split(":", 1)[1].lower(), g) for k, g in (state.get("gauges") or {}).items()
+            if k.startswith(pre) and isinstance(g, dict) and g.get("kind") in ("volatile", "stable") and g.get("pool")]
+
+
 def _aero_pool(state, aero):
     """The Base pool with AERO and the most liquidity (DexScreener's figure), for AERO's past prices."""
     mk = (state.get("market") or {}).get("pools") or {}
@@ -93,7 +101,7 @@ def export(state, cfg, now, aero, aero_usd, log):
     erc = state.get("erc20") or {}
     prices = state.get("prices") or {}
     aero = (aero or "").lower()
-    chains, pools, toks = {}, [], {A.tkey(C.BASE_CHAIN, aero)}
+    chains, pools, basic, toks = {}, [], [], {A.tkey(C.BASE_CHAIN, aero)}
     for cid_s, cs in (state.get("chains") or {}).items():
         cid = int(cid_s)
         ccfg = (cfg.get("chains") or {}).get(cid_s) or {}
@@ -114,6 +122,13 @@ def export(state, cfg, now, aero, aero_usd, log):
                           nfpms.index(nf[gauge]) if gauge in nf else -1])
             toks.add(A.tkey(cid, t0))
             toks.add(A.tkey(cid, t1))
+        for gauge, g in basic_gauges(state, cid):
+            t0, t1 = (g.get("t0") or "").lower(), (g.get("t1") or "").lower()
+            e0, e1 = erc.get(A.tkey(cid, t0)) or {}, erc.get(A.tkey(cid, t1)) or {}
+            basic.append([cid, gauge, g["pool"].lower(), 1 if g["kind"] == "stable" else 0, t0, t1, e0.get("dec", 18),
+                          e1.get("dec", 18), e0.get("sym", "?"), e1.get("sym", "?")])
+            toks.add(A.tkey(cid, t0))
+            toks.add(A.tkey(cid, t1))
     _check(state, log)
     return {
         "generated": now,
@@ -122,5 +137,7 @@ def export(state, cfg, now, aero, aero_usd, log):
         # chain, gauge, pool, tick spacing, token0, token1, decimals0, decimals1, symbol0, symbol1, sqrtPriceX96, tick,
         # index of the pool's position manager in chains[chain].nfpm (-1: not read yet)
         "pools": pools,
+        # chain, gauge, pool, stable (1) or volatile (0), token0, token1, decimals0, decimals1, symbol0, symbol1
+        "basic": basic,
         "prices": {k: prices[k][0] for k in sorted(toks) if k in prices and prices[k] and prices[k][0]},
     }

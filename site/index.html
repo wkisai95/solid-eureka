@@ -508,7 +508,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       <button type="submit">Mostra</button>
       <button type="button" class="ghost" id="lp-again">Aggiorna</button>
     </form>
-    <p class="note">Le tue posizioni nelle pool concentrate di Aero, nel wallet o nel gauge, su tutte le reti. L'indirizzo resta su questo dispositivo: la pagina chiede ai nodi pubblici e agli explorer delle chain, mai al monitor. Ogni deposito conta al prezzo del suo momento (candele orarie della pool stessa). Un reward che rimetti nella stessa pool entro 48 ore è un nuovo deposito: da lì in poi il suo profitto segue il prezzo della pool. L'impermanent loss confronta il valore di adesso con quello dei token che hai messo, se li avessi tenuti.</p>
+    <p class="note">Le tue posizioni di liquidità su Aero, nelle pool concentrate e nelle basic (volatile e stable), nel wallet o nel gauge, su tutte le reti. L'indirizzo resta su questo dispositivo: la pagina chiede ai nodi pubblici e agli explorer delle chain, mai al monitor. Ogni deposito conta al prezzo del suo momento (candele orarie della pool stessa). Un reward che rimetti nella stessa pool entro 48 ore è un nuovo deposito: da lì in poi il suo profitto segue il prezzo della pool. L'impermanent loss confronta il valore di adesso con quello dei token che hai messo, se li avessi tenuti.</p>
     <div class="note" id="lp-state" aria-live="polite"></div>
     <div class="stats" id="lp-stats"></div>
     <div id="lp-list"></div>
@@ -1285,7 +1285,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     const S = {
       balanceOf: "0x70a08231", ownerByIndex: "0x2f745c59", positions: "0x99fbab88", stakedValues: "0x4b937763",
       earned: "0xd942be03", deferred: "0xba135be9", slot0: "0x3850c7bd", collect: "0xfc6f7865", factory: "0xc45a0155",
-      getPool: "0x28af8d0b", decimals: "0x313ce567", symbol: "0x95d89b41", aggregate3: "0x82ad56cb"
+      getPool: "0x28af8d0b", decimals: "0x313ce567", symbol: "0x95d89b41", aggregate3: "0x82ad56cb",
+      totalSupply: "0x18160ddd", metadata: "0x392f37e9", pendingFees: "0x25d2a3f3", earnedOf: "0x008cc262"
     };
     const T = {     // event topics
       inc: "0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f",
@@ -1297,6 +1298,16 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       pen: "0x84d24bc2eee194c09c5b44197d9c64101dca6178c60ee7544cd3b7016360be87",
       mint: "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
     };
+    const TB = {    // basic pools (their LP token) and their gauges
+      mint: "0x2f00e3cdd69a77be7ed215ec7b2a36784dd158f921fca79ac29deffa353fe6ee",
+      burn: "0x5d624aa9c148153ab3446c1b154f660ee7701e549fe9b62dab7171b1c80e6fa2",
+      claim: "0xcd5e4f020ddad29434c2200a9edf2f8d7ec30f0d787f03b528ab7279aab0acbe",
+      deposit: "0x5548c837ab068cf56a2c2479df0882a4922fd203edb7517321831d95078c5f62",
+      withdraw: "0x9b1bfa7fa9ee420a16e124f794c35ac9f90472acc99140eb2f6447c714cad8eb",
+      emc: "0x41a8f9b73fc5b26eed668484bc6e1ca460c33a1be2aaf9cc8d6ae0f6dd67a968",
+      emd: "0xead39a4a29423838a90e49f715bbf1c1ba6ee62d63729737877da62b73296c04",
+      pen: "0xc616a278f5704200929af459e54d789fbfbe518d0f5582a85dcc3f41384ac3fb"
+    };
     const call = {
       balanceOf: a => S.balanceOf + wa(a),
       ownerByIndex: (a, i) => S.ownerByIndex + wa(a) + w(i),
@@ -1306,6 +1317,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       deferred: a => S.deferred + wa(a),
       collect: (id, a) => S.collect + w(id) + wa(a) + w(MAX128) + w(MAX128),
       getPool: (t0, t1, ts) => S.getPool + wa(t0) + wa(t1) + w(BigInt.asUintN(256, BigInt(ts))),
+      pendingFees: a => S.pendingFees + wa(a),
+      earnedOf: a => S.earnedOf + wa(a),
       topic: x => "0x" + (typeof x === "string" && /^0x/i.test(x) && x.length === 42 ? wa(x) : w(x))
     };
     // Multicall3.aggregate3((address target, bool allowFailure, bytes callData)[]), every call allowed to fail
@@ -1427,8 +1440,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
         } else if (e.k === "dec") {
           const u = e.a0 * e.p0 + e.a1 * e.p1;
           R.wd += u; R.wd0 += e.a0; R.wd1 += e.a1;
-          const o = owed[e.id] || (owed[e.id] = [0, 0]);
-          o[0] += e.a0; o[1] += e.a1;
+          if (!e.direct) { const o = owed[e.id] || (owed[e.id] = [0, 0]); o[0] += e.a0; o[1] += e.a1; }
           if (u > 0) movedQ.push({ t: e.t, left: u });
           e.u = u;
         } else if (e.k === "col") {
@@ -1437,6 +1449,11 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           o[0] -= q0; o[1] -= q1;
           const f0 = e.a0 - q0, f1 = e.a1 - q1, u = f0 * e.p0 + f1 * e.p1;
           R.fee += u; R.fee0 += f0; R.fee1 += f1;
+          if (u > 0) rewQ.push({ t: e.t, left: u });
+          e.u = u;
+        } else if (e.k === "fee") {          // fees paid out directly (a basic pool's Claim)
+          const u = e.a0 * e.p0 + e.a1 * e.p1;
+          R.fee += u; R.fee0 += e.a0; R.fee1 += e.a1;
           if (u > 0) rewQ.push({ t: e.t, left: u });
           e.u = u;
         } else if (e.k === "emc" || e.k === "emd") {
@@ -1468,9 +1485,51 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       R.roi = R.own > 0 ? R.net / R.own * 100 : null;
       return R;
     }
-    // the liquidity a position's stored history adds up to (deposits minus withdrawals)
-    const liqOf = ev => ev.reduce((s, e) => e.k === "inc" ? s + BigInt(e.l || "0") : e.k === "dec" ? s - BigInt(e.l || "0") : s, 0n);
-    return { liqOf, S, T, call, agg3, agg3Out, uintArr, str, position, event, topicAddr, at, addrAt, i24, sqrtAt, amounts, impliedSqrt, rel,
+    // the liquidity a position's stored history adds up to (deposits minus withdrawals; LP in and out for a basic pool)
+    const liqOf = ev => ev.reduce((s, e) => e.k === "inc" ? s + BigInt(e.l || "0") : e.k === "dec" ? s - BigInt(e.l || "0")
+      : e.k === "lin" ? s + BigInt(e.L || "0") : e.k === "lout" ? s - BigInt(e.L || "0") : s, 0n);
+
+    // A basic pool: what an address put in and took out, from the logs of the pool (its LP token) and of its gauge.
+    // LP comes in when it reaches the wallet from anywhere but the gauge, or when someone else stakes it for the
+    // address (a zap); it goes out the same ways. Its tokens come from the pool's Mint or Burn in the same transaction,
+    // in proportion when only part of the LP is the address's; a plain transfer of LP has none and is valued with
+    // today's reserves. Fees claimed (Claim) and emissions as for the concentrated pools.
+    const ZERO = "0x" + "0".repeat(40), LOCK = "0x" + "0".repeat(39) + "1";
+    function basicEvents(logs, receipts, { addr, pool, gauge }) {
+      const ev = [], seen = new Set();
+      for (const l of logs.slice().sort((a, b) => a.b - b.b || a.i - b.i)) {
+        if (seen.has(l.b + ":" + l.i)) continue;
+        seen.add(l.b + ":" + l.i);
+        const base = { t: l.t, b: l.b, i: l.i, x: l.x }, tp = l.tp, k = tp[0];
+        if (l.a === pool && k === T.transfer && tp.length >= 3) {
+          const from = topicAddr(tp[1]), to = topicAddr(tp[2]), L = at(l.d, 0).toString();
+          if (to === addr && from !== gauge && from !== addr) ev.push({ ...base, k: "lin", L });
+          else if (from === addr && to !== gauge && to !== addr) ev.push({ ...base, k: "lout", L });
+        } else if (l.a === pool && k === TB.claim && tp.length >= 3 && topicAddr(tp[2]) === addr) {
+          ev.push({ ...base, k: "fee", r0: at(l.d, 0).toString(), r1: at(l.d, 1).toString() });
+        } else if (l.a === gauge && (k === TB.deposit || k === TB.withdraw) && tp.length >= 3) {
+          if (topicAddr(tp[2]) === addr && topicAddr(tp[1]) !== addr) ev.push({ ...base, k: k === TB.deposit ? "lin" : "lout", L: at(l.d, 0).toString() });
+        } else if (l.a === gauge && (k === TB.emc || k === TB.emd || k === TB.pen) && tp.length >= 2 && topicAddr(tp[1]) === addr) {
+          ev.push({ ...base, k: k === TB.emc ? "emc" : k === TB.emd ? "emd" : "pen", acct: addr, ra: at(l.d, 0).toString() });
+        }
+      }
+      for (const e of ev) {
+        if ((e.k !== "lin" && e.k !== "lout") || !receipts[e.x]) continue;
+        const pl = receipts[e.x].filter(r => r.a === pool), L = BigInt(e.L);
+        const of = (kind, minted) => {
+          const list = pl.filter(r => r.tp[0] === kind);
+          const tot = pl.filter(r => r.tp[0] === T.transfer && r.tp.length >= 3 && (minted ? topicAddr(r.tp[1]) === ZERO && topicAddr(r.tp[2]) !== LOCK : topicAddr(r.tp[2]) === ZERO))
+            .reduce((s, r) => s + at(r.d, 0), 0n);
+          if (!list.length || tot <= 0n) return null;
+          const a0 = list.reduce((s, r) => s + at(r.d, 0), 0n), a1 = list.reduce((s, r) => s + at(r.d, 1), 0n);
+          return [(a0 * L / tot).toString(), (a1 * L / tot).toString()];
+        };
+        const got = e.k === "lin" ? of(TB.mint, true) : of(TB.burn, false);
+        if (got) { e.r0 = got[0]; e.r1 = got[1]; }
+      }
+      return ev;
+    }
+    return { liqOf, basicEvents, TB, S, T, call, agg3, agg3Out, uintArr, str, position, event, topicAddr, at, addrAt, i24, sqrtAt, amounts, impliedSqrt, rel,
       candleAt, ledger, strip };
   })();
   // LP-PURE-END
@@ -1511,6 +1570,11 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       j.byPool.set(P.cid + ":" + pool, P);
       if (P.nfpm) j.byKey.set([P.cid, P.nfpm, t0, t1, ts].join(":"), P);
       j.tok.set(P.cid + ":" + t0, [d0, s0]); j.tok.set(P.cid + ":" + t1, [d1, s1]);
+    }
+    j.basicBy = new Map();
+    for (const [cid, gauge, pool, stable, t0, t1, d0, d1, s0, s1] of j.basic || []) {
+      const P = { cid: String(cid), gauge, pool, stable: !!stable, t0, t1, d0, d1, s0, s1, basic: true };
+      (j.basicBy.get(P.cid) || j.basicBy.set(P.cid, []).get(P.cid)).push(P);
     }
     LPJ = j; LPJ_AT = Date.now();
     return j;
@@ -1601,7 +1665,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     const keys = Object.keys(topics).map(Number).sort((a, b) => a - b), out = [], seen = new Set();
     let start = from || 0;
     for (let page = 0; page < 30; page++) {
-      const q = { module: "logs", action: "getLogs", fromBlock: String(start), toBlock: "latest", address };
+      const q = { module: "logs", action: "getLogs", fromBlock: String(start), toBlock: "latest" };
+      if (address) q.address = address;
       for (const k of keys) q["topic" + k] = topics[k];
       for (let j = 0; j + 1 < keys.length; j++) q[`topic${keys[j]}_${keys[j + 1]}_opr`] = "and";
       const res = await exGet(cid, q);
@@ -1773,7 +1838,9 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     }
     for (const a of addrs) for (const n of nfpms) for (const id of Object.keys((hist.recv[`${cid}:${n}:${a}`] || {}).ids || {})) if (!ids.has(n + ":" + id)) add(n, id, { past: true });
     const list = [...ids.values()];
-    if (!list.length) return { list: [], histErr };
+    const disc = (topics, from) => viaRpc ? rpcLogs(cid, undefined, topics, from) : exLogs(cid, undefined, topics, from);
+    const bas = await lpBasic(cid, addrs, J, hist, doHist, logsOf, disc, histErr).catch(e => ({ list: [], err: e.message }));
+    if (!list.length) return { list: bas.list, histErr: histErr || bas.err, deferred: [] };
     // what each position is (pool, range, liquidity)
     const r3 = await lpMulti(cid, list.map(p => ({ to: p.nfpm, data: LPX.call.positions(p.id) })));
     list.forEach((p, i) => { p.pos = LPX.position(r3[i]); });
@@ -1880,8 +1947,80 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (!p.P && p.h && p.h.pool) p.P = J.byPool.get(cid + ":" + p.h.pool) || null;
       p.short = !p.h || !p.h.ev.some(e => e.k === "inc") || stale(p, p.h);     // history missing or not adding up
     }
-    return { list: list.filter(p => !p.gone && p.P), gone: list.filter(p => p.gone).length, lost: list.filter(p => !p.gone && !p.P).length,
-      histErr, deferred: pairs.map(k => [k.split("|")[1], Number(deferred[k]) / 1e18]) };
+    return { list: [...list.filter(p => !p.gone && p.P), ...bas.list], gone: list.filter(p => p.gone).length, lost: list.filter(p => !p.gone && !p.P).length,
+      histErr: histErr || bas.err, deferred: pairs.map(k => [k.split("|")[1], Number(deferred[k]) / 1e18]) };
+  }
+
+  // ---- the basic pools (volatile and stable) of one chain: LP in the wallet and in the gauge
+  async function lpBasic(cid, addrs, J, hist, doHist, logsOf, disc, chainErr) {
+    const pools = J.basicBy.get(cid) || [];
+    if (!pools.length) return { list: [], err: "" };
+    let err = "";
+    const r = await lpMulti(cid, addrs.flatMap(a => pools.flatMap(P => [{ to: P.pool, data: LPX.call.balanceOf(a) }, { to: P.gauge, data: LPX.call.balanceOf(a) }])));
+    // the pools an address uses or used: held now, seen before on this device, or (from the explorer) where LP was minted
+    // for it or staked for it
+    const seen = hist.bseen || (hist.bseen = {}), byPool = new Map(pools.map(P => [P.pool, P])), byGauge = new Map(pools.map(P => [P.gauge, P]));
+    if (doHist && !chainErr) for (const a of addrs) {
+      try {
+        const list = seen[`${cid}:${a}`] || (seen[`${cid}:${a}`] = []), from = J.chains[cid].from || 0;
+        for (const l of await disc({ 0: LPX.TB.mint, 2: LPX.call.topic(a) }, from)) if (byPool.has(l.a) && !list.includes(l.a)) list.push(l.a);
+        for (const l of await disc({ 0: LPX.TB.deposit, 2: LPX.call.topic(a) }, from)) { const P = byGauge.get(l.a); if (P && !list.includes(P.pool)) list.push(P.pool); }
+      } catch (e) { /* the explorer may want an address: then only the pools held now or seen before */ }
+    }
+    const list = [];
+    let k = 0;
+    for (const a of addrs) for (const P of pools) {
+      const wallet = r[k] ? LPX.at(r[k], 0) : 0n, staked = r[k + 1] ? LPX.at(r[k + 1], 0) : 0n, sk = `${cid}:${a}`;
+      k += 2;
+      const was = seen[sk] || (seen[sk] = []);
+      if ((wallet > 0n || staked > 0n) && !was.includes(P.pool)) was.push(P.pool);
+      if (was.includes(P.pool)) list.push({ a, P, wallet, staked });
+    }
+    if (!list.length) return { list: [], err };
+    // now: reserves, supply, fees waiting for the LP in the wallet, emissions waiting in the gauge
+    const r2 = await lpMulti(cid, list.flatMap(x => [{ to: x.P.pool, data: LPX.S.metadata }, { to: x.P.pool, data: LPX.S.totalSupply },
+      { to: x.P.pool, data: LPX.call.pendingFees(x.a) }, { to: x.P.gauge, data: LPX.call.earnedOf(x.a) }, { to: x.P.gauge, data: LPX.call.deferred(x.a) }]));
+    list.forEach((x, i) => {
+      const [md, ts, pf, er, df] = r2.slice(5 * i, 5 * i + 5);
+      x.S = ts ? LPX.at(ts, 0) : 0n;
+      x.res = [md ? LPX.at(md, 2) : 0n, md ? LPX.at(md, 3) : 0n];
+      x.mine = x.wallet + x.staked;
+      x.amt = x.S > 0n ? [Number(x.res[0] * x.mine / x.S) / 10 ** x.P.d0, Number(x.res[1] * x.mine / x.S) / 10 ** x.P.d1] : [0, 0];
+      if (pf) x.coll = [lpAmt(LPX.at(pf, 0), x.P.d0), lpAmt(LPX.at(pf, 1), x.P.d1)];
+      const e = er ? LPX.at(er, 0) : 0n, d = df ? LPX.at(df, 0) : 0n;    // earned() counts the deferred emissions too
+      x.pend = Number(e > d ? e - d : 0n) / 1e18;
+      x.deferredAmt = Number(d) / 1e18;
+      x.rel = !x.P.stable && x.res[0] > 0n ? (Number(x.res[1]) / 10 ** x.P.d1) / (Number(x.res[0]) / 10 ** x.P.d0) : null;
+    });
+    // history: the pool's logs and the gauge's with the address as first or second indexed value, and the receipts of
+    // the transactions where LP came in or went out
+    for (const x of list) {
+      const hk = `${cid}:b:${x.P.pool}:${x.a}`, h = hist.ids[hk], stale = !h || LPX.liqOf(h.ev) !== x.mine;
+      x.h = h || null;
+      if (chainErr || err || (!doHist && !stale) || (h && h.final && !stale)) continue;
+      try {
+        const H = h || { ev: [], q: {} }, logs = [], from = J.chains[cid].from || 0, t = LPX.call.topic(x.a);
+        for (const [qk, at, topics, alt] of [["p1", x.P.pool, { 1: t }, [LPX.T.transfer, LPX.TB.claim]], ["p2", x.P.pool, { 2: t }, [LPX.T.transfer, LPX.TB.claim]],
+          ["g1", x.P.gauge, { 1: t }, [LPX.TB.emc, LPX.TB.emd, LPX.TB.pen]], ["g2", x.P.gauge, { 2: t }, [LPX.TB.deposit, LPX.TB.withdraw]]]) {
+          for (const l of await logsOf(at, topics, H.q[qk] || from, alt)) { logs.push(l); H.q[qk] = Math.max(H.q[qk] || 0, l.b); }
+        }
+        const ctx = { addr: x.a, pool: x.P.pool, gauge: x.P.gauge };
+        const txs = [...new Set(LPX.basicEvents(logs, {}, ctx).filter(e => e.k === "lin" || e.k === "lout").map(e => e.x))], rcs = {};
+        for (let i = 0; i < txs.length; i += 10) {
+          const part = txs.slice(i, i + 10);
+          const res = await lpRpc(cid, part.map((tx, n) => ({ jsonrpc: "2.0", id: n, method: "eth_getTransactionReceipt", params: [tx] }))).catch(() => []);
+          res.forEach((rr, n) => { if (rr && rr.result) rcs[part[n]] = (rr.result.logs || []).map(l => ({ a: String(l.address).toLowerCase(), tp: (l.topics || []).map(v => String(v).toLowerCase()), d: l.data || "0x", i: lpNum(l.logIndex) })); });
+        }
+        const have = new Set(H.ev.map(e => e.b + ":" + e.i + ":" + e.k));
+        for (const e of LPX.basicEvents(logs, rcs, ctx)) if (!have.has(e.b + ":" + e.i + ":" + e.k)) { have.add(e.b + ":" + e.i + ":" + e.k); H.ev.push(e); }
+        H.final = x.mine === 0n && !(x.coll && (x.coll[0] > 0 || x.coll[1] > 0)) && !(x.pend > 0) && LPX.liqOf(H.ev) === 0n;
+        hist.ids[hk] = H;
+        x.h = H;
+      } catch (e) { err = e.message; }
+    }
+    return { list: list.map(x => ({ cid, basic: true, id: "lp:" + x.a, a: x.a, P: x.P, h: x.h, amt: x.amt, coll: x.coll, pend: x.pend,
+      wallet: x.wallet, staked: x.staked, S: x.S, res: x.res, rel: x.rel, deferredAmt: x.deferredAmt,
+      short: !x.h || !x.h.ev.some(e => e.k === "lin") || LPX.liqOf(x.h.ev) !== x.mine })), err };
   }
 
   // ---- dollar prices for every movement that has none yet
@@ -1944,18 +2083,25 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (p0 == null || p1 == null) {
         // the price of token0 in token1 at that moment: from the movement itself, or the nearest deposit or withdrawal
         const tl = p.pos ? p.pos.tl : p.h.tl, tu = p.pos ? p.pos.tu : p.h.tu;
-        const relOf = m => { const s = LPX.impliedSqrt(Number(BigInt(m.r0)), Number(BigInt(m.r1)), tl, tu); return s ? LPX.rel(s, P.d0, P.d1) : null; };
-        let r = (e.k === "inc" || e.k === "dec") && tl != null ? relOf(e) : null;
-        if (r == null && tl != null) {
-          const near = p.h.ev.filter(m => (m.k === "inc" || m.k === "dec") && Math.abs(m.t - e.t) < 86400).sort((a, b) => Math.abs(a.t - e.t) - Math.abs(b.t - e.t))[0];
+        const moves = m => m.k === "inc" || m.k === "dec" || m.k === "lin" || m.k === "lout";
+        const relOf = m => {
+          if (m.r0 == null || m.r1 == null) return null;
+          if (P.basic) return !P.stable && BigInt(m.r0) > 0n && BigInt(m.r1) > 0n ? lpAmt(m.r1, P.d1) / lpAmt(m.r0, P.d0) : null;
+          if (tl == null) return null;
+          const s = LPX.impliedSqrt(Number(BigInt(m.r0)), Number(BigInt(m.r1)), tl, tu);
+          return s ? LPX.rel(s, P.d0, P.d1) : null;
+        };
+        let r = moves(e) ? relOf(e) : null;
+        if (r == null) {
+          const near = p.h.ev.filter(m => moves(m) && m.r0 != null && Math.abs(m.t - e.t) < 86400).sort((a, b) => Math.abs(a.t - e.t) - Math.abs(b.t - e.t))[0];
           if (near) r = relOf(near);
         }
-        if (r == null && p.sp) { r = LPX.rel(p.sp, P.d0, P.d1); e.pf = 1; }
+        if (r == null && (p.basic ? p.rel : p.sp)) { r = p.basic ? p.rel : LPX.rel(p.sp, P.d0, P.d1); e.pf = 1; }
         if (r > 0 && p0 == null && p1 != null) p0 = r * p1;
         else if (r > 0 && p1 == null && p0 != null) p1 = p0 / r;
       }
       if (p0 == null || p1 == null) {
-        const now = lpNowPrices(J, P, p.sp);
+        const now = lpNowPrices(J, P, p.sp, p.rel);
         if (p0 == null) p0 = now.p0;
         if (p1 == null) p1 = now.p1;
         e.pf = 1;
@@ -1964,12 +2110,12 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     }
   }
   // dollar prices of now: the monitor's, the other token from the pool's own price when one is missing
-  function lpNowPrices(J, P, sp) {
+  function lpNowPrices(J, P, sp, relNow) {
     const pr = J.prices || {};
     let p0 = pr[P.cid + ":" + P.t0], p1 = pr[P.cid + ":" + P.t1];
     if (p0 == null && LP_STABLE.test(P.s0)) p0 = 1;
     if (p1 == null && LP_STABLE.test(P.s1)) p1 = 1;
-    const r = sp || P.sp ? LPX.rel(sp || P.sp, P.d0, P.d1) : null;
+    const r = relNow != null ? relNow : sp || P.sp ? LPX.rel(sp || P.sp, P.d0, P.d1) : null;
     if (r > 0 && p0 == null && p1 != null) p0 = r * p1;
     if (r > 0 && p1 == null && p0 != null) p1 = p0 / r;
     if (P.t0 === (J.aero || {}).token && J.aero.usd) p0 = J.aero.usd;
@@ -2013,24 +2159,32 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const pools = [];
       for (const g of groups.values()) {
         const P = g.P, ev = [], coll = {};
-        let v0 = 0, v1 = 0, pend = 0, histOk = true, approx = 0, sp = null;
+        let v0 = 0, v1 = 0, pend = 0, histOk = true, approx = 0, sp = null, rel = null;
         for (const p of g.pos) {
           sp = sp || p.sp;
+          if (rel == null && p.rel != null) rel = p.rel;
           if (p.short) histOk = false;
+          if (p.basic) g.deferred += p.deferredAmt || 0;
           if (p.h) for (const e of p.h.ev) {
             if (e.pf) approx++;
-            const aero = e.k === "emc" || e.k === "emd" || e.k === "pen";
-            ev.push(aero ? { k: e.k, t: e.t, b: e.b, i: e.i, id: p.id, amt: lpAmt(e.ra, 18), pa: e.pa }
-              : { k: e.k, t: e.t, b: e.b, i: e.i, id: p.id, a0: lpAmt(e.r0, P.d0), a1: lpAmt(e.r1, P.d1), p0: e.p0, p1: e.p1 });
+            const base = { t: e.t, b: e.b, i: e.i, id: p.id };
+            if (e.k === "emc" || e.k === "emd" || e.k === "pen") ev.push({ ...base, k: e.k, amt: lpAmt(e.ra, 18), pa: e.pa });
+            else if (e.k === "lin" || e.k === "lout") {
+              // LP that came or went without a Mint or Burn: its tokens at today's reserves
+              let a0, a1;
+              if (e.r0 != null) { a0 = lpAmt(e.r0, P.d0); a1 = lpAmt(e.r1, P.d1); }
+              else { approx++; const L = BigInt(e.L); a0 = p.S > 0n ? lpAmt(p.res[0] * L / p.S, P.d0) : 0; a1 = p.S > 0n ? lpAmt(p.res[1] * L / p.S, P.d1) : 0; }
+              ev.push({ ...base, k: e.k === "lin" ? "inc" : "dec", direct: true, a0, a1, p0: e.p0, p1: e.p1 });
+            } else ev.push({ ...base, k: e.k, a0: lpAmt(e.r0, P.d0), a1: lpAmt(e.r1, P.d1), p0: e.p0, p1: e.p1 });
           }
           if (p.amt) { v0 += p.amt[0]; v1 += p.amt[1]; }
           if (p.pend) pend += p.pend;
           if (p.coll) coll[p.id] = p.coll;
         }
-        const nowp = lpNowPrices(J, P, sp), pa = (J.aero || {}).usd || (DATA && DATA.aero_usd) || 0;
+        const nowp = lpNowPrices(J, P, sp, rel), pa = (J.aero || {}).usd || (DATA && DATA.aero_usd) || 0;
         const priced = nowp.p0 != null && nowp.p1 != null;
         const R = LPX.ledger(ev, { p0: nowp.p0 || 0, p1: nowp.p1 || 0, pa, v0, v1, coll, pend });
-        pools.push({ P, pos: g.pos, R, histOk, approx, priced, deferred: g.deferred, sp });
+        pools.push({ P, pos: g.pos, R, histOk, approx, priced, deferred: g.deferred, sp, rel });
       }
       const sum = k => pools.filter(x => x.histOk && x.priced).reduce((s, x) => s + (x.R[k] || 0), 0);
       const T = {};
@@ -2083,7 +2237,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (!lpAddrs().length) return empty(stats, "Scrivi l'indirizzo del wallet con cui fornisci liquidità (anche più di uno).");
     if (!R) return LP.busy ? empty(stats, "Leggo le posizioni…") : undefined;
     if (!R.pools.length) {
-      empty(stats, R.errs.length ? "" : "Nessuna posizione nelle pool concentrate di Aero per questo indirizzo.");
+      empty(stats, R.errs.length ? "" : "Nessuna posizione di liquidità su Aero per questo indirizzo.");
       for (const t of [...R.errs, ...R.warn]) list.append(el("div", "warnline", t));
       if (LP.note) list.append(el("p", "note", LP.note));
       return;
@@ -2112,16 +2266,21 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (LP.note) list.append(el("p", "note", LP.note));
   }
 
+  const lpOpen = p => p.basic ? p.wallet + p.staked > 0n : !!(p.pos && p.pos.L > 0);
   function lpCard(x) {
     const { P, R } = x, box = el("div", "mepos");
-    const open = x.pos.filter(p => p.pos && p.pos.L > 0);
+    const open = x.pos.filter(lpOpen);
     const h = el("h3", null, `${P.s0}/${P.s1}`);
-    h.append(el("span", "sub", `${lpName(P.cid)} · CL${P.ts}${P.nogauge ? " · senza gauge" : ""}${R.first ? " · dal " + datePlain(R.first) : ""}`));
+    h.append(el("span", "sub", `${lpName(P.cid)} · ${P.basic ? (P.stable ? "stable" : "volatile") : "CL" + P.ts}${P.nogauge ? " · senza gauge" : ""}${R.first ? " · dal " + datePlain(R.first) : ""}`));
     box.append(h);
     const pills = el("div", "pills");
     const pill = (cls, t) => pills.append(el("span", "pill " + cls, t));
     if (!open.length) pill("pas", "chiusa");
-    else {
+    else if (P.basic) {
+      // a basic pool has no range: LP in the gauge (emissions) or in the wallet (fees)
+      if (open.some(p => p.staked > 0n)) pill("act", open.some(p => p.wallet > 0n) ? "in parte nel gauge" : "nel gauge");
+      if (open.some(p => p.wallet > 0n)) pill("pas", open.some(p => p.staked > 0n) ? "in parte nel wallet" : "nel wallet");
+    } else {
       const inR = open.filter(p => x.sp && x.sp >= LPX.sqrtAt(p.pos.tl) && x.sp < LPX.sqrtAt(p.pos.tu)).length;
       if (inR) pill("free", open.length > 1 ? `${inR} su ${open.length} in range` : "in range");
       if (inR < open.length) pill("wait", open.length > 1 ? `${open.length - inR} fuori range` : "fuori range");
@@ -2158,8 +2317,18 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (R.pen > 0) box.append(el("div", "lp-pos", `Penalità di ritiro anticipato: ${lpTok(R.pen)} AERO (già fuori dalle emissioni pagate).`));
       if (x.approx) box.append(el("div", "warnline", `${x.approx === 1 ? "Un movimento ha" : x.approx + " movimenti hanno"} il prezzo stimato: nessuno storico per quel momento.`));
     }
-    const ul = el("div", "lp-pos"), np = lpNowPrices(LPJ, P, x.sp);
-    for (const p of x.pos.slice().sort((a, b) => (b.pos ? b.pos.L : 0) - (a.pos ? a.pos.L : 0))) {
+    const ul = el("div", "lp-pos"), np = lpNowPrices(LPJ, P, x.sp, x.rel);
+    for (const p of x.pos.filter(q => q.basic)) {
+      const mine = p.wallet + p.staked, bits = ["LP" + (LP.res && LP.res.addrs.length > 1 ? " di " + p.a.slice(0, 6) + "…" + p.a.slice(-4) : "")];
+      if (mine > 0n) {
+        if (p.S > 0n) { const sh = Number(mine * 1000000n / p.S) / 1e4; bits.push(`${sh >= 0.01 ? sh.toFixed(2).replace(".", ",") : "<0,01"}% della pool`); }
+        if (p.amt && x.priced) bits.push(lpUsd(p.amt[0] * np.p0 + p.amt[1] * np.p1));
+        bits.push(p.staked > 0n && p.wallet > 0n ? `${Math.round(Number(p.staked * 100n / mine))}% nel gauge` : p.staked > 0n ? "nel gauge" : "nel wallet");
+        if (p.pend > 0) bits.push(`${lpTok(p.pend)} AERO da incassare`);
+      } else bits.push("chiusa");
+      ul.append(el("div", null, bits.join(" · ")));
+    }
+    for (const p of x.pos.filter(q => !q.basic).sort((a, b) => (b.pos ? b.pos.L : 0) - (a.pos ? a.pos.L : 0))) {
       const tl = p.pos ? p.pos.tl : p.h && p.h.tl, tu = p.pos ? p.pos.tu : p.h && p.h.tu;
       const bits = [`#${p.id}`];
       if (tl != null && tu != null) bits.push(lpRangeTxt(P, tl, tu));

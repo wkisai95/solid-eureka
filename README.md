@@ -107,18 +107,27 @@ del passaggio restano sui trasferimenti finché escono dalle 48 ore e la variazi
 
 ## Le tue posizioni di liquidità
 
-Sotto «I tuoi sAERO» la pagina segue le posizioni di liquidità nelle pool concentrate (CL) di Aero, nel wallet o
-messe nel gauge, su tutte le reti. Prende l'indirizzo di «I tuoi sAERO» (o altri, separati da uno spazio) e lo tiene
+Sotto «I tuoi sAERO» la pagina segue le posizioni di liquidità su Aero, nelle pool concentrate (CL) e nelle basic
+(volatile e stable), nel wallet o messe nel gauge, su tutte le reti. Prende l'indirizzo di «I tuoi sAERO» (o altri, separati da uno spazio) e lo tiene
 solo sul dispositivo: chiede direttamente ai nodi pubblici delle chain, agli explorer e a GeckoTerminal, mai al
 monitor. Il monitor scrive in `lp.json` solo dati pubblici: i position manager (letti da `nft()` di ogni gauge: su
-ogni rete sono due), i gauge, le pool con token, decimali e prezzo di adesso (`slot0`), i prezzi dei token, gli RPC
-pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/lp.py`).
+ogni rete sono due), i gauge, le pool con token, decimali e prezzo di adesso (`slot0`), le pool basic con il loro gauge, i prezzi dei
+token, gli RPC pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/lp.py`).
 
 - **Quali posizioni**: quelle nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position manager), quelle nel gauge
   (`stakedValues` di ogni gauge) e, dall'explorer, ogni posizione che l'indirizzo ha ricevuto, anche chiusa o
   bruciata (la pool di una bruciata viene dal Mint della pool nella transazione del suo primo deposito).
+- **Pool basic**: la posizione è l'LP dell'indirizzo, nel wallet (`balanceOf` della pool) e nel gauge (`balanceOf`
+  del gauge), con la sua quota delle riserve (`metadata`, `totalSupply`). Entra LP quando arriva nel wallet da
+  chiunque tranne il gauge, o quando qualcun altro lo mette nel gauge per l'indirizzo (uno zap: `Deposit` con
+  chiamante diverso); esce allo stesso modo. I token di ogni entrata e uscita vengono dal Mint o dal Burn della
+  pool nella stessa transazione (dalla ricevuta), in proporzione se l'LP dell'indirizzo ne è solo una parte. Fee
+  incassate dall'evento Claim della pool e da incassare con `pendingFees`; emissioni come per le CL (`earned` del
+  gauge conta anche quelle rimandate). Le pool usate in passato vengono dai Mint e dai Deposit fatti per l'indirizzo.
 - **Storia**: dall'explorer della rete (API in stile Etherscan, Blockscout dove c'è) depositi, prelievi e incassi di
-  ogni posizione dal position manager, emissioni pagate o rimandate dal gauge. Resta sul dispositivo e la volta dopo
+  ogni posizione dal position manager, emissioni pagate o rimandate dal gauge. Se l'explorer manca o non risponde,
+  dai nodi pubblici dove accettano intervalli di blocchi larghi (Arbitrum, Robinhood Chain, Elysium); dove non li
+  accettano (Base, OP, Ink) servirebbero troppe richieste e resta solo il valore di adesso. Resta sul dispositivo e la volta dopo
   arriva solo il nuovo: l'explorer viene richiesto ogni 20 minuti, o subito se una posizione è nuova o la sua storia
   non torna con la liquidità di adesso.
 - **Prezzi**: ogni movimento vale al prezzo del suo momento, dalle candele orarie di GeckoTerminal della pool stessa
@@ -135,9 +144,6 @@ pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/
   (`earned`), fee di trading incassate (quanto il Collect supera il capitale ritirato) più quelle da incassare
   (`collect` simulato dal proprietario). **Profitto con rewards** = profitto senza rewards + rewards, e la sua
   percentuale su quanto hai messo.
-
-Per ora solo le pool concentrate; le pool basic (volatile e stable) no. Elysium non ha un explorer con l'API:
-lì la pagina mostra solo il valore di adesso e quanto c'è da incassare.
 
 ## Tendenze fee
 
