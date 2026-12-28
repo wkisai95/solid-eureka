@@ -4,6 +4,8 @@ On the history of 2/11-27/12/2026 (day by day, 381,000 votes, the radar's greedy
 the 7-day average; low volume: the market's last 48 hours under 80% of its 7-day average, 10 days) they followed the
 estimate much better (95% of it made on the days of low volume, against 83% for every pool) but made 13% less in
 total on those days (better on 4 of 10), 7% less on the others; +9% on 25-27/12.
+Their fees do not fall less than the others': on the 13 days under 80% of the previous 7 days' average they fell 37%
+from that average, the other pools' 32%.
 
 Recognised by symbol and confirmed by price, so a token that only borrows a famous name is not one: a dollar
 stablecoin must be worth $0.97-1.03, a euro one $1.00-1.35, an ETH version 0.97-1.35 ETH, a BTC wrapper 0.95-1.05 BTC
