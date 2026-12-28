@@ -266,6 +266,12 @@ def run(args):
             cs["status"] = {"ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}", "at": now}
             status["errors"].append(f"{C.chain_short(cid)}: {e}")
             log(f"{C.chain_short(cid)}: refresh failed: {traceback.format_exc()[-600:]}")
+            continue
+        try:
+            # what each position's votes weigh in its pools' rewards managers: what the earnings are split by
+            A.refresh_vote_weights(rpc, cid, state, now, log)
+        except Exception as e:
+            log(f"{C.chain_short(cid)}: vote weights not read: {type(e).__name__}: {str(e)[:200]}")
     A.record_ap_history(state, now)
     if not state["chains"][str(C.BASE_CHAIN)]["status"].get("ok"):
         raise RuntimeError("Base could not be read: " + str(results[C.BASE_CHAIN].get("error")))

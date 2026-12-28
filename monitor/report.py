@@ -361,9 +361,10 @@ def positions_export(state, params, now, gone=None):
     Split by position number (SHARD numbers per file) so the page downloads only the files it needs.
     Returns (index, {shard: {"names": [...], "keys": [...], "p": {id: [[chainId, cooldown end, sAERO, active,
     moves, [[pool index, sAERO], ...], time of its last allocation, share of its votes expected to leave its pools over
-    the next 47 hours (others.py, averaged over the hours)], ...]}, "r": {id: earnings.summary with pool
-    indexes, plus [last allocation
-    change, USD since then, export time] when that change was in the last 4 days}}}).
+    the next 47 hours (others.py, averaged over the hours), what its votes weigh now in the pools' rewards managers
+    per allocated sAERO (1 for a permanent stake, less as a stake nears its end; None until read)], ...]},
+    "r": {id: earnings.summary with pool indexes, plus [last allocation change, USD since then, export time] when
+    that change was in the last 4 days}}}).
     """
     cooldown = params["cooldown"]
     shards = {}
@@ -384,8 +385,11 @@ def positions_export(state, params, now, gone=None):
         last[tid] = max(last.get(tid, 0), int(t.get("last") or 0))
         sh = shard(tid)
         pools = [[pool_index(sh, g), round(a)] for g, a in sorted(t["a"].items(), key=lambda kv: -kv[1])]
+        vw = (state["chains"][str(cid)].get("vw") or {}).get(tid) or {}
+        wf = (round(sum(A.vote_weight(vw.get(g), a, now) for g, a in t["a"].items()) / size, 4)
+              if size > 0 and all(g in vw for g in t["a"]) else None)
         sh["p"].setdefault(tid, []).append([cid, end, round(size), 1 if active else 0, t.get("n", 0), pools,
-                                            int(t.get("last") or 0), (gone or {}).get(int(tid), 0)])
+                                            int(t.get("last") or 0), (gone or {}).get(int(tid), 0), wf])
     book = state.get("earnings") or {}
     keys = E.gauge_keys(book)
     h0 = int(book.get("h0") or now - now % HOUR)

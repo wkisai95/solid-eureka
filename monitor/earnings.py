@@ -1,7 +1,9 @@
 """What every sAERO position really earns: fees and incentives of its pools, split by its share of each pool.
 
 Every run, the revenue of each gauge since the last run is divided among the positions allocated to it, in
-proportion to their allocation over the pool's total allocation. Positions are keyed by number, across every chain
+proportion to the weight of their votes over the pool's total, as the rewards manager does: a permanent stake weighs
+its allocation, any other its allocation decayed with the time left to its stake end (aero.refresh_vote_weights);
+a position whose weight is not read yet counts with its allocation. Positions are keyed by number, across every chain
 they allocate on. Nothing here knows who owns a position: the page finds the viewer's positions from their address
 and reads their numbers from the public export.
 
@@ -35,14 +37,20 @@ def gauge_keys(pe):
 
 
 def _by_gauge(state):
-    """{gauge: [(position number, allocation, last move)]} on every chain."""
+    """{gauge: [(position number, allocation, last move, weight as read or None)]} on every chain."""
     out = {}
     for cs in state["chains"].values():
+        vw = cs.get("vw") or {}
         for tid, t in (cs.get("tokens") or {}).items():
             for g, a in (t.get("a") or {}).items():
                 if a > 0:
-                    out.setdefault(g, []).append((tid, float(a), int(t.get("last") or 0)))
+                    out.setdefault(g, []).append((tid, float(a), int(t.get("last") or 0), (vw.get(tid) or {}).get(g)))
     return out
+
+
+def _w(m, ts):
+    """The weight of a member's votes at time ts (a member without its weight: its allocation)."""
+    return A.vote_weight(m[3] if len(m) > 3 else None, m[1], ts)
 
 
 def _credit(pe, tid, g, usd, ts, since):
@@ -84,12 +92,13 @@ def _advance(pe, now):
         p["h"] = [0.0] * k + keep if any(keep) else []
 
 
-def _total(state, g, members, hour=None):
-    """The pool's whole allocation: the monitor's figure, never below what the positions it knows add up to."""
+def _total(state, g, members, hour=None, ts=None):
+    """The pool's whole weight: the rewards manager's supply, never below what the positions it knows weigh."""
     ap = state["ap"].get(g, 0.0)
     if hour is not None:
         ap = (state.get("ap_hist") or {}).get(str(hour), {}).get(g, ap)
-    return max(float(ap), sum(a for _, a, _ in members))
+    t = ts if ts is not None else (hour if hour is not None else 0)
+    return max(float(ap), sum(_w(m, t) for m in members))
 
 
 def _backfill(state, prices, pe, now, log, hours_only=False):
@@ -109,7 +118,8 @@ def _backfill(state, prices, pe, now, log, hours_only=False):
             if usd <= 0:
                 continue
             tot = _total(state, g, members, h)
-            for tid, a, last in members:
+            for m in members:
+                tid, last, a = m[0], m[2], _w(m, h)
                 since = max(lo, last - last % HOUR + HOUR)
                 if h >= since and tot > 0:
                     if hours_only:
@@ -164,9 +174,9 @@ def accrue(state, prices, fresh_fees, now, log):
         members = gauges.get(g)
         if not members or usd <= 0:
             continue
-        tot = _total(state, g, members)
-        for tid, a, _ in members:
-            _credit(pe, tid, g, usd * a / tot, now, last)
+        tot = _total(state, g, members, ts=now)
+        for m in members:
+            _credit(pe, m[0], g, usd * _w(m, now) / tot, now, last)
     pe.pop("_gi", None)
     dcut = now - KEEP_D
     for tid, p in list(pe["p"].items()):
@@ -188,11 +198,12 @@ def rebuild_hours(state, prices, now, log):
     gauges = _by_gauge(state)
     alloc, last_of = {}, {}
     for cid, cs in state["chains"].items():
+        vw = cs.get("vw") or {}
         for tid, t in (cs.get("tokens") or {}).items():
             last_of[tid] = max(last_of.get(tid, 0), int(t.get("last") or 0))
             for g, a in (t.get("a") or {}).items():
                 if a > 0:
-                    alloc.setdefault(tid, {})[g] = float(a)
+                    alloc.setdefault(tid, {})[g] = (float(a), (vw.get(tid) or {}).get(g))
     measured_from = {cid: int(cs.get("acc_from") or now) for cid, cs in state["chains"].items()}
     fees, inc = {}, {}
 
@@ -223,10 +234,10 @@ def rebuild_hours(state, prices, now, log):
                 hh = (p or {}).get("h") or []
                 before = (hh[i + 1] if len(hh) > i + 1 else 0.0) * (last - h) / HOUR
             per = {}
-            for g, a in al.items():
+            for g, (a, c) in al.items():
                 tot = _total(state, g, gauges.get(g) or [], h)
                 if tot > 0:
-                    per[g] = earned(g, h) * a / tot * part
+                    per[g] = earned(g, h) * A.vote_weight(c, a, h) / tot * part
             new = sum(per.values()) + before
             if p is None:
                 for g, usd in per.items():
@@ -245,7 +256,7 @@ def rebuild_hours(state, prices, now, log):
             p["t"] = round(max(0.0, p["t"] + diff), 5)
             d = str(h - h % DAY)
             p["d"][d] = round(max(0.0, p["d"].get(d, 0.0) + diff), 5)
-            weights = per if new > 0 else {g: a for g, a in al.items()}
+            weights = per if new > 0 else {g: a for g, (a, _) in al.items()}
             wsum = sum(weights.values()) or 1.0
             for g, w in weights.items():
                 if g not in gi:
@@ -294,7 +305,8 @@ def take_off(state, diffs, now, log):
         inside = set()
         for h, d in sorted(hours.items()):
             tot = _total(state, g, members, h)
-            for tid, a, last in members:
+            for m in members:
+                tid, last, a = m[0], m[2], _w(m, h)
                 p = pe["p"].get(tid)
                 if not p or last >= h + HOUR or tot <= 0:
                     continue

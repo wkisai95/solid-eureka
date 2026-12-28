@@ -218,7 +218,7 @@ def denim(state, rpc, now, log, fee_window):
     members_of = {}
     for g, members in E._by_gauge(state).items():
         if g.startswith(pref):
-            members_of[g] = [(tid, a, int(fix.get(tid, {}).get("last", last))) for tid, a, last in members]
+            members_of[g] = [(tid, a, int(fix.get(tid, {}).get("last", last))) for tid, a, last, *_ in members]
     recorded = _moves_since_switch(state)
     credits, lefts, sums = [], {}, [0.0, 0.0, 0.0]
     if end > C.DENIM_TS:

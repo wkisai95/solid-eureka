@@ -72,10 +72,17 @@ e sono in `tracker.json` (`options`).
 In cima alla pagina scrivi l'indirizzo del tuo wallet: resta solo sul dispositivo. La pagina legge da Base quali sAERO
 possiede (numero, AERO in stake, scadenza o perpetuo, Allocation Power, da quando è tuo) e prende dal monitor:
 
-- **allocazione** di ogni posizione su ogni rete, con la quota del pool e l'APR del pool nelle ultime 48 ore;
+- **allocazione** di ogni posizione su ogni rete, con la quota del pool e l'APR che il radar dà al pool (fee delle
+  ultime 48 ore con i voti di adesso); sotto, quanto ha reso ogni voto della posizione dall'allocazione di adesso,
+  con la stessa misura, per confrontarli;
 - **cooldown** di ogni rete;
 - **APR reale**: a ogni giro il monitor divide le fee e gli incentivi di ogni pool tra tutte le posizioni
-  allocate, in proporzione alla loro quota. Il contratto di Aero accredita le fee ai voti allocati mentre maturano
+  allocate, in proporzione al peso dei loro voti, come fa il rewards manager del pool: uno stake perpetuo pesa quanto
+  alloca, gli altri l'allocazione per il tempo che manca alla fine dello stake diviso 4 anni, e il peso scende fino
+  a zero alla scadenza. Il monitor legge il peso di ogni posizione in ogni pool (`balanceOfNFTAt` adesso e un'ora
+  dopo: peso e calo) quando alloca, e lo rilegge ogni settimana. Prima del 28/12/2026 divideva per l'allocazione:
+  la somma delle allocazioni supera i voti del pool (fino al doppio in qualche pool), e così agli stake perpetui
+  toccava meno del dovuto (circa il 4% in meno su BNKR/WETH) e agli altri di più. Il contratto di Aero accredita le fee ai voti allocati mentre maturano
   (ogni cambio di allocazione nel pool accredita prima quanto il gauge ha in sospeso fino a lì), ma le fee passano al
   contratto (FeesCollected) solo quando qualcuno fa claim: su un pool tranquillo anche giorni dopo, tutte insieme.
   Per questo il monitor le misura sul gauge a ogni giro: le fee in sospeso adesso (`pendingFees()`), meno quelle del
@@ -254,8 +261,10 @@ Le tue rewards in un pool dipendono dai voti che avrà durante le 47 ore in cui 
 Nel radar, «Monitora questa allocazione» salva sul dispositivo l'allocazione suggerita in quel momento (pool, voti,
 incasso previsto). In fondo alla pagina, per ognuna: quanto avrebbe reso davvero, pool per pool, contro la
 previsione, mentre le 48 ore passano e alla fine. Il conto usa `poolhist.json`: fee e incentivi pagati da ogni pool e
-voti presenti, ora per ora per 8 giorni, con i tuoi voti aggiunti a quelli del pool. Il risultato delle 48 ore resta
-salvato con l'allocazione. Niente lascia il dispositivo.
+voti presenti, ora per ora per 8 giorni, con i voti dell'allocazione aggiunti a quelli del pool. Se nel pool ci sono
+già i tuoi voti (da «I tuoi sAERO», dall'ora in cui sono arrivati), prima si tolgono: un'allocazione che hai votato
+davvero non li conta due volte (prima del 28/12/2026 sì, e il reale usciva più basso, del 15% su un pool dove eri il
+16%). Il risultato delle 48 ore resta salvato con l'allocazione. Niente lascia il dispositivo.
 
 ## Simulazione
 

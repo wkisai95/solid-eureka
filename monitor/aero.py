@@ -22,6 +22,7 @@ VRM_SEL = {k: C.sel(v) for k, v in {
     "gauge": "gauge()",
     "totalSupply": "totalSupply()",
     "supplyAt": "supplyAt(uint256)",
+    "balanceAt": "balanceOfNFTAt(uint256,uint256)",
 }.items()}
 
 
@@ -514,6 +515,76 @@ def refresh_allocation_power(rpc, cid, state, now, log):
     state["ap_past"].update({k: {h: (round(v, 2) if v is not None else None) for h, v in d.items()}
                              for k, d in past.items()})
     log(f"{C.chain_short(cid)}: allocation {len(ap)} gauges, total {sum(ap.values()):,.0f}")
+
+
+# ---------------------------------------------------------------- the weight of each position's votes
+
+VW_BUDGET = 2500             # (position, pool) pairs read per run and chain
+VW_REFRESH = 7 * DAY         # a weight already read is read again after this long, in case the stake changed
+
+
+def vote_weight(c, a, ts):
+    """What a position's votes weigh in a pool's rewards manager at time ts, which is what fees and incentives are
+    split by: as read (c = [weight, decay per second, time of the read]), or its allocation when not read yet."""
+    if not c:
+        return a
+    b0, slope, t = c
+    return max(0.0, b0 - slope * (ts - t))
+
+
+def refresh_vote_weights(rpc, cid, state, now, log, budget=VW_BUDGET):
+    """The weight of every position's votes in each pool's rewards manager (VotingCheckpoints). A permanent stake
+    weighs its allocation; any other weighs allocation x time to its stake end / 4 years and decays linearly to zero
+    at the end. So the sum of the allocations is more than the pool's supply, by up to twice in some pools, and
+    splitting fees by allocation gave permanent stakes too little and the others too much. Two reads per position
+    and pool (now and an hour later: the weight and its decay) hold until the position allocates again. Read in
+    slices: positions that allocated since their read, then those never read, then reads older than a week."""
+    cs = chain_state(state, cid)
+    vw = cs.setdefault("vw", {})
+    gm = state["gauges"]
+    tokens = cs.get("tokens") or {}
+    for tid in [x for x in vw if x not in tokens]:
+        del vw[tid]
+    need = []
+    for tid, t in tokens.items():
+        a = t.get("a") or {}
+        have = vw.get(tid)
+        if not a or sum(a.values()) <= 0:
+            vw.pop(tid, None)
+            continue
+        if have:
+            for g in [g for g in have if g not in a]:
+                del have[g]
+        last = int(t.get("last") or 0)
+        for g in a:
+            vrm = (gm.get(g) or {}).get("vrm")
+            if not vrm:
+                continue
+            c = (have or {}).get(g)
+            if c is None:
+                need.append((1, 0, tid, g, vrm))
+            elif c[2] < last:
+                need.append((0, -last, tid, g, vrm))
+            elif now - c[2] > VW_REFRESH:
+                need.append((2, c[2], tid, g, vrm))
+    if not need:
+        return
+    need.sort(key=lambda x: (x[0], x[1]))
+    take = need[:budget]
+    calls = []
+    for _, _, tid, g, vrm in take:
+        calls.append((vrm, VRM_SEL["balanceAt"] + encode(["uint256", "uint256"], [int(tid), now])))
+        calls.append((vrm, VRM_SEL["balanceAt"] + encode(["uint256", "uint256"], [int(tid), now + HOUR])))
+    res = rpc.multicall(calls)
+    got = 0
+    for i, (_, _, tid, g, vrm) in enumerate(take):
+        b0, b1 = C._dec(["uint256"], *res[2 * i]), C._dec(["uint256"], *res[2 * i + 1])
+        if b0 is None or b1 is None:
+            continue
+        vw.setdefault(tid, {})[g] = [round(b0 / 1e18, 6), max(0.0, (b0 - b1) / 1e18 / HOUR), now]
+        got += 1
+    left = len(need) - len(take)
+    log(f"{C.chain_short(cid)}: vote weights read for {got} position-pools" + (f", {left} still to read" if left else ""))
 
 
 def record_ap_history(state, now):

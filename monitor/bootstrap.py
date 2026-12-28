@@ -274,11 +274,11 @@ def _share_stats(state, gauges, now):
 
 
 def _top_share(members):
-    tot = sum(a for _, a, _ in members)
+    tot = sum(m[1] for m in members)
     if tot <= 0:
         return None, None
-    tid, a, _ = max(members, key=lambda x: x[1])
-    return round(a / tot, 3), tid
+    top = max(members, key=lambda x: x[1])
+    return round(top[1] / tot, 3), top[0]
 
 
 def export(state, report, prices, now):

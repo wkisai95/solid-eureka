@@ -1171,20 +1171,27 @@ table.rank th { white-space: normal; vertical-align: bottom; }
         for (const [day, v] of d) days.set(day, (days.get(day) || 0) + v);
       }
     }
-    // the Radar takes these votes out of the pools they are in when it plans where to move them
+    // the Radar takes these votes out of the pools they are in when it plans where to move them: as the pools weigh
+    // them (a stake that is not permanent weighs less than it allocates), with the time they arrived, after which
+    // the pools' own vote counts include them
     const myPos = rows.map(({ id, sh, ent, oc, alloc }) => {
-      const votes = {}, names = {};
+      const votes = {}, names = {}, since = {};
       for (const e of ent) for (const [i, a] of e[5]) {
         const k = sh && sh.keys ? sh.keys[i] : null;
         if (!k) continue;
-        votes[k] = (votes[k] || 0) + a;
+        votes[k] = (votes[k] || 0) + a * (e[8] != null ? e[8] : 1);
+        since[k] = Math.max(since[k] || 0, e[6] || 0);
         names[k] = `${sh.names[i]} (${chainName(e[0])})`;
       }
-      return { id, ap: oc ? oc.ap : alloc, ends: ent.reduce((m, e) => Math.max(m, e[1]), 0), votes, names,
+      return { id, ap: oc ? oc.ap : alloc, ends: ent.reduce((m, e) => Math.max(m, e[1]), 0), votes, names, since,
         gone: ent.reduce((m, e) => Math.max(m, +e[7] || 0), 0) };
     });
     const sig = JSON.stringify(myPos);
-    if (sig !== MY_POS_SIG) { MY_POS = myPos; MY_POS_SIG = sig; try { rdSchedule(); } catch (e) { /* the Radar is not set up yet */ } }
+    if (sig !== MY_POS_SIG) {
+      MY_POS = myPos; MY_POS_SIG = sig;
+      try { rdSchedule(); } catch (e) { /* the Radar is not set up yet */ }
+      try { if (PH) watchRender(); } catch (e) { /* the monitored allocations are not set up yet */ }      // they split around your votes
+    }
     const capital = T.base * price;
     stats.append(
       stat("sAERO", fmtN(ME ? T.amount : T.alloc), ME ? `AP ${fmtN(T.ap)} · ${price ? "$" + fmtN(T.amount * price) : ""}` : "allocati"),
@@ -1231,6 +1238,20 @@ table.rank th { white-space: normal; vertical-align: bottom; }
         kv.append(el("span", "pill pas", `$${(s7 > 0 ? u7 / s7 * 86400 : 0).toFixed(2).replace(".", ",")}/giorno`),
           el("span", "pill pas", `$${tot.toFixed(2).replace(".", ",")} dal ${datePlain(since)}`));
         box.append(kv);
+        // the same measure as the radar's: what a vote earned since the allocation of now, against what the radar
+        // says a vote earns in those pools (both per vote as the pools weigh it, both with your votes counted)
+        const est = r[9], weight = ent.reduce((t, e) => t + e[2] * (e[8] != null ? e[8] : 1), 0);
+        if (est && est[2] - est[0] >= 3600 && weight > 0 && price > 0) {
+          const mineApr = est[1] / (est[2] - est[0]) * 365 * 86400 / (weight * price) * 100;
+          let wa = 0, wr = 0;
+          for (const [, , , , , pls] of ent) for (const [i, a] of pls) {
+            const pool = sh.keys ? pools.get(sh.keys[i]) : null;
+            if (pool && pool.apr != null) { wa += a; wr += a * pool.apr; }
+          }
+          const radar = wa > 0 ? wr / wa : null;
+          box.append(el("div", "d", `Dall'allocazione di adesso (${durText(est[2] - est[0])}): $${est[1].toFixed(2).replace(".", ",")}, cioè APR ${fmtPct(mineApr)} per voto` +
+            (radar != null ? `; il radar dà a questi pool APR ${fmtPct(radar)} (sulle fee delle ultime 48 ore con i voti di adesso)` : "") + "."));
+        }
       }
       if (ent.length) {
         // the last allocation change: the latest cooldown start over the chains it allocates on
@@ -1251,7 +1272,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const earned = new Map((r ? r[7] : []).map(([i, v]) => [i, v]));
       const tb = el("div", "tbl"), table = document.createElement("table");
       const thr = document.createElement("tr");
-      for (const t of ["Pool", "Rete", "sAERO", "Quota", "Del pool", "APR pool 48h", "Incassato"]) thr.append(el("th", null, t));
+      for (const t of ["Pool", "Rete", "sAERO", "Quota", "Del pool", "APR radar 48h", "Incassato"]) thr.append(el("th", null, t));
       const thead = document.createElement("thead"); thead.append(thr);
       const tbody = document.createElement("tbody");
       const ap = oc && oc.ap > 0 ? oc.ap : alloc;
@@ -3888,7 +3909,10 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     const gen = ((DATA && DATA.generated) || 0) * 1000;
     for (const row of m.rows) {
       const p = list.find(x => x.key === row[0]); if (!p) continue; found++;
-      const A = gen > m.ts ? Math.max(p.alloc, row[4]) : p.alloc + row[4];   // after you voted, the pool's votes include yours
+      // the pool's votes without yours (I tuoi sAERO) plus the saved ones; without your address, after you saved
+      // the pool's votes are taken to include them
+      const own = (MY_POS || []).reduce((s, x) => s + ((x.votes && x.votes[row[0]]) || 0), 0);
+      const A = MY_POS && MY_POS.length ? Math.max(0, p.alloc - own) + row[4] : gen > m.ts ? Math.max(p.alloc, row[4]) : p.alloc + row[4];
       tot += A > 0 ? projected(p, w) * row[4] / A : 0;
     }
     return { tot: tot * rdCal().f, found };
@@ -4383,7 +4407,20 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     watchSave(); loadWatch();
     toast("Allocazione salvata: la trovi in fondo, in «Allocazioni monitorate». I primi risultati arrivano al prossimo aggiornamento.");
   });
-  // what v votes in a pool earned between t0 and t1, from the pool's hourly history; null when it is not covered
+  // your own votes in pool k during the hour from hs (I tuoi sAERO): from the moment they arrived the pool's vote
+  // count includes them
+  function ownVotesIn(k, hs) {
+    let v = 0;
+    for (const p of MY_POS || []) {
+      const a = p.votes && p.votes[k];
+      if (!(a > 0)) continue;
+      const since = (p.since && p.since[k]) || 0;
+      v += a * Math.max(0, Math.min(1, (hs + 3600 - since) / 3600));
+    }
+    return v;
+  }
+  // what v votes in a pool earned between t0 and t1, from the pool's hourly history; null when it is not covered.
+  // The pool's votes of each hour, without yours where they already were (a monitored allocation you voted), plus v
   function watchEarned(k, v, t0, t1) {
     const h = PH && PH.p[k];
     if (!PH || t0 < PH.t0) return null;
@@ -4395,7 +4432,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (j < 0 || j >= h[1].length || !h[1][j]) continue;
       const he = Math.min(hs + 3600, PH.generated), span = Math.max(1, he - hs);
       const part = Math.max(0, Math.min(he, t1) - Math.max(hs, t0)) / span;
-      tot += h[1][j] * part * v / ((h[2][j] || 0) + v);
+      const others = Math.max(0, (h[2][j] || 0) - ownVotesIn(k, hs));
+      tot += h[1][j] * part * v / (others + v);
     }
     return tot;
   }
