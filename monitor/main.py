@@ -18,6 +18,7 @@ from . import aero as A
 from . import bestchoice as BC
 from . import bootstrap as BS
 from . import learn as LR
+from . import lp as LP
 from . import earnings as E
 from . import alerts as N
 from . import big as B
@@ -209,6 +210,11 @@ def run(args):
         except Exception as e:
             cs.pop("pend_now", None)
             log(f"{C.chain_short(cid)}: pending fees not read: {type(e).__name__}: {str(e)[:200]}")
+        try:
+            # for the page's liquidity positions: the position manager and the price of every concentrated pool
+            LP.read_chain(rpc, cid, cs, state, log)
+        except Exception as e:
+            log(f"{C.chain_short(cid)}: pool prices for positions not read: {type(e).__name__}: {str(e)[:200]}")
         bf = None
         try:
             # older allocations, a few windows per run, until the record of the last weeks is complete. A client of
@@ -488,6 +494,10 @@ def run(args):
     except Exception:
         log(f"forecast failed: {traceback.format_exc()[-400:]}")
     save_json(out / "latest.json", public_report)
+    try:
+        save_json(out / "lp.json", LP.export(state, cfg, now, params["aero"], public_report.get("aero_usd"), log))
+    except Exception:
+        log(f"lp.json not written: {traceback.format_exc()[-400:]}")
     pos_index, pos_shards = R.positions_export(state, params, now, O.expected_gone(state))
     pos_dir = out / "pos"
     pos_dir.mkdir(exist_ok=True)

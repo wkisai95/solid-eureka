@@ -488,16 +488,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     <div class="merank" id="me-rank"></div>
     <div class="chartbox"><div class="chart" id="me-chart"></div></div>
     <div id="me-list"></div>
-    <details class="sub-fold" data-fold="me-ids">
-      <summary><span class="fold-t">Altre posizioni per numero</span><span class="sub" id="me-ids-sum"></span></summary>
-      <div class="fold-body">
-        <form class="controls" id="mine-form">
-          <input type="text" id="mine-ids" inputmode="numeric" autocomplete="off" placeholder="Es. 1234, 5678" aria-label="Numeri di altre posizioni">
-          <button type="submit">Aggiungi</button>
-        </form>
-        <p class="note">Per seguire posizioni che non sono su questo indirizzo, per esempio su un altro wallet.</p>
-      </div>
-    </details>
     </div>
   </details>
 
@@ -521,7 +511,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       <div class="field"><label for="rd-win">Calcola sull'APR</label><select id="rd-win"><option value="best">Best choice (probably)</option><option value="pred">Previsione più affidabile (backtest)</option><option value="48">delle ultime 48 ore</option><option value="24">delle ultime 24 ore</option><option value="12">delle ultime 12 ore</option><option value="6">delle ultime 6 ore</option><option value="1">dell'ultima ora</option></select><small id="rd-win-s">Le fee di ogni pool nelle ultime 48 ore, più gli incentivi programmati</small></div>
       <div class="field"><label for="rd-trend">Peso del trend fee: <span id="rd-trend-v">0%</span></label><input id="rd-trend" type="range" min="0" max="100" step="5"><small id="rd-trend-s">Segue la variazione delle fee di ogni pool rispetto alle 48 ore prima</small></div>
       <div class="field"><span class="flabel">Correggi per il giorno della settimana</span><label class="switch"><input id="rd-sea" type="checkbox" role="switch"><span id="rd-sea-s">Spento</span></label>
-        <small id="rd-sea-info">Porta le fee della finestra scelta ai giorni delle prossime 48 ore, con le tendenze di ogni pool (sotto, «Tendenze fee»)</small></div>
+        <small id="rd-sea-info">Porta le fee della finestra scelta ai giorni delle prossime 48 ore, con le tendenze di ogni pool</small></div>
       <div class="field"><span class="flabel">Sconta le fee fatte in poche ore</span><label class="switch"><input id="rd-pk" type="checkbox" role="switch"><span id="rd-pk-s">Acceso</span></label>
         <small id="rd-pk-info">Se una parte grande delle fee di 48 ore viene dalle 6 ore migliori, il radar ne conta meno: tutte fino al 15%, il 45% da metà in su</small></div>
       <div class="field"><span class="flabel">Fee al massimo come la media di 7 giorni</span><label class="switch"><input id="rd-wk" type="checkbox" role="switch"><span id="rd-wk-s">Acceso</span></label>
@@ -565,10 +555,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
         <div class="exits" id="rd-exits"></div>
         <div class="controls"><button type="button" id="rd-use">Usa questa allocazione</button><button type="button" class="ghost" id="rd-watch">Monitora questa allocazione</button><button type="button" class="ghost" id="rd-copy">Copia pesi</button><a href="https://app.aero.xyz" target="_blank" rel="noopener">Apri Aero ↗</a></div>
         <div class="toast" id="rd-toast" role="status"></div>
-        <details class="sub-fold apfold" data-fold="autopilot" open>
-          <summary><span class="fold-t">Voti dell'Autopilot</span><span class="sub" id="autopilot-sum"></span></summary>
-          <div class="apwin" id="autopilot"></div>
-        </details>
       </div>
       <div class="rd-side">
         <div class="box"><div class="lbl">Media del mercato</div><div class="compare" id="rd-mkt"></div><div class="lbl">Perché non tutto nel primo</div><div class="compare" id="rd-top"></div></div>
@@ -579,19 +565,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       </div>
     </div>
 
-    <details class="sub-fold" data-fold="rd-mov">
-      <summary><span class="fold-t">Movimenti di allocazione</span><span class="sub" id="rd-mov-sum"></span></summary>
-      <div class="fold-body">
-        <div class="seg" id="rd-mov-seg" role="group" aria-label="Confronta con"><button type="button" data-h="1">1 ora fa</button><button type="button" data-h="6">6 ore fa</button><button type="button" data-h="24">24 ore fa</button><button type="button" data-h="48">48 ore fa</button></div>
-        <p class="note" id="rd-mov-note"></p>
-        <div class="mov" id="rd-mov"></div>
-      </div>
-    </details>
 
-    <details class="sub-fold" data-fold="rd-oth">
-      <summary><span class="fold-t">Cosa faranno gli altri allocatori</span><span class="sub" id="rd-oth-sum"></span></summary>
-      <div class="fold-body" id="rd-oth-box"></div>
-    </details>
 
     <details class="sub-fold" data-fold="rd-pools">
       <summary><span class="fold-t">Pool del radar</span><span class="sub" id="rd-pools-sum"></span></summary>
@@ -613,98 +587,11 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       </div>
     </details>
 
-    <details class="sub-fold" data-fold="rd-how">
-      <summary><span class="fold-t">Come ragiona</span></summary>
-      <div class="fold-body how">
-        <p><b>Revenue proiettata.</b> Per ogni pool prende le fee arrivate agli allocatori nelle ultime 48 ore e le corregge della loro variazione rispetto alle 48 ore prima, moltiplicata per il peso del trend. Aggiunge gli incentivi già programmati per le prossime 48 ore, letti dalla chain.</p>
-        <p><b>Quota proporzionale.</b> Chi alloca a un pool si divide la sua revenue in proporzione ai voti. La tua quota è la tua Allocation Power divisa per l'allocazione esistente più la tua.</p>
-        <p><b>Concorrenza.</b> I pool con pochi voti e molte fee o incentivi non restano così: gli altri allocatori ci arrivano. Il radar tratta ogni pool come se avesse abbastanza voti da rendere al massimo il multiplo scelto della media del mercato (o li lascia fermi con «voti fermi»).</p>
-        <p><b>Picchi di volume (interruttore).</b> Calcola la variazione delle fee 48 ore di tutto il mercato rispetto alle 48 ore prima, e quella di ogni pool. Un pool è in picco se sale oltre il Δ del mercato più la tolleranza: con mercato +50% e tolleranza 75%, la soglia è +50% + 0,75 × 50% = +87,5%. Un picco così raramente si ripete nelle 47 ore dopo, quindi il radar non conta le sue fee attuali ma quelle delle 48 ore prima, mosse come il mercato (+50% nell'esempio). Il pool non sparisce: gli incentivi programmati per le prossime 47 ore arrivano comunque e restano nel conto.</p>
-        <p><b>APR instabile (interruttore, acceso di default).</b> Per ogni pool confronta l'APR delle ultime 6, 12, 18 e 24 ore con quello delle 48 ore su cui il radar decide. Le fee di ogni finestra vengono dal volume orario per le fee per dollaro scambiato delle 48 ore, gli incentivi contano al ritmo programmato. Il confronto è al netto del mercato: se tutto il mercato nelle ultime 6 ore rende 0,72× le 48 ore, un pool a 0,72× è normale. Con scarto 2 il pool viene scartato se in una finestra rende più del doppio o meno della metà di quanto ci si aspetta. I pool senza volume orario non si possono verificare e restano, con una nota.</p>
-        <p><b>Posizioni da riallocare.</b> Se in alto hai scritto il tuo indirizzo, il radar sa dove sono adesso i voti delle tue posizioni. Quelle spuntate escono dai loro pool quando le sposti, quindi il radar le toglie: un pool dove sei già viene valutato con l'APR che ha senza di te, e non diluisci te stesso due volte. Sotto i pool suggeriti trovi quelli da cui esci, con l'APR senza i tuoi voti e perché non sono stati scelti.</p>
-        <p><b>Voti in uscita.</b> Il radar divide le fee per i voti che il pool ha adesso. Se nelle ultime 6 ore sono usciti voti, le stesse rewards si dividono tra meno voti, quindi l'APR a 6 ore con l'allocazione suggerita è più alto di quanto ha reso davvero ogni voto in quelle ore, quando i voti erano di più. Se la differenza, già al netto dei tuoi voti, supera il 5%, sotto il pool compare una nota con i voti usciti, la loro quota del totale e l'aumento atteso. Vale finché i voti non rientrano.</p>
-        <p><b>Minimo e massimo per pool.</b> Con un minimo del 10% ogni pool scelto riceve almeno il 10% dei voti, quindi al massimo 10 pool: il radar toglie il pool con la quota più piccola sotto il minimo e ridistribuisce, finché tutti lo rispettano. Il massimo limita la quota di ogni pool; se i pool rimasti sono troppo pochi per arrivare al 100%, sale quanto basta. Su ogni rete si votano al massimo 20 pool.</p>
-        <p><b>Autodiluizione.</b> Ogni voto che aggiungi abbassa il rendimento del successivo. Il radar distribuisce la tua AP a fette dell'1%, ogni volta al pool che rende di più sulla fetta successiva.</p>
-        <p><b>Simulazione.</b> «Carica queste opzioni nella simulazione» le manda al monitor: da quel giro in poi la simulazione del Radar segue massimo, minimo, reti, pool e ricerche scartati, picchi di volume, trend e concorrenza. La dimensione della simulazione resta la sua: la tua Allocation Power resta solo su questo dispositivo.</p>
-        <p><b>Altri allocatori (interruttore).</b> Le tue rewards dipendono dai voti che il pool avrà durante le 47 ore in cui i tuoi sono fermi. Il monitor tiene ogni allocazione di ogni posizione delle ultime cinque settimane, su tutte le reti, e per ogni posizione stima quando si muoverà: dopo il suo cooldown, con la fretta che ha avuto le altre volte (le «puntuali» si muovono quasi sempre entro 3 ore dalla fine del cooldown) e spostando la quota di voti che sposta di solito. Ne vengono, per ogni pool con almeno 30.000 voti, i voti che probabilmente usciranno; una regressione li mette insieme all'APR del pool rispetto al mercato (i voti arrivano dove si guadagna di più) e ai voti entrati nelle ultime 6 ore, ed è tarata su quello che è successo dopo ogni momento delle settimane passate, con più peso sui pool dall'APR più alto. Il risultato è il numero di voti che il pool avrà in media nelle 47 ore, rispetto a oggi: il radar divide le fee per quelli, e sui pool che hanno una previsione non usa più la «Concorrenza attesa». L'ultima settimana resta fuori dalla taratura e fa da verifica: se lì la previsione non batte «voti fermi», l'interruttore non cambia nulla. I tuoi voti che riallochi sono già tolti dai pool: la parte di uscita che la previsione si aspetta da loro viene rimessa.</p>
-        <p><b>Cosa non sa.</b> Con l'interruttore degli altri allocatori spento non vede i movimenti degli altri durante le 47 ore di cooldown; acceso li prevede, ma non sa dove andrà esattamente ogni voto. Non prevede incentivi nuovi o picchi di volume, e ignora i limiti di emissione dei gauge, che limitano le ricompense AERO di un pool ma non la revenue che ricevi. Non è una consulenza finanziaria: è aritmetica su dati pubblici.</p>
-      </div>
-    </details>
     </div>
   </details>
 
-  <details class="panel fold" data-fold="boot" open id="boot">
-    <summary class="panel-head"><h2>Pool da avviare</h2><span class="sub" id="bs-sub"></span></summary>
-    <div class="fold-body">
-    <p class="note">Gauge quasi vuoti su coppie che altrove scambiano: li voti, ci metti tu la liquidità in stake, e fee ed emissioni tornano a te. Qui sotto quelli dove potresti farlo e quelli che qualcuno ha appena fatto partire.</p>
-    <div class="opts">
-      <div class="field"><label for="bs-ap">Voti che ci metteresti</label><input id="bs-ap" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"><small id="bs-ap-s"></small></div>
-      <div class="field"><label for="bs-liq">Liquidità che metteresti ($)</label><input id="bs-liq" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"><small>Tua, in stake nel gauge</small></div>
-      <div class="field"><span class="flabel">Emissioni</span><small id="bs-em"></small></div>
-    </div>
-    <div class="stk-bar">
-      <div class="seg" id="bs-view" role="group" aria-label="Elenco"><button type="button" data-v="start" aria-pressed="true">Da avviare</button><button type="button" data-v="started" aria-pressed="false">Appena partiti</button></div>
-      <input id="bs-q" type="search" placeholder="Cerca un pool" autocomplete="off" spellcheck="false" aria-label="Cerca un pool">
-    </div>
-    <div class="tbl cq"><table class="trd bs"><thead><tr id="bs-head"></tr></thead><tbody id="bs-rows"></tbody></table></div>
-    <button type="button" class="linkish" id="bs-more" hidden></button>
-    <details class="sub-fold" data-fold="bs-how">
-      <summary><span class="fold-t">Come ragiona</span></summary>
-      <div class="fold-body how">
-        <p><b>Il gioco.</b> Un gauge quasi senza voti e senza liquidità, su una coppia che altrove scambia molto. Lo voti (le fee degli allocatori sono tutte tue) e ci metti tu un po' di liquidità in stake per far partire gli swap; le emissioni che i tuoi voti portano al pool tornano a te, che sei quasi l'unico a fornire liquidità. Per un giorno o due l'APR a 48 ore mostra ancora le ore morte di prima, e nessun altro lo vede.</p>
-        <p><b>Emissioni.</b> <span id="bs-how-em"></span></p>
-        <p><b>Le stime.</b> <span id="bs-foot"></span></p>
-      </div>
-    </details>
-    </div>
-  </details>
 
-  <details class="panel fold" data-fold="trends" open id="trends">
-    <summary class="panel-head"><h2>Tendenze fee</h2><span class="sub" id="trd-sub"></span></summary>
-    <div class="fold-body">
-    <p class="note">Come si muovono le fee di ogni pool nei giorni della settimana e cosa le ha fatte saltare. Le fee seguono il volume: qui c'è il volume orario di ogni pool delle ultime sei settimane (GeckoTerminal), con i giorni eccezionali contati a parte perché un evento non passi per un'abitudine. Giorni in UTC. 1,0× è il giorno medio del pool.</p>
-    <details class="sub-fold" data-fold="trd-mkt" open>
-      <summary><span class="fold-t">Mercato, previsioni ed eventi</span><span class="sub" id="trd-mkt-sum"></span></summary>
-      <div class="fold-body">
-    <div class="trd-top">
-      <div class="stkc"><div class="h"><b>Mercato Aero per giorno</b><span class="d" id="trd-m-n"></span></div><div class="wdbars" id="trd-m-wd"></div><div class="wdlab" id="trd-m-lab"></div><div class="d" id="trd-m-txt"></div></div>
-      <div class="stkc"><div class="h"><b>Quale previsione sbaglia meno</b><span class="d" id="trd-f-n"></span></div><div class="trd-ev" id="trd-f"></div></div>
-      <div class="stkc"><div class="h"><b>Eventi di mercato</b><span class="d">giorni in cui si sono mossi molti pool insieme</span></div><div class="trd-ev" id="trd-m-ev"></div></div>
-      <div class="stkc"><div class="h"><b>Calendario macro USA</b><span class="d" id="trd-mc-n"></span></div><div class="trd-ev" id="trd-mc"></div></div>
-    </div>
-      </div>
-    </details>
-    <div class="stk-bar">
-      <div class="seg" id="trd-sort" role="group" aria-label="Ordina"><button type="button" data-s="ap" aria-pressed="true">Più votati</button><button type="button" data-s="next" aria-pressed="false">Meglio nelle prossime 48 ore</button><button type="button" data-s="swing" aria-pressed="false">Più legati al giorno</button></div>
-      <input id="trd-q" type="search" placeholder="Cerca un pool" autocomplete="off" spellcheck="false" aria-label="Cerca un pool">
-    </div>
-    <div class="tbl cq"><table class="trd">
-      <thead><tr><th>Pool</th><th>Lun → Dom</th><th>Giorno migliore</th><th>Giorno peggiore</th><th class="num">Prossime 48 ore</th><th class="num">Giorno tipico</th><th>Ultimo evento</th></tr></thead>
-      <tbody id="trd-rows"></tbody>
-    </table></div>
-    <button type="button" class="linkish" id="trd-more" hidden></button>
-    </div>
-  </details>
 
-  <details class="panel fold" data-fold="stocks" open id="stocks">
-    <summary class="panel-head"><h2>Stocks onchain</h2><span class="sub" id="stk-sub"></span></summary>
-    <div class="fold-body">
-    <p class="note">Le azioni tokenizzate su Robinhood Chain (NVDA, TSLA…) e su Base (NVDAc, TSLAc…), ora per ora: quanto si scambia su tutti i DEX della rete, quante operazioni, il prezzo e quante azioni vengono portate sulla chain o tolte (la supply). Il monitor le legge una volta all'ora. Scegli il periodo: le variazioni sono rispetto alle ore subito prima e alle stesse ore di ieri. La fascia chiara nei grafici è la borsa di New York aperta.</p>
-    <div class="stk-bar">
-      <div class="seg" id="stk-win" role="group" aria-label="Periodo"><button type="button" data-h="1" aria-pressed="true">1 ora</button><button type="button" data-h="2" aria-pressed="false">2 ore</button><button type="button" data-h="6" aria-pressed="false">6 ore</button><button type="button" data-h="12" aria-pressed="false">12 ore</button></div>
-    </div>
-    <div class="stk-chains" id="stk-chains"></div>
-    <div class="stk-bar">
-      <div class="seg" id="stk-tabs" role="group" aria-label="Rete"><button type="button" data-c="4663" aria-pressed="true">Robinhood Chain</button><button type="button" data-c="8453" aria-pressed="false">Base</button></div>
-      <input id="stk-q" type="search" placeholder="Cerca un titolo" autocomplete="off" spellcheck="false" aria-label="Cerca un titolo">
-    </div>
-    <div class="tbl"><table class="stk">
-      <thead><tr><th>Titolo</th><th class="num">Prezzo</th><th class="num" id="stk-h-px">Prezzo 1h</th><th class="num" id="stk-h-vol">Volume 1h</th><th class="num" id="stk-h-prev">Sull'ora prima</th><th class="num" id="stk-h-tx">Operazioni 1h</th><th class="num" id="stk-h-sup">Supply 1h</th><th class="num">Volume 24h</th><th>Ultime 24 ore</th></tr></thead>
-      <tbody id="stk-rows"></tbody>
-    </table></div>
-    <button type="button" class="linkish" id="stk-more" hidden></button>
-    </div>
-  </details>
 
   <details class="panel fold" data-fold="top10" open id="top10">
     <summary class="panel-head"><h2>Le 10 posizioni più grandi</h2><span class="sub" id="top10-sub"></span></summary>
@@ -765,25 +652,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     </div>
   </details>
 
-  <details class="panel fold" data-fold="yield">
-    <summary class="panel-head"><h2>Pool che rendono di più nel tempo</h2><span class="sub" id="yield-count"></span></summary>
-    <div class="fold-body">
-    <p class="note">«Per te» è quanto avrebbero reso i sAERO del Radar (<span id="yield-x">la tua AP</span>) tutti su quel pool, ora per ora con i voti che il pool aveva: è il numero da confrontare con i consigli. «Stima ora» è quello che il Radar si aspetta dalle prossime 48 ore con i voti di adesso (★ = nella sua allocazione). «7g senza picco» toglie le 6 ore migliori: ⚡ segna i pool in cui quelle ore sono quasi tutto, un picco che di rado si ripete e dopo il quale di solito arrivano molti voti. Le colonne «1000 sAERO» dicono quanto avrebbero reso 1000 sAERO in più: nei pool con pochi voti, o quando un relay esce per qualche ora, 1000 voti prendono molto e una posizione grande molto meno.</p>
-    <div class="controls"><label class="toggle"><input type="checkbox" id="yield-big" checked> Solo pool con almeno 10k sAERO allocati</label></div>
-    <div class="tbl">
-      <table>
-        <thead><tr>
-          <th data-y="name">Pool</th><th data-y="ap">Allocazione</th><th data-y="me_24h">Per te 24h</th><th data-y="me_7d">Per te 7g</th>
-          <th data-y="me_flat">7g senza picco</th><th data-y="est">Stima ora</th><th data-y="m1000_24h">1000 sAERO $/g 24h</th><th data-y="m1000_7d">$/g 7g</th>
-          <th data-y="m1000_30d">$/g 30g</th><th data-y="apr_7d">APR 7g</th><th data-y="reco_n_7d">Consigliato</th>
-          <th data-y="reco_real_1000_day">Reso se consigliato</th><th data-y="reco_real_vs_pred">Reale / previsto</th>
-        </tr></thead>
-        <tbody id="yield-rows"></tbody>
-      </table>
-    </div>
-    <p class="note" id="yield-foot"></p>
-    </div>
-  </details>
 
   <details class="panel fold" data-fold="waves" open>
     <summary class="panel-head"><h2>Ondate di cooldown</h2><div class="legend"><span><i style="background:var(--accent)"></i>attive</span><span><i style="background:var(--passive)"></i>mai spostate</span></div></summary>
@@ -800,13 +668,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     <div class="fold-body">
       <p class="note">Sopra <span id="cal-min">250k</span> sAERO, nelle prossime 48 ore, più quelle attive già libere.</p>
       <div class="list" id="calendar"></div>
-    </div>
-  </details>
-    <details class="panel fold" data-fold="incentives">
-    <summary class="panel-head"><h2>Incentivi in arrivo</h2></summary>
-    <div class="fold-body">
-      <p class="note">Programmi appena creati o che partono entro 48 ore. Nella scheda Markets di Aero compaiono solo dopo l'inizio.</p>
-      <div class="list" id="incentives"></div>
     </div>
   </details>
   </div>
@@ -994,9 +855,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   const baseTime = b => b < DENIM_BLOCK ? BASE_GENESIS + 2 * b : DENIM_TS + Math.floor((b - DENIM_BLOCK) / 5);
   let POS = null, SHARDS = {}, posLoading = null;
   let myIds = [], meAddr = "", ME = null, meErr = null, meLoading = false;
-  try { myIds = JSON.parse(localStorage.getItem("radar-ids") || "[]"); } catch (e) { myIds = []; }
+  try { localStorage.removeItem("radar-ids"); } catch (e) {}      // the old list of extra positions, gone with its section
   try { meAddr = localStorage.getItem("radar-addr") || ""; } catch (e) { meAddr = ""; }
-  $("mine-ids").value = myIds.join(", ");
   $("me-addr").value = meAddr;
 
   const hex64 = h => h.replace(/^0x/, "").toLowerCase().padStart(64, "0");
@@ -1236,7 +1096,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (ae && ae.closest && ae.closest(".claim")) { meDeferred = true; return; }      // a figure is being typed
     if (waits("me", meRender)) { $("me-when").textContent = ME ? `letto da Base ${when(ME.at)}` : ""; return; }
     const stats = $("me-stats"), list = $("me-list");
-    $("me-ids-sum").textContent = myIds.length ? myIds.map(i => "#" + i).join(" ") : "";
     stats.replaceChildren(); list.replaceChildren(); $("me-chart").replaceChildren(); $("me-when").textContent = "";
     $("me-rank").replaceChildren();
     if (meErr) list.append(el("div", "warnline", meErr));
@@ -1386,13 +1245,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     try { if (v) localStorage.setItem("radar-addr", v); else localStorage.removeItem("radar-addr"); } catch (x) {}
     meRefresh();
   });
-  $("mine-form").addEventListener("submit", e => {
-    e.preventDefault();
-    myIds = [...new Set(($("mine-ids").value.match(/\d+/g) || []).map(Number))];
-    $("mine-ids").value = myIds.join(", ");
-    try { localStorage.setItem("radar-ids", JSON.stringify(myIds)); } catch (x) {}
-    meRender();
-  });
   meRefresh();
 
   function waves(d) {
@@ -1451,20 +1303,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     }
   }
 
-  function incentives(d) {
-    if (waits("incentives", () => DATA && incentives(DATA))) return;
-    const box = $("incentives");
-    box.replaceChildren();
-    const now = Date.now() / 1000;
-    const rows = (d.incentives_upcoming || []).slice(0, 14);
-    if (!rows.length) return empty(box, "Nessun programma in partenza nelle prossime 48 ore.");
-    for (const u of rows) {
-      const hrs = Math.round((u.end - u.start) / 3600);
-      const started = u.start <= now;
-      box.append(row(u.label || u.pool, fmtUsd(u.usd),
-        `${fmtN(u.amount)} ${u.token} in ${hrs} ore · ${started ? "partito " + when(u.start) : "parte " + when(u.start) + " (tra " + inT(u.start - now) + ")"} · allocazione ${fmtN(u.ap)}`));
-    }
-  }
 
   function routeVal(p) {
     const r = p.routing || {};
@@ -1781,56 +1619,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       peakAt: (PH.t0 || 0) + (lo + Math.max(0, at)) * 3600, vx: a0 > 0 ? a1 / a0 : null };
   }
   let yieldPH = false;
-  function yieldTable(t) {
-    const big = $("yield-big").checked;
-    if (!PH && !yieldPH) {
-      yieldPH = true;
-      dataFetch("poolhist.json").then(r => r.ok ? r.json() : null).then(j => { if (j) { PH = j; SIM && yieldTable(SIM); } }).catch(() => {});
-    }
-    // the Radar's view of each pool: its estimate for X votes all there, with the votes of now, and its allocation
-    const rl = rdLast && rdLast.r, X = (rl && rl.ap) || rdNum(RD.ap, 0), px = rdPrice(), cal = rdCal().f;
-    const act = new Map(((rl && rl.act) || []).map(o => [o.p.key, o]));
-    let rows = (t.pools || []).filter(p => !big || p.ap >= 10000).map(p => {
-      const o = act.get(p.key);
-      const est = o && X > 0 && px > 0 ? cal * o.R * X / (o.A + X) / 2 * 365 / (X * px) * 100 : null;
-      const d = meApr(p.key, X, 24), w = meApr(p.key, X, 168);
-      return { ...p, me_24h: d && d.apr, me_7d: w && w.apr, me_flat: w && w.flat, me_w: w, est, inRd: !!(o && o.k > 0) };
-    });
-    $("yield-x").textContent = X > 0 ? `${fmtN(X)} sAERO` : "la tua AP, da scrivere nel Radar";
-    const val = p => ySort === "name" ? p.name.toLowerCase() : p[ySort];
-    rows.sort((a, b) => { const va = val(a), vb = val(b); if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return (va > vb ? 1 : va < vb ? -1 : 0) * yDir; });
-    $("yield-count").textContent = `${rows.length} pool`;
-    if (waits("yield", () => SIM && yieldTable(SIM))) return;
-    document.querySelectorAll("th[data-y]").forEach(th => { if (th.dataset.y === ySort) th.setAttribute("aria-sort", yDir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
-    const tb = $("yield-rows");
-    tb.replaceChildren();
-    const usd4 = v => v == null ? "—" : "$" + (v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(".", ",");
-    for (const p of rows.slice(0, 120)) {
-      const tr = document.createElement("tr");
-      const c0 = document.createElement("td"); c0.append(el("span", "nm", p.name));
-      if (p.chain && p.chain !== "Base") c0.append(el("span", "tag", p.chain));
-      if (p.ap < 10000) c0.append(el("span", "kd", "quasi vuoto"));
-      { const w = p.me_w, bits = [];
-        if (w && w.peak >= 0.4 && w.apr > 0) bits.push(`⚡ ${Math.round(w.peak * 100)}% in 6 ore (${when(w.peakAt)})`);
-        if (w && w.vx != null && (w.vx >= 2 || w.vx <= 0.5)) bits.push(w.vx >= 2 ? `voti ${fmtX(w.vx)} in 7 giorni` : `voti ÷${fmtX(1 / w.vx).slice(1)} in 7 giorni`);
-        if (bits.length) c0.append(el("div", "kd", bits.join(" · "))); }
-      tr.append(c0);
-      tr.append(el("td", "num", fmtN(p.ap)));
-      for (const k of ["me_24h", "me_7d", "me_flat"]) tr.append(el("td", "num", p[k] == null ? "—" : fmtPct(p[k])));
-      tr.append(el("td", "num" + (p.inRd ? " up" : ""), p.est == null ? "—" : (p.inRd ? "★ " : "") + fmtPct(p.est)));
-      for (const k of ["m1000_24h", "m1000_7d", "m1000_30d"]) tr.append(el("td", "num", usd4(p[k])));
-      tr.append(el("td", "num", fmtPct(p.apr_7d)));
-      tr.append(el("td", "num", p.reco_n_7d ? `${p.reco_n_7d} volte` : p.reco_open ? `in corso (${p.reco_open})` : "—"));
-      tr.append(el("td", "num", usd4(p.reco_real_1000_day)));
-      const r = p.reco_real_vs_pred;
-      tr.append(el("td", "num " + (r == null ? "muted" : r >= 0.9 ? "up" : r < 0.6 ? "down" : ""), r == null ? "—" : Math.round(r * 100) + "%"));
-      tb.append(tr);
-    }
-    if (!rows.length) { const tr = document.createElement("tr"); const td = el("td", "muted", "Dati in raccolta."); td.colSpan = 13; tr.append(td); tb.append(tr); }
-    const days = t.collected_h / 24;
-    $("yield-foot").textContent = (days < 30 ? `Le colonne 7g e 30g coprono ${days < 1 ? Math.round(t.collected_h) + " ore" : days.toFixed(1).replace(".", ",") + " giorni"}: la raccolta è iniziata ${when(t.start)}. ` : "") +
-      "«Reso se consigliato» è in dollari al giorno per 1000 sAERO, sulle allocazioni chiuse negli ultimi 7 giorni.";
-  }
 
   function simRank(t) {
     const tb = $("sim-rank");
@@ -1984,7 +1772,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
 
   function simRender() {
     if (!SIM) return;
-    rdLoadState(); yieldTable(SIM);
+    rdLoadState();
     if (waits("sim", simRender)) return;
     simRank(SIM); simLegend(SIM); simCards(SIM); simChart(SIM);
   }
@@ -2007,12 +1795,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     }
   }
 
-  $("yield-big").addEventListener("change", () => SIM && yieldTable(SIM));
-  document.querySelectorAll("th[data-y]").forEach(th => th.addEventListener("click", () => {
-    const k = th.dataset.y;
-    if (ySort === k) yDir = -yDir; else { ySort = k; yDir = k === "name" ? 1 : -1; }
-    SIM && yieldTable(SIM);
-  }));
 
   // ---------------------------------------------------------------- Radar sAERO: the old app, on the monitor's data
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -2346,7 +2128,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   };
 
   // the Radar's allocation: 1% slices to the pool that pays most on the next slice, within the options
-  // (apOver: the same allocation for another number of votes, for «Pool da avviare»)
+  // (apOver: the same allocation for another number of votes)
   function rdAllocate(list, apOver) {
     const win = rdWin(), ap = Math.max(0, apOver != null ? apOver : rdNum(RD.ap, 0)), w = win < 48 ? 0 : (+RD.trend || 0) / 100, cap = +RD.cap || 100, N = +RD.comp || 0, minA = Math.max(0, +RD.minA || 0), oth = othOn();
     let sR = 0, sA = 0;
@@ -2466,7 +2248,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (!DATA) return;
     const list = rdPools(), r = rdAllocate(list), price = rdPrice();
     rdLast = { list, r };
-    if (SIM && shown("yield")) yieldTable(SIM);
     // a big smallest share costs: the same estimates with 10%
     { const h = $("rd-hint"), mA = +RD.minA || 0; let txt = "";
       if (mA > 10 && r.ap > 0 && r.total > 0) {
@@ -2479,7 +2260,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       }
       h.textContent = txt; h.hidden = !txt; }
     rdHead();
-    if (waits("radar", rdRender)) { bootSoon(); return; }      // closed: the estimate stays in its header
+    if (waits("radar", rdRender)) return;      // closed: the estimate stays in its header
     pfRender();
     $("rd-trend-v").textContent = (+RD.trend || 0) + "%";
     const short = r.win < 48;
@@ -2651,7 +2432,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     { const nT = Object.keys(TRD_BY).length;
       $("rd-sea-info").textContent = !nT ? "Le tendenze dei pool non sono ancora state raccolte"
         : RD.sea ? `Fee della finestra portate ai giorni delle prossime 48 ore, per i ${nT} pool con almeno ${(TRD && TRD.min_days) || 14} giorni di storia (tra 0,6× e 1,6×)`
-        : "Porta le fee della finestra scelta ai giorni delle prossime 48 ore, con le tendenze di ogni pool (sotto, «Tendenze fee»)"; }
+        : "Porta le fee della finestra scelta ai giorni delle prossime 48 ore, con le tendenze di ogni pool"; }
     const sp = r.spike, si = $("rd-spk-info");
     if (r.win < 48) si.textContent = "Lavora sulle 48 ore: con una finestra più corta è spento";
     else if (!sp) si.textContent = "Riporta al livello di prima le fee dei pool saliti più del mercato oltre la tolleranza; gli incentivi programmati restano";
@@ -2672,13 +2453,11 @@ table.rank th { white-space: normal; vertical-align: bottom; }
         el("b", null, (gain >= 0 ? "+" : "") + r$(gain)), ". Più grande è la tua posizione rispetto ai voti di un pool, più conviene distribuire.");
     } else c.textContent = "Il confronto compare quando c'è almeno un pool valido.";
     rdTable(list, r, price);
-    rdMov(list);
     rdMine(list, r);
     rdCooldown();
     rdLoadState();
     { const sel = $("rd-win"), how = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "";
       $("rd-opts-sum").textContent = (r.ap > 0 ? `${fmtN(r.ap)} voti · ` : "") + (/^dell/.test(how) ? "APR " + how : how); }
-    bootSoon();
   }
 
   function rdChains(list) {
@@ -2777,38 +2556,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     box.append(all);
   }
 
-  function rdMov(list) {
-    const h = +RD.movH;
-    document.querySelectorAll("#rd-mov-seg button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.h === h)));
-    const box = $("rd-mov"), note = $("rd-mov-note");
-    const L = list.filter(p => p.dh[h] != null && p.dh[h] !== 0).map(p => ({ p, d: p.dh[h], prev: p.alloc - p.dh[h] }));
-    if (!list.some(p => p.dh[h] != null)) {
-      box.replaceChildren(el("div", "empty", `Nessun confronto con ${h} ${h === 1 ? "ora" : "ore"} fa per ora.`));
-      note.textContent = ""; $("rd-mov-sum").textContent = ""; return;
-    }
-    const totNow = list.reduce((s, p) => s + p.alloc, 0);
-    const totPrev = list.reduce((s, p) => s + (p.dh[h] != null ? p.alloc - p.dh[h] : p.alloc), 0);
-    const nNew = L.filter(x => x.prev <= 0.5).length;
-    const pc = totPrev > 0 ? (totNow - totPrev) / totPrev * 100 : NaN;
-    note.textContent = `Rispetto a ${h} ${h === 1 ? "ora" : "ore"} fa. Allocazione totale ${fmtN(totPrev)} → ${fmtN(totNow)} (${sPct(pc)}).` + (nNew ? ` Pool nuovi: ${nNew}.` : "");
-    $("rd-mov-sum").textContent = `${h} ${h === 1 ? "ora" : "ore"}: ${sPct(pc)}`;
-    const col = (title, arr) => {
-      const c = el("div", "mvcol"); c.append(el("div", "lbl", title));
-      if (!arr.length) { c.append(el("p", "note", "Nessun movimento.")); return c; }
-      const ul = el("ul");
-      for (const x of arr) {
-        const li = el("li"), n = el("span", "n");
-        n.append(el("b", null, x.p.name), ` ${x.p.kind ? x.p.kind + " · " : "· "}${x.p.chain}`);
-        const cls = x.d > 0 ? "v up" : "v down";
-        li.append(n, el("span", cls, fmtSigned(x.d)), el("span", cls, x.prev > 0.5 ? sPct(x.d / x.prev * 100) : "nuovo"));
-        ul.append(li);
-      }
-      c.append(ul);
-      return c;
-    };
-    box.replaceChildren(col("Entrate di voti", L.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 8)),
-      col("Uscite di voti", L.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 8)));
-  }
 
   // ---- the other allocators: the option's line, and the window with the forecast (others.json)
   const x2c = v => v.toFixed(2).replace(".", ",");
@@ -2843,113 +2590,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (!r.ok) throw new Error("HTTP " + r.status);
       OTH = await r.json();
     } catch (e) { OTH = null; }
-    othRender();
-  }
-  function othRender() {
-    if (!DATA || waits("rd-oth", othRender)) return;
-    const box = $("rd-oth-box"), sum = $("rd-oth-sum"), now = Date.now() / 1000;
-    box.replaceChildren();
-    const h = (OTH && OTH.history) || (DATA.others && DATA.others.history) || {};
-    if (!OTH || !OTH.ready || !OTH.forecast) {
-      const done = Object.keys(h).filter(k => h[k]), todo = Object.keys(h).filter(k => !h[k]);
-      box.append(el("p", "note", todo.length ? `Il monitor sta leggendo la storia delle allocazioni delle ultime settimane, qualche finestra di blocchi a ogni giro. Già completa: ${done.join(", ") || "nessuna rete"}; manca: ${todo.join(", ")}. La previsione parte quando c'è Base.`
-        : "La previsione arriva con il prossimo aggiornamento del monitor."));
-      sum.textContent = "in preparazione";
-      return;
-    }
-    const F = OTH.forecast, mh = F.move_h || [], tot = mh.reduce((a, b) => a + b, 0), six = mh.slice(0, 6).reduce((a, b) => a + b, 0);
-    sum.textContent = `${fmtN(tot)} voti attesi in movimento in 47 ore`;
-    box.append(el("p", "note", `Chi può muoversi, quando e quanto: la previsione guarda ogni posizione, quando finisce il suo cooldown, quanto in fretta si è mossa le altre volte e quanta parte dei voti ha spostato. Poi una regressione la confronta con quello che è successo nelle settimane passate. ${othCheck(OTH.fit ? { fit: OTH.fit } : null)}` +
-      (!OTH.fit ? " La taratura sulle settimane passate non è ancora finita: per ora qui ci sono i movimenti attesi, non ancora dove andranno i voti." : !OTH.fit.used ? " Per ora non batte «voti fermi»: l'opzione del radar non la usa." : "") +
-      (Object.keys(h).some(k => !h[k]) ? ` Manca ancora la storia di ${Object.keys(h).filter(k => !h[k]).join(", ")}: i suoi pool non hanno previsione.` : "")));
-    const kp = el("div", "stats");
-    for (const [k, v] of [["Liberi di muoversi ora", F.free[0]], ["Escono dal cooldown in 47 ore", F.free[1]], ["Attesi in movimento in 47 ore", tot], ["… di cui nelle prossime 6 ore", six]]) {
-      const st = el("div", "stat"); st.append(el("div", "k", k), el("div", "v", fmtN(v))); kp.append(st);
-    }
-    box.append(kp);
-    // votes expected to move, hour by hour
-    if (mh.length) {
-      const w = Math.max(520, Math.round(box.clientWidth || 720)), hh = 150, padL = 46, padB = 24, padT = 8, max = Math.max(1, ...mh);
-      const nice = (() => { const p = Math.pow(10, Math.floor(Math.log10(max))); const m = max / p; return (m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
-      const bw = (w - padL - 4) / mh.length, y = v => hh - padB - (v / nice) * (hh - padB - padT), ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("viewBox", `0 0 ${w} ${hh}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Voti che ci si aspetta si spostino, ora per ora, nelle prossime 47 ore");
-      const add = (name, attrs, text) => { const e = document.createElementNS(ns, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.append(e); return e; };
-      for (let i = 0; i <= 2; i++) {
-        const v = nice * i / 2, yy = y(v);
-        add("line", { x1: padL, x2: w, y1: yy, y2: yy, stroke: "var(--line)", "stroke-width": 1 });
-        add("text", { x: padL - 6, y: yy + 4, "text-anchor": "end", "font-size": 11, fill: "var(--ink-2)", "font-family": "var(--f-num)" }, fmtN(v));
-      }
-      mh.forEach((v, i) => {
-        const t0 = F.at + i * 3600;
-        if (v > 0) {
-          add("rect", { x: padL + i * bw + 1, y: y(v), width: Math.max(1, bw - 2), height: Math.max(0.5, hh - padB - y(v)), fill: "var(--accent)", rx: 1 });
-          const hit = add("rect", { x: padL + i * bw, y: padT, width: bw, height: hh - padB - padT, fill: "transparent" }), tt = document.createElementNS(ns, "title");
-          tt.textContent = `${when(t0)}: ${fmtN(v)} voti attesi in movimento`; hit.append(tt);
-        }
-        if (i % 6 === 0) add("text", { x: padL + i * bw + bw / 2, y: hh - 7, "text-anchor": "middle", "font-size": 11, fill: "var(--ink-2)", "font-family": "var(--f-num)" }, when(t0).replace("domani ", "+1 "));
-      });
-      const ch = el("div", "chart"); ch.append(svg); box.append(el("div", "lbl", "Voti attesi in movimento, ora per ora"), ch);
-    }
-    // where the votes are expected to go and where from
-    const P = Object.entries(OTH.pools || {}).map(([k, v]) => ({ k, name: v[0], chain: v[1], f: v[2], out: v[3], inn: v[4], la: v[5] }));
-    const col = (title, arr) => {
-      const c = el("div", "mvcol"); c.append(el("div", "lbl", title));
-      if (!arr.length) { c.append(el("p", "note", "Nessuno.")); return c; }
-      const ul = el("ul");
-      for (const x of arr) {
-        const li = el("li"), n = el("span", "n"), ch = (x.f - 1) * 100, cls = ch > 0 ? "v up" : "v down";
-        n.append(el("b", null, x.name), ` · ${x.chain}`);
-        const apr = x.la != null ? `APR ${x2c(Math.exp(x.la))}×` : "";
-        n.title = `Esce in media il ${fmtPct(x.out * 100)} dei voti · entrati il ${fmtPct(x.inn * 100)} nelle ultime 6 ore` + (apr ? ` · ${apr} il mercato` : "");
-        li.append(n, el("span", cls, (ch > 0 ? "+" : "−") + fmtPct(Math.abs(ch))), el("span", "v", apr));
-        ul.append(li);
-      }
-      c.append(ul);
-      return c;
-    };
-    const mv = el("div", "mov");
-    mv.append(col("Dove arriveranno più voti", P.filter(x => x.f > 1.01).sort((a, b) => b.f - a.f).slice(0, 8)),
-      col("Da dove ne usciranno di più", P.filter(x => x.f < 0.99).sort((a, b) => a.f - b.f).slice(0, 8)));
-    box.append(el("div", "lbl", "Voti medi delle prossime 47 ore rispetto a oggi, al netto del pool tipico"), mv);
-    // the positions expected to move the most
-    const M = F.movers || [];
-    if (M.length) {
-      const names = new Map();
-      for (const p of [...((DATA.big && DATA.big.top) || []), ...((DATA.big && DATA.big.autopilot) || [])]) if (p && p.id != null) names.set(p.id, whoOf(p));
-      const after = d => d == null ? "" : d < 1 ? "entro un'ora" : d < 1.5 ? "dopo circa un'ora" : d >= 48 ? `dopo circa ${Math.round(d / 24)} giorni` : `dopo circa ${Math.round(d)} ore`;
-      const habit = m => m.habit === 1 ? `puntuale: di solito ${after(m.delay) || "subito"}` : m.habit === 2 ? (m.delay != null ? `di solito ${after(m.delay)}` : "irregolare")
-        : "mai mossa dopo la prima allocazione";
-      const tb = el("table", "trd om"), thead = el("thead"), tr0 = el("tr"), tbody = el("tbody");
-      for (const t of ["Posizione", "Voti", "Cooldown", "Si muove in 47 ore", "Abitudine", "Dove sono"]) tr0.append(el("th", null, t));
-      thead.append(tr0); tb.append(thead, tbody);
-      for (const m of M.slice(0, 15)) {
-        const tr = el("tr", "orow"), nm = names.get(m.id), lab = (td, l) => { td.dataset.l = l; return td; };
-        tr.append(el("td", null, `#${m.id}` + (nm && nm !== "#" + m.id ? ` · ${nm}` : "")), lab(el("td", "num", fmtN(m.votes)), "Voti"),
-          lab(el("td", null, m.free <= now ? "finito " + when(m.free) : "finisce tra " + inT(m.free - now)), "Cooldown"),
-          lab(el("td", null, `${Math.round(m.p * 100)}% · ne sposta di solito ${art(Math.round(m.moved * 100) + "%")}${Math.round(m.moved * 100)}%`), "Si muove in 47 ore:"), el("td", null, habit(m)),
-          lab(el("td", null, m.pools.slice(0, 2).map(x => `${x[0]}${x[1] !== "Base" ? " (" + x[1] + ")" : ""} ${fmtN(x[2])}`).join(" · ") + (m.n_pools > 2 ? ` · +${m.n_pools - 2} pool` : "")), "Ora in"));
-        tbody.append(tr);
-      }
-      const wrap = el("div", "tbl"); wrap.append(tb);
-      box.append(el("div", "lbl", "Le posizioni che sposteranno più voti"), wrap);
-    }
-    // the habits behind it
-    const G = OTH.groups || [];
-    if (G.length) {
-      const tb = el("table", "trd"), thead = el("thead"), tr0 = el("tr"), tbody = el("tbody");
-      for (const t of ["Posizioni", "Abitudine", "Entro 3 ore", "Entro 24 ore", "Entro 47 ore", "Quota dei voti spostata"]) tr0.append(el("th", null, t));
-      thead.append(tr0); tb.append(thead, tbody);
-      for (const g of G) {
-        const tr = el("tr", "orow");
-        tr.append(el("td", null, g.size), el("td", null, g.habit), el("td", "num", fmtPct(g.p3 * 100)), el("td", "num", fmtPct(g.p24 * 100)),
-          el("td", "num", fmtPct(g.p47 * 100)), el("td", "num", fmtPct(g.moved * 100)));
-        tbody.append(tr);
-      }
-      const wrap = el("div", "tbl"); wrap.append(tb);
-      box.append(el("div", "lbl", "Quanto in fretta si muovono, dalla fine del cooldown"), wrap,
-        el("p", "note", "«Puntuali»: le posizioni che di solito si muovono entro 3 ore dalla fine del cooldown. «Nuove»: non si sono ancora mosse dopo la prima allocazione. Le probabilità valgono per chi non si è ancora mosso, contando dalla fine del cooldown; le stime pesano i voti, fino a 5 milioni per posizione."));
-    }
   }
 
   // ---- your allocation: saved only with "Usa questa allocazione", on this device
@@ -3128,7 +2768,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   rdBind("rd-sort", "sortBy", "change"); rdBind("rd-oth", "oth", "change"); rdBind("rd-wk", "wk", "change"); rdBind("rd-pk", "pk", "change");
   $("rd-saved").value = RD.saved || "";
   $("rd-saved").addEventListener("input", () => { RD.saved = $("rd-saved").value; saveRD(); rdCooldown(); });
-  document.querySelectorAll("#rd-mov-seg button").forEach(b => b.addEventListener("click", () => { RD.movH = +b.dataset.h; saveRD(); rdRender(); }));
   let rdQt = 0;
   $("rd-q").addEventListener("input", () => { clearTimeout(rdQt); rdQt = setTimeout(rdRender, 180); });
   $("pf-q").addEventListener("input", () => { clearTimeout(pfT); pfT = setTimeout(pfRender, 120); });
@@ -3173,8 +2812,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
 
   // the bar of the sections: the first button closes them all (or opens them all when none is open), the others
   // open one and go to it
-  const NAV_NAMES = { me: "I tuoi sAERO", radar: "Radar", boot: "Pool da avviare", trends: "Tendenze", stocks: "Stocks", top10: "Top 10",
-    sim: "Simulazione", yield: "Rendimento nel tempo", waves: "Cooldown", calendar: "Uscite", incentives: "Incentivi", pools: "Pool",
+  const NAV_NAMES = { me: "I tuoi sAERO", lp: "Liquidità", radar: "Radar", top10: "Top 10",
+    sim: "Simulazione", waves: "Cooldown", calendar: "Uscite", pools: "Pool",
     chains: "Chain", alerts: "Avvisi", watch: "Monitorate" };
   const navFolds = () => [...document.querySelectorAll("details.panel.fold[data-fold]")].filter(d => !d.hidden && !d.parentElement.hidden);
   function secnav() {
@@ -3360,7 +2999,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
 
   function render() {
     if (!DATA) return;
-    header(DATA); rdRender(); meRender(); autopilotRender(DATA); top10Render(DATA); waves(DATA); calendar(DATA); incentives(DATA); chainOptions(DATA); pools(DATA); chains(DATA); alertsList(DATA);
+    header(DATA); rdRender(); meRender(); top10Render(DATA); waves(DATA); calendar(DATA); chainOptions(DATA); pools(DATA); chains(DATA); alertsList(DATA);
   }
 
   // ---------------------------------------------------------------- Autopilot and the biggest positions
@@ -3377,62 +3016,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     d.addEventListener("toggle", () => { try { FOLD[id] = d.open; lsSet("radar-fold", JSON.stringify(FOLD)); } catch (e) {} });
   };
 
-  function autopilotRender(d) {
-    const box = $("autopilot");
-    box.replaceChildren();
-    const big = d && d.big;
-    $("autopilot-sum").textContent = "";
-    if (!big || !big.autopilot) { box.append(el("p", "note", "I dati sull'Autopilot arrivano con il prossimo giro del monitor.")); return; }
-    const rel = big.autopilot, total = big.total || 1, sum = rel.reduce((t, p) => t + p.alloc, 0);
-    $("autopilot-sum").textContent = `${fmtN(sum)} voti in ${rel.length} relay, ${art(fmtPct(sum / total * 100))}${fmtPct(sum / total * 100)} di tutti i voti allocati`;
-    if (waits("autopilot", () => DATA && autopilotRender(DATA))) return;
-    box.append(el("p", "note", "Ogni relay è una sola posizione che vota per tutti i suoi depositanti e, come le altre, dopo ogni allocazione aspetta 47 ore. " +
-      "Quando sposta i voti, nei pool che lascia chi resta guadagna di più finché altri non entrano: «se esce» dice quanto renderebbe in più ogni voto che resta. " +
-      "Ti arriva una notifica a ogni spostamento e 45 minuti prima della fine del cooldown dei relay più grandi."));
-    for (const p of rel) {
-      const row = el("details", "aprow");
-      foldOpen(row, "ap-" + p.id);
-      const sm = el("summary"), t = el("div", "t");
-      t.append(el("span", null, whoOf(p)), el("span", "sub", `${fmtN(p.alloc)} voti · ${fmtPct(p.alloc / total * 100)} del totale`));
-      const fresh = p.ap - p.alloc;
-      if (fresh > Math.max(100000, p.alloc * 0.02)) {
-        const f = el("span", "sub", `+${fmtN(fresh)} depositati, in arrivo con la prossima allocazione`);
-        f.title = "Allocation Power entrata nel relay dopo l'ultima allocazione: finché non rialloca non vota per nessun pool.";
-        t.append(f);
-      }
-      const cd = el("div", "cd"); cd.dataset.ends = p.ends || 0;
-      sm.append(t, cd);
-      const body = el("div", "apbody");
-      body.append(el("div", "pl", [p.name && p.name !== whoOf(p) ? p.name : null, "#" + p.id,
-        p.type === "Maxi" ? "strategia che gli utenti scelgono nell'app" : "relay del protocollo",
-        p.last ? "ultima allocazione " + when(p.last) : null, p.chains.length > 1 ? p.chains.length + " reti" : null,
-        p.ends_max > p.ends + 600 ? "sull'ultima rete può riallocare " + when(p.ends_max) : null].filter(Boolean).join(" · ")));
-      const list = el("div", "appools");
-      for (const r of p.pools.slice(0, POOLS_SHOWN)) {
-        const line = el("div");
-        line.append(el("b", null, poolLabel(r)), ` ${fmtN(r[3])}` + (r[5] != null ? ` · ${fmtPct(r[5] * 100)} del pool` + (r[5] >= 0.05 ? " · se esce: " + (r[5] >= 0.995 ? "pool vuoto" : "chi resta " + exitMult(r[5])) : "") : ""));
-        list.append(line);
-      }
-      if (p.pools.length > POOLS_SHOWN) list.append(el("div", null, `e altri ${p.pools.length - POOLS_SHOWN} pool`));
-      body.append(list);
-      row.append(sm, body);
-      box.append(row);
-    }
-    // the last moves: where votes left (who stays earns more) and where they went (each vote there earns less)
-    const mv = (big.moves || []).filter(m => m.relay).slice(0, 5);
-    const ml = el("div", "apmoves");
-    ml.append(el("div", "lbl", "Ultimi spostamenti"));
-    if (!mv.length) ml.append(el("div", "mv", "Nessuno spostamento dell'Autopilot da quando il monitor lo segue."));
-    for (const m of mv) {
-      const out = m.rows.filter(r => r[3] < 0).slice(0, 4).map(r => `${poolLabel(r)} −${fmtN(-r[3])}` + (r[4] > 1 ? ` (chi resta +${fmtPct(-r[3] / r[4] * 100)} per voto)` : " (pool rimasto vuoto)"));
-      const inn = m.rows.filter(r => r[3] > 0).sort((x, y) => y[3] - x[3]).slice(0, 4).map(r => `${poolLabel(r)} +${fmtN(r[3])}` + (r[4] - r[3] > 1 ? ` (−${fmtPct(r[3] / r[4] * 100)} per voto)` : " (primo ad allocare)"));
-      const line = el("div", "mv");
-      line.append(el("b", null, `${when(m.t)} · ${m.who || "#" + m.id}`), ": " + [out.length ? "esce da " + out.join(", ") : "", inn.length ? "entra in " + inn.join(", ") : ""].filter(Boolean).join("; "));
-      ml.append(line);
-    }
-    box.append(ml);
-    tickCountdowns();
-  }
 
   function top10Render(d) {
     const box = $("top10-list");
@@ -3503,426 +3086,6 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     if (SHOW_HIDDEN && DATA) { render(); if (SIM) simRender(); }
   });
   applyHidden();
-
-  // ---------------------------------------------------------------- stocks on chain, hour by hour (stocks.json)
-  let STK = null, stkChain = "4663", stkAll = false;
-  try { stkChain = localStorage.getItem("radar-stk-chain") || "4663"; } catch (e) {}
-  const STK_NAMES = { 4663: "Robinhood Chain", 8453: "Base" }, stkTop = () => narrow() ? 8 : 15;
-  const usd = x => x == null ? "—" : "$" + fmtN(x);
-  const pctCh = (a, b) => a != null && b != null && b > 0 ? (a - b) / b * 100 : null;
-  const chTxt = v => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmtPct(Math.abs(v));
-  const chEl = (v, tag = "span") => { const e = el(tag, v == null ? null : v > 0 ? "up" : v < 0 ? "down" : null, chTxt(v)); return e; };
-  // the New York stock exchange is open: weekdays 9:30-16:00 in New York
-  const nyFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false });
-  function nyOpen(ts) {
-    const parts = Object.fromEntries(nyFmt.formatToParts(new Date(ts * 1000)).map(x => [x.type, x.value]));
-    const m = (+parts.hour % 24) * 60 + +parts.minute;
-    return !["Sat", "Sun"].includes(parts.weekday) && m >= 570 && m < 960;
-  }
-  function stkBars(vals, hours, w, h, opts = {}) {
-    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("preserveAspectRatio", "none");
-    const max = Math.max(1, ...vals.filter(v => v != null)), bw = w / vals.length;
-    if (opts.market && hours) hours.forEach((t, i) => {
-      if (!nyOpen(t + 1800)) return;
-      const r = document.createElementNS(NS, "rect");
-      r.setAttribute("x", i * bw); r.setAttribute("y", 0); r.setAttribute("width", bw + 0.2); r.setAttribute("height", h);
-      r.setAttribute("fill", "var(--chip)"); svg.append(r);
-    });
-    vals.forEach((v, i) => {
-      if (v == null) return;
-      const bh = Math.max(v > 0 ? 1 : 0, v / max * (h - 2)), r = document.createElementNS(NS, "rect");
-      r.setAttribute("x", i * bw + bw * 0.12); r.setAttribute("y", h - bh); r.setAttribute("width", bw * 0.76); r.setAttribute("height", bh);
-      const on = opts.from != null ? i >= opts.from && i <= opts.to : i === vals.length - 1;
-      r.setAttribute("fill", on ? "var(--accent)" : "var(--passive)");
-      if (hours && opts.titles) { const t = document.createElementNS(NS, "title"); t.textContent = `${when(hours[i])}: ${usd(v)}`; r.append(t); }
-      svg.append(r);
-    });
-    return svg;
-  }
-  let stkWin = 1;
-  try { stkWin = [1, 2, 6, 12].includes(+localStorage.getItem("radar-stk-win")) ? +localStorage.getItem("radar-stk-win") : 1; } catch (e) {}
-  // total of an hourly series over [lo, hi]: hours without a reading count at the average of the others
-  function spanOf(xs, lo, hi) {
-    if (lo < 0) return null;
-    const part = xs.slice(lo, hi + 1), have = part.filter(v => v != null);
-    return have.length ? have.reduce((a, b) => a + b, 0) * part.length / have.length : null;
-  }
-  const hTxt = n => n === 1 ? "1h" : `${n}h`;
-  function stocksRender() {
-    { const reads = Object.keys((STK && STK.read) || {}).map(Number);
-      $("stk-sub").textContent = STK && STK.tokens && STK.tokens.length && reads.length ? `ultima lettura ${when(STK.read[String(Math.max(...reads))])}` : "";
-      if (waits("stocks", stocksRender)) return; }
-    const cards = $("stk-chains"), rows = $("stk-rows"), n = stkWin;
-    cards.replaceChildren(); rows.replaceChildren();
-    document.querySelectorAll("#stk-win button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.h === n)));
-    $("stk-h-px").textContent = `Prezzo ${hTxt(n)}`; $("stk-h-vol").textContent = `Volume ${hTxt(n)}`;
-    $("stk-h-prev").textContent = n === 1 ? "Sull'ora prima" : `Sulle ${n} ore prima`;
-    $("stk-h-tx").textContent = `Operazioni ${hTxt(n)}`; $("stk-h-sup").textContent = `Supply ${hTxt(n)}`;
-    if (!STK || !STK.tokens || !STK.tokens.length) {
-      $("stk-sub").textContent = "";
-      cards.append(el("p", "note", "I dati arrivano con la prossima lettura oraria del monitor."));
-      $("stk-more").hidden = true;
-      return;
-    }
-    const H = STK.hours, reads = Object.keys(STK.read || {}).map(Number);
-    const end = STK.end != null ? STK.end : H.length - 1, lo = end - n + 1;
-    $("stk-sub").textContent = reads.length ? `ultima lettura ${when(STK.read[String(Math.max(...reads))])}` : "";
-    const spanTxt = n === 1 ? "nell'ultima ora" : `nelle ultime ${n} ore`;
-    for (const cid of ["4663", "8453"]) {
-      const c = STK.chains[cid];
-      if (!c || !c.n) continue;
-      const v = spanOf(c.vol, lo, end), vp = spanOf(c.vol, lo - n, lo - 1), vy = spanOf(c.vol, lo - 24, end - 24);
-      const tx = spanOf(c.tx, lo, end), txp = spanOf(c.tx, lo - n, lo - 1);
-      const mints = c.mint.slice(Math.max(0, lo), end + 1).filter(x => x != null), mint = mints.length ? mints.reduce((a, b) => a + b, 0) : null;
-      const card = el("div", "stkc"), h = el("div", "h");
-      h.append(el("b", null, STK_NAMES[cid]), el("span", "d", `${c.n} titoli · ${end >= 0 && nyOpen(H[end] + 1800) ? "borsa di New York aperta" : "borsa di New York chiusa"}`));
-      card.append(h, el("div", "big", `${usd(v)} ${spanTxt}`));
-      const l1 = el("div", "d");
-      l1.append(n === 1 ? "sull'ora prima " : `sulle ${n} ore prima `, chEl(pctCh(v, vp)), n === 1 ? " · sulla stessa ora di ieri " : " · sulle stesse ore di ieri ", chEl(pctCh(v, vy)));
-      const l2 = el("div", "d");
-      l2.append(`${tx != null ? fmtN(tx) : "—"} operazioni (`, chEl(pctCh(tx, txp)), ") · supply ",
-        mint == null ? "—" : el("span", mint > 0 ? "up" : mint < 0 ? "down" : null, (mint > 0 ? "+" : mint < 0 ? "−" : "") + usd(Math.abs(mint))),
-        mint == null ? "" : mint >= 0 ? " portati sulla chain" : " tolti dalla chain");
-      card.append(l1, l2, stkBars(c.vol, H, 216, 70, { market: true, titles: true, from: lo, to: end }));
-      const ax = el("div", "d"); ax.textContent = `volume orario delle ultime ${H.length} ore, fino alle ${H.length ? when(H[H.length - 1]) : ""}; in evidenza ${n === 1 ? "l'ultima ora" : `le ultime ${n} ore`}`;
-      card.append(ax);
-      card.style.cursor = "pointer";
-      card.addEventListener("click", () => { stkChain = cid; try { localStorage.setItem("radar-stk-chain", cid); } catch (e) {} stocksRender(); });
-      cards.append(card);
-    }
-    document.querySelectorAll("#stk-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.c === stkChain)));
-    const q = $("stk-q").value.trim().toLowerCase();
-    const W = t => (t.w && t.w[String(n)]) || [];
-    const list = STK.tokens.filter(t => String(t.c) === stkChain && (!q || t.sym.toLowerCase().includes(q))).sort((a, b) => (W(b)[0] || 0) - (W(a)[0] || 0));
-    const top = stkAll || q ? list : list.slice(0, stkTop());
-    for (const t of top) {
-      const [v, vp, vy, tx, , sup, chg] = W(t), tr = document.createElement("tr");
-      tr.append(el("td", null, t.sym), el("td", "num", t.px == null ? "—" : "$" + (t.px >= 100 ? t.px.toFixed(2) : t.px.toPrecision(4)).replace(".", ",")));
-      const c1 = el("td", "num"); c1.append(chEl(chg != null ? chg : null)); tr.append(c1);
-      tr.append(el("td", "num", usd(v)));
-      const c2 = el("td", "num"); c2.append(chEl(pctCh(v, vp))); tr.append(c2);
-      tr.append(el("td", "num", tx == null ? "—" : `${fmtN(tx)}` + (n === 1 && t.buys + t.sells > 0 ? ` (${Math.round(t.buys / (t.buys + t.sells) * 100)}% acquisti)` : "")));
-      const c3 = el("td", "num"); c3.append(sup == null ? "—" : el("span", sup > 0 ? "up" : sup < 0 ? "down" : null, (sup > 0 ? "+" : sup < 0 ? "−" : "") + usd(Math.abs(sup)))); tr.append(c3);
-      tr.append(el("td", "num", usd(t.v24)));
-      const c4 = el("td"); c4.append(stkBars(t.vol.slice(-24), H.slice(-24), 72, 18, { from: 24 - (H.length - lo), to: 23 - (H.length - 1 - end) })); tr.append(c4);
-      tr.title = `${t.sym}: ${usd(v)} ${spanTxt}` + (vy != null ? `, ${usd(vy)} ${n === 1 ? "alla stessa ora" : "nelle stesse ore"} di ieri` : "") + `; liquidità ${usd(t.liq)}`;
-      rows.append(tr);
-    }
-    if (!list.length) { const tr = document.createElement("tr"), td = el("td", "muted", q ? "Nessun titolo corrisponde." : "Nessun titolo letto su questa rete."); td.colSpan = 9; tr.append(td); rows.append(tr); }
-    const more = $("stk-more");
-    more.hidden = !!q || list.length <= stkTop();
-    more.textContent = stkAll ? `Mostra solo i primi ${stkTop()}` : `Mostra tutti i ${list.length}`;
-  }
-  document.querySelectorAll("#stk-win button").forEach(b => b.addEventListener("click", () => {
-    stkWin = +b.dataset.h; try { localStorage.setItem("radar-stk-win", String(stkWin)); } catch (e) {}
-    stocksRender();
-  }));
-  document.querySelectorAll("#stk-tabs button").forEach(b => b.addEventListener("click", () => {
-    stkChain = b.dataset.c; try { localStorage.setItem("radar-stk-chain", stkChain); } catch (e) {}
-    stocksRender();
-  }));
-  $("stk-more").addEventListener("click", () => { stkAll = !stkAll; stocksRender(); });
-  let stkQt = 0;
-  $("stk-q").addEventListener("input", () => { clearTimeout(stkQt); stkQt = setTimeout(stocksRender, 150); });
-  // ---------------------------------------------------------------- fee tendencies (trends.json)
-  const WD = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"], WDL = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
-  let trdSort = "ap", trdAll = false, trdOpen = null;
-  const trdTop = () => narrow() ? 10 : 25, x2t = v => v == null ? "—" : String(v.toFixed(2)).replace(".", ",") + "×";
-  const dayTxt = d => new Date(d * 1000).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  function wdBars(wd, today) {
-    const box = el("div", "wdbars"), max = Math.max(0.01, ...wd.filter(v => v != null));
-    wd.forEach((v, i) => {
-      const b = el("span", v == null ? "na" : i === today ? "today" : "");
-      if (v != null) { b.style.height = Math.max(4, v / max * 100) + "%"; b.title = `${WDL[i]}: ${x2t(v)}`; }
-      box.append(b);
-    });
-    return box;
-  }
-  const pctTxt = v => v == null ? "" : (v > 0 ? "+" : v < 0 ? "−" : "") + String(Math.abs(v).toFixed(1)).replace(".", ",") + "%";
-  function evText(e) {
-    // [day, times the median, price change %, range %, kind, incentives]
-    const parts = [`${dayTxt(e[0])}: ${String(e[1].toFixed(1)).replace(".", ",")}× il volume solito`];
-    if (Math.abs(e[2]) >= 1) parts.push(`prezzo ${pctTxt(e[2])}`); else if (e[3] >= 3) parts.push(`prezzo mosso del ${String(e[3].toFixed(1)).replace(".", ",")}% nel giorno`);
-    parts.push(e[4] === "mercato" ? "con tutto il mercato" : "solo questo pool");
-    if (e[5]) parts.push("incentivi partiti in quei giorni");
-    return parts.join(" · ");
-  }
-  function trendsRender() {
-    { const m = TRD && TRD.market, mc = TRD && TRD.macro, now = (TRD && TRD.generated) || 0;
-      $("trd-sub").textContent = !TRD || !TRD.pools || !TRD.pools.length || !m ? (TRD && TRD.tracked ? `raccolta in corso: ${TRD.have || 0} pool su ${TRD.tracked}` : "")
-        : (TRD.have >= TRD.tracked ? `${TRD.have} pool` : `${TRD.have} pool su ${TRD.tracked}`) + ` · dal ${dayTxt(m.from)} al ${dayTxt(m.to)}`;
-      const nx = ((mc && mc.next) || []).find(e => e[0] >= now);
-      $("trd-mkt-sum").textContent = nx ? `prossimo evento: ${nx[1]}, ${when(nx[0])}` : "";
-      if (waits("trends", trendsRender)) return; }
-    { const box = $("trd-mc"), mc = TRD && TRD.macro, now = (TRD && TRD.generated) || 0;
-      box.replaceChildren();
-      $("trd-mc-n").textContent = mc ? (mc.feed ? "Fed, inflazione, lavoro e gli eventi della settimana" : "Fed, inflazione, lavoro") : "";
-      const nx = ((mc && mc.next) || []).slice(0, 5);
-      if (!nx.length) box.append(el("div", "", "Nessun evento nelle prossime tre settimane."));
-      for (const e of nx) { const d = el("div"), soon = e[0] < now + 48 * 3600; d.append(el("b", soon ? "down" : "", when(e[0])), ` · ${e[1]}` + (soon ? " · entro 48 ore" : "")); box.append(d); }
-      const ps = ((mc && mc.past) || []).slice(-3).reverse();
-      if (ps.length) box.append(el("div", "", "Passati: " + ps.map(e => `${e[1]} (${dayTxt(e[0])})`).join(" · ")));
-    }
-    const rows = $("trd-rows"), m = TRD && TRD.market;
-    { const box = $("trd-f"), fs = (TRD && TRD.forecasts) || [];
-      box.replaceChildren();
-      $("trd-f-n").textContent = fs.length ? `${fmtN(fs[0].n)} prove sulla storia dei pool` : "";
-      if (!fs.length) box.append(el("div", "", "Il backtest parte quando la storia dei pool è stata letta."));
-      const base = fs.find(f => f.k === "48h"), pct = f => Math.round((f.err - 1) * 100) + "%";
-      const show = fs.slice(0, 4);
-      if (base && !show.includes(base)) show.push(base);
-      for (const f of show) {
-        const d = el("div"); d.append(el("b", "", f.name[0].toUpperCase() + f.name.slice(1)), ` · errore tipico ${pct(f)}` + (f.k === TRD.best ? " · usata dal radar" : "") + (f.k === "48h" ? " · il metodo di prima" : ""));
-        box.append(d);
-      }
-      const lv = TRD && TRD.live, le = lv && lv.err && TRD.best && lv.err[TRD.best];
-      if (lv && (lv.waiting || le)) box.append(el("div", "", le ? `Dal vivo: le previsioni del monitor confrontate dopo 48 ore con le fee misurate hanno sbagliato di solito del ${Math.round((le - 1) * 100)}% (${fmtN(lv.checks)} verifiche); contano il triplo nel scegliere il metodo e correggono lo scarto di ogni pool.`
-        : `Dal vivo: ${lv.waiting} serie di previsioni del monitor aspettano le 48 ore per essere confrontate con le fee misurate.`));
-      if (fs.length) box.append(el("div", "", "Ogni previsione delle 48 ore successive è rifatta in ogni punto della storia con i soli dati di allora e confrontata con quello che è successo."));
-    }
-    rows.replaceChildren(); $("trd-m-wd").replaceChildren(); $("trd-m-lab").replaceChildren(); $("trd-m-ev").replaceChildren();
-    if (!TRD || !TRD.pools || !TRD.pools.length || !m) {
-      $("trd-sub").textContent = TRD && TRD.tracked ? `raccolta in corso: ${TRD.have || 0} pool su ${TRD.tracked}` : "";
-      $("trd-m-txt").textContent = "La storia dei pool viene letta un po' a ogni giro: le prime tendenze arrivano in qualche ora.";
-      $("trd-more").hidden = true;
-      return;
-    }
-    const now = TRD.generated, today = (Math.floor(now / 86400) + 3) % 7;
-    $("trd-sub").textContent = (TRD.have >= TRD.tracked ? `${TRD.have} pool` : `${TRD.have} pool su ${TRD.tracked}`) + ` · dal ${dayTxt(m.from)} al ${dayTxt(m.to)}`;
-    $("trd-m-wd").replaceWith(Object.assign(wdBars(m.wd, today), { id: "trd-m-wd" }));
-    WD.forEach((d, i) => { const c = el(i === today ? "b" : "span", "", `${d} ${m.wd[i] == null ? "—" : String(m.wd[i].toFixed(2)).replace(".", ",")}`); $("trd-m-lab").append(c); });
-    $("trd-m-n").textContent = `${Math.min(...m.n)}–${Math.max(...m.n)} settimane per giorno`;
-    const known = m.wd.map((v, i) => [v, i]).filter(x => x[0] != null).sort((a, b) => b[0] - a[0]);
-    const mx = blockAvg(m.b, now, now + 47 * 3600);
-    $("trd-m-txt").textContent = known.length ? `Di solito il giorno più forte è ${WDL[known[0][1]]} (${x2t(known[0][0])}), il più debole ${WDL[known[known.length - 1][1]]} (${x2t(known[known.length - 1][0])}). ` +
-      (mx ? `Le prossime 48 ore valgono di solito ${x2t(mx)} la media.` : "") : "";
-    if (!m.events.length) $("trd-m-ev").append(el("div", "", "Nessun giorno fuori dal normale nel periodo."));
-    for (const e of m.events.slice(0, 6)) {
-      const d = el("div"), b = el("b", "", dayTxt(e.day));
-      const mv = [e.eth != null ? `ETH ${pctTxt(e.eth)}` : "", e.btc != null ? `BTC ${pctTxt(e.btc)}` : ""].filter(Boolean).join(", ");
-      const mac = ((TRD.macro && TRD.macro.past) || []).filter(x => x[0] >= e.day && x[0] < e.day + 86400).map(x => x[1]);
-      d.append(b, ` · volume ${x2t(e.x)} il solito · ${Math.round(e.share * 100)}% dei pool in picco${mv ? " · " + mv : ""}${mac.length ? " · quel giorno: " + mac.join(", ") : ""}`);
-      $("trd-m-ev").append(d);
-    }
-    const q = $("trd-q").value.trim().toLowerCase();
-    const list = TRD.pools.filter(p => p.n >= TRD.min_days && (!q || `${p.name} ${p.chain}`.toLowerCase().includes(q))).map(p => {
-      const wd = p.wd.map((v, i) => [v, i]).filter(x => x[0] != null).sort((a, b) => b[0] - a[0]);
-      return { p, wd, next: blockAvg(p.b, now, now + 47 * 3600), swing: wd.length ? wd[0][0] - wd[wd.length - 1][0] : 0 };
-    });
-    list.sort((a, b) => trdSort === "next" ? (b.next || 0) - (a.next || 0) : trdSort === "swing" ? b.swing - a.swing : b.p.ap - a.p.ap);
-    document.querySelectorAll("#trd-sort button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === trdSort)));
-    const top = trdAll || q ? list : list.slice(0, trdTop());
-    for (const o of top) {
-      const p = o.p, tr = el("tr", "trow" + (trdOpen === p.k ? " open" : ""));
-      const c0 = el("td"); c0.append(el("b", "", p.name), el("span", "sub", ` ${p.chain}`)); tr.append(c0);
-      const c1 = el("td"); c1.append(wdBars(p.wd, today)); tr.append(c1);
-      tr.append(el("td", "", o.wd.length ? `${WDL[o.wd[0][1]]} ${x2t(o.wd[0][0])}` : "—"));
-      tr.append(el("td", "", o.wd.length ? `${WDL[o.wd[o.wd.length - 1][1]]} ${x2t(o.wd[o.wd.length - 1][0])}` : "—"));
-      const c4 = el("td", "num " + (o.next >= 1.1 ? "up" : o.next <= 0.9 ? "down" : ""), x2t(o.next)); tr.append(c4);
-      tr.append(el("td", "num", p.fee != null ? `${usd(p.fee)} di fee` : `${usd(p.vol)} di volume`));
-      tr.append(el("td", "", p.ev.length ? `${dayTxt(p.ev[0][0])} · ${String(p.ev[0][1].toFixed(1)).replace(".", ",")}×` + (p.ev[0][4] === "mercato" ? "" : " · solo lui") : "—"));
-      tr.addEventListener("click", () => { trdOpen = trdOpen === p.k ? null : p.k; trendsRender(); });
-      rows.append(tr);
-      if (trdOpen === p.k) {
-        const dr = el("tr"), td = el("td", "det"); td.colSpan = 7;
-        td.append(el("div", "", `${p.n} giorni di storia. Per giorno: ` + WD.map((d, i) => `${d} ${p.wd[i] == null ? "—" : x2t(p.wd[i])} (${p.wn[i]})`).join(" · ") + "."));
-        const blk = ["notte 00–06", "mattina 06–12", "pomeriggio 12–18", "sera 18–24"], bs = p.b.map((v, i) => [v, i]).filter(x => x[0] != null).sort((a, b) => b[0] - a[0]);
-        if (bs.length) td.append(el("div", "", `Fascia più forte (UTC): ${WDL[Math.floor(bs[0][1] / 4)]} ${blk[bs[0][1] % 4]}, ${x2t(bs[0][0])}; più debole: ${WDL[Math.floor(bs[bs.length - 1][1] / 4)]} ${blk[bs[bs.length - 1][1] % 4]}, ${x2t(bs[bs.length - 1][0])}.`));
-        if (p.ev.length) { td.append(el("div", "", "Giorni fuori dal normale:")); for (const e of p.ev) td.append(el("div", "", "· " + evText(e))); }
-        else td.append(el("div", "", "Nessun giorno fuori dal normale nel periodo."));
-        dr.append(td); rows.append(dr);
-      }
-    }
-    const more = $("trd-more");
-    more.hidden = !!q || list.length <= trdTop();
-    more.textContent = trdAll ? `Mostra solo i primi ${trdTop()}` : `Mostra tutti i ${list.length}`;
-  }
-  document.querySelectorAll("#trd-sort button").forEach(b => b.addEventListener("click", () => { trdSort = b.dataset.s; trendsRender(); }));
-  $("trd-more").addEventListener("click", () => { trdAll = !trdAll; trendsRender(); });
-  { let t = 0; $("trd-q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(trendsRender, 150); }); }
-  // ---------------------------------------------------------------- pools to start (bootstrap.json)
-  let BOOT = null, bsView = "start", bsAll = false, bsOpen = null, bsLiq = 5000;
-  // rows shown before «Mostra tutti»: fewer on a phone, where each one is a card
-  function narrow() { try { return window.matchMedia("(max-width: 700px)").matches; } catch (e) { return false; } }
-  const bsTop = () => narrow() ? 8 : 20;
-  // the votes this section counts with: its own field, or the radar's Allocation Power while the field is empty
-  let bsAp = "";
-  try { bsAp = localStorage.getItem("radar-bs-ap") || ""; } catch (e) {}
-  const bsVotes = () => { const v = numIn(bsAp); return v > 0 ? v : Math.max(0, rdNum(RD.ap, 0)); };
-  // what the radar's allocation would earn a day with these votes: its own result when they are the radar's, else
-  // the same allocation worked out again for them (kept until the radar changes)
-  function radarDayFor(V) {
-    const r = rdLast && rdLast.r;
-    if (!r || !(V > 0)) return 0;
-    if (Math.abs(V - r.ap) < 0.5) return r.total > 0 ? r.total / 2 : 0;
-    const c = radarDayFor.last;
-    if (!c || c.of !== rdLast || c.V !== V) radarDayFor.last = { of: rdLast, V, day: rdAllocate(rdLast.list, V).total / 2 };
-    return radarDayFor.last.day;
-  }
-  // (the radar calls this after it has worked out a new allocation: the comparison here follows)
-  function bootSoon() { clearTimeout(bootSoon.t); bootSoon.t = setTimeout(() => { if (BOOT) bootRender(); }, 250); }
-  try { const v = +localStorage.getItem("radar-bs-liq"); if (v > 0) bsLiq = v; } catch (e) {}
-  const pct2 = v => String((v * 100).toFixed(v * 100 >= 10 ? 0 : v * 100 >= 1 ? 1 : 2)).replace(".", ",") + "%";
-  const ilPct = v => { const t = pct2(v), n = parseInt(t, 10); return (n === 0 ? "lo " : n === 1 || n === 11 || String(n)[0] === "8" ? "l'" : "il ") + t; };
-  const feeTxt = f => f == null ? "fee non letta" : "fee " + String((f * 100).toFixed(f * 100 >= 0.1 ? 2 : 4)).replace(".", ",") + "%";
-  // what starting one pool could bring, for the votes of the radar and the liquidity typed here: the pool takes the
-  // share of the pair's trading that its liquidity is of the pair's (yours added), fees at the pool's own fee;
-  // emissions are what the votes bring, up to the gauge's cap, for your share of the pool's liquidity
-  const BS_TOK = 0.5, BS_OWN_LIQ = 2000;
-  function bootEpv() {
-    const e = BOOT && BOOT.epv;
-    if (typeof e === "number") return e;
-    const v = e && typeof e === "object" ? Object.values(e).filter(x => typeof x === "number" && x > 0) : [];
-    return v.length ? Math.max(...v) : 0;
-  }
-  function bsCalc(c) {
-    const V = bsVotes(), L = bsLiq, px = rdPrice() || BOOT.aero_usd || 0;
-    const fee = c.fee != null ? c.fee : 0.003;
-    // your liquidity takes its share of what the pair trades elsewhere; the liquidity already there keeps trading as it does today
-    const all = c.pl + c.al + c.liq + L, share = L / Math.max(1, all), volPair = (c.pv + c.av) * share;
-    // a pair that trades nowhere else: half of what its rarer token's other pairs would give at the same share of liquidity
-    const tokShare = c.tv > 0 && c.tl != null ? L / Math.max(1, c.tl + all) : 0, volTok = (c.tv || 0) * tokShare * BS_TOK;
-    const byTok = volTok > volPair, volShare = Math.max(volPair, volTok);
-    // ... and no more than a dollar already in the pool trades today, where the pool has enough liquidity to tell
-    const turn = c.liq >= BS_OWN_LIQ && c.vol > 0 ? c.vol / c.liq : null, volOwn = turn != null ? turn * L : Infinity;
-    const byOwn = volOwn < volShare, volNew = Math.min(volOwn, volShare), vol = (c.vol || 0) + volNew, fees = vol * fee;
-    const mine = V > 0 ? V / (c.ap + V) : 1, lp = L / (c.liq + L), epv = c.epv || bootEpv();
-    const rate = (c.ap + V) * epv;
-    // the cap follows the pool's fees: where it goes once it is worked out again on the fees expected here, never under the minimum
-    const capFees = BOOT.cap_k && px > 0 ? Math.max(BOOT.min_cap || 0, BOOT.cap_k * fees / px) : c.cap != null ? c.cap : Infinity;
-    const em = Math.min(rate, capFees) * lp * px, emNow = c.cap != null ? Math.min(rate, c.cap) * lp * px : null;
-    const emAlone = Math.min(c.ap * epv, capFees) * lp * px;       // what the votes already there would bring to your liquidity
-    return { V, L, px, fee, share, tokShare, byTok, byOwn, turn, volShare, volOwn, volNew, vol, fees, mine, epv, lp, rate, capFees, feeMe: fees * mine, em, emNow, emAlone, tot: fees * mine + em, high: emNow != null && emNow > em * 1.5 + 5 };
-  }
-  function bootRender() {
-    const head = $("bs-head"), rows = $("bs-rows"), more = $("bs-more");
-    head.replaceChildren(); rows.replaceChildren();
-    $("bs-sub").textContent = BOOT ? `${BOOT.start.length} da avviare · ${BOOT.started.length} appena partiti` : "";
-    if (waits("boot", bootRender)) return;
-    const V = bsVotes(), own = numIn(bsAp) > 0, rdV = Math.max(0, rdNum(RD.ap, 0));
-    if (document.activeElement !== $("bs-ap")) $("bs-ap").value = own ? Math.round(numIn(bsAp)).toLocaleString("it-IT") : "";
-    $("bs-ap").placeholder = rdV > 0 ? rdV.toLocaleString("it-IT") : "es. 50.000";
-    $("bs-ap-s").textContent = own ? `Solo per questa sezione. Vuoto: l'Allocation Power del radar${rdV > 0 ? ` (${fmtN(rdV)})` : ""}`
-      : rdV > 0 ? "Vuoto: l'Allocation Power del radar. Scrivi qui i voti che daresti a un solo pool" : "Scrivi i voti: senza, le fee sono quelle di tutto il pool";
-    if (document.activeElement !== $("bs-liq")) $("bs-liq").value = Math.round(bsLiq).toLocaleString("it-IT");
-    document.querySelectorAll("#bs-view button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === bsView)));
-    if (!BOOT) { $("bs-em").textContent = "I dati arrivano con il prossimo aggiornamento."; $("bs-how-em").textContent = ""; more.hidden = true; $("bs-foot").textContent = ""; return; }
-    const px = rdPrice() || BOOT.aero_usd || 0, epv = bootEpv();
-    $("bs-em").textContent = !epv ? "Le emissioni per voto arrivano con il prossimo aggiornamento."
-      : V > 0 ? `Questi voti chiamano ${fmtN(V * epv)} AERO al giorno (${r$(V * epv * px)}), ma solo fino al cap del gauge, che segue le fee del pool`
-      : "Ogni voto porta emissioni al pool che vota, fino al cap del gauge";
-    $("bs-how-em").textContent = epv ? `Ogni voto porta ${String(epv.toFixed(5)).replace(".", ",")} AERO al giorno al pool che vota, ma solo fino al cap del gauge. Il cap segue le fee del pool` +
-      (BOOT.cap_k ? `: di solito vale ${String(BOOT.cap_k.toFixed(1)).replace(".", ",")} volte il ritmo delle fee delle ultime ${BOOT.cap_h || 3} ore` : "") +
-      (BOOT.min_cap != null ? `, e un gauge fermo resta al minimo (${String(BOOT.min_cap).replace(".", ",")} AERO al giorno).` : ".") +
-      " Le emissioni vanno alla liquidità in stake e dentro il range: se il prezzo esce dal tuo range non prendi né fee né emissioni." : "";
-    const q = $("bs-q").value.trim().toLowerCase(), hit = c => !q || `${c.name} ${c.chain}`.toLowerCase().includes(q);
-    const th = (t, num) => head.append(el("th", num ? "num" : "", t));
-    const cell = (cls, txt, label) => { const td = el("td", cls, txt); td.dataset.l = label; return td; };
-    const kNum = x => String(x >= 10 ? Math.round(x) : x.toFixed(1)).replace(".", ",");
-    const aeroN = x => x < 100 ? String(+x.toFixed(x < 10 ? 2 : 1)).replace(".", ",") : fmtN(x);
-    const radarDay = radarDayFor(V);
-    let list;
-    if (bsView === "start") {
-      ["Pool", "Al giorno", "Fee a te", "Emissioni a te", "Altrove 24 ore", "Voti ora", "Liquidità"].forEach((t, i) => th(t, i > 0));
-      const going = new Map(BOOT.started.map(x => [x.k, x]));
-      list = BOOT.start.filter(hit).map(c => ({ c, e: bsCalc(c) })).sort((a, b) => b.e.tot - a.e.tot);
-      for (const o of (bsAll || q ? list : list.slice(0, bsTop()))) {
-        const c = o.c, e = o.e, tr = el("tr", "trow" + (bsOpen === c.k ? " open" : ""));
-        const c0 = el("td"), g = going.get(c.k); c0.append(el("b", "", c.name), el("span", "sub", ` ${c.chain} · ${c.kind} · ${feeTxt(c.fee)}` + (g ? " · già in moto" : "") + (e.high ? " · cap ancora alto" : ""))); tr.append(c0);
-        tr.append(cell("num key " + (radarDay && e.tot > radarDay ? "up" : ""), r$(e.tot), "A te al giorno"));
-        tr.append(cell("num", r$(e.feeMe), "fee"));
-        tr.append(cell("num", r$(e.em), "emissioni"));
-        tr.append(cell("num", e.byTok ? `${usd(c.tv)} il token` : usd(c.pv + c.av), "altrove"), cell("num", fmtN(c.ap), "voti"), cell("num", c.listed === false ? "non letta" : usd(c.liq), "liquidità"));
-        tr.addEventListener("click", () => { bsOpen = bsOpen === c.k ? null : c.k; bootRender(); });
-        rows.append(tr);
-        if (bsOpen === c.k) {
-          const dr = el("tr"), td = el("td", "det"); td.colSpan = 7;
-          const line = t => td.append(el("div", "", t));
-          const feeNote = c.fee == null ? "fee del pool non letta: contata allo 0,30%" : feeTxt(c.fee);
-          line(c.pn > 0 || c.av > 0 ? `Altrove sulla rete la coppia scambia ${usd(c.pv)} al giorno su ${c.pn} pool` + (c.dex ? ` (il maggiore su ${c.dex})` : "") + `, con ${usd(c.pl)} di liquidità` + (c.av > 0 ? `; altri ${usd(c.av)} passano da altri pool Aero della stessa coppia (liquidità ${usd(c.al)}).` : ".")
-            : "Altrove sulla rete questa coppia non scambia.");
-          const own = c.vol > 0 ? `, che con ${usd(c.vol)} che il pool scambia già fanno ${usd(e.vol)}` : "";
-          const turnTxt = e.turn != null ? String(e.turn.toFixed(e.turn >= 10 ? 0 : 1)).replace(".", ",") : "";
-          const shareTxt = e.byTok
-            ? `Il token più raro della coppia però scambia ${usd(c.tv)} al giorno in altre coppie, con ${usd(c.tl)} di liquidità. La tua liquidità (${usd(e.L)}) sarebbe ${ilPct(e.tokShare)} di quella: contando la metà di quanto farebbe a parità, prenderebbe circa ${usd(e.volShare)} di volume al giorno`
-            : `La tua liquidità (${usd(e.L)}) sarebbe ${ilPct(e.share)} di quella della coppia sulla rete: a parità di fee e di range prenderebbe circa ${usd(e.volShare)} di volume al giorno`;
-          if (e.byOwn) line(`${shareTxt}. Ma oggi ogni dollaro già nel pool ne scambia ${turnTxt} al giorno (${usd(c.vol)} su ${usd(c.liq)} di liquidità): alla stessa resa la tua porterebbe ${usd(e.volNew)}, e vale la stima più bassa. Con quello che il pool scambia già fanno ${usd(e.vol)}: ${r$(e.fees)} di fee (${feeNote}).`);
-          else line(`${shareTxt}${own}: ${r$(e.fees)} di fee (${feeNote}).` + (e.turn != null ? ` La resa di oggi del pool (${turnTxt} dollari scambiati al giorno per dollaro di liquidità) darebbe di più: vale la stima più bassa.` : ""));
-          if (e.byTok && Array.isArray(BOOT.k_tok)) line(`Per misura, su ${BOOT.k_tok[3]} pool Aero piccoli che sono soli sulla loro coppia: di solito fanno ${kNum(BOOT.k_tok[1])} volte la loro quota del volume del token, uno su quattro meno di ${kNum(BOOT.k_tok[0])}.`);
-          line(`Voti: ${fmtN(c.ap)} oggi` + (c.top != null && c.ap > 0 ? `, il primo votante ha ${ilPct(c.top)}` : "") + (e.V > 0 ? `. Con i tuoi ${fmtN(e.V)} avresti ${ilPct(e.mine)} delle fee: ${r$(e.feeMe)} al giorno.` : ". Scrivi la tua Allocation Power nel radar per vedere la tua parte."));
-          line(`Emissioni: con questi voti il gauge chiamerebbe ${aeroN(e.rate)} AERO al giorno` +
-            (BOOT.cap_k && e.capFees !== Infinity ? `, ma solo fino al cap, che segue le fee del pool: con le fee stimate qui sarebbe ${aeroN(e.capFees)} AERO` : "") +
-            `. A te, che avresti ${ilPct(e.lp)} della liquidità del pool, ${r$(e.em)} al giorno.` +
-            (c.cap == null ? "" : e.high ? ` Oggi però il cap è ancora ${aeroN(c.cap)} AERO: finché non viene ricalcolato sulle fee, le emissioni a te sarebbero ${r$(e.emNow)} al giorno.` : ` Oggi il cap è ${aeroN(c.cap)} AERO.`) +
-            (e.V > 0 && e.emAlone > 0.2 * e.em && e.emAlone >= 1 ? ` I voti che il pool ha già chiamano ${aeroN(c.ap * e.epv)} AERO: anche senza i tuoi, alla tua liquidità andrebbero ${r$(e.emAlone)} al giorno.` : ""));
-          if (g) line(`Qualcuno l'ha già messo in moto: nelle ultime 24 ore ha fatto ${r$(g.f24)} di fee contro ${r$(g.fb)} delle 24 prima (è anche tra gli «Appena partiti»).`);
-          if (radarDay) line(`Per confronto, gli stessi voti nell'allocazione del radar: ${r$(radarDay)} al giorno, senza mettere liquidità.`);
-          if (c.tv && !e.byTok) line(`Il token più raro della coppia scambia altri ${usd(c.tv)} al giorno in altre coppie della rete.`);
-          if (c.listed === false) line("DexScreener non elenca questo pool: la sua liquidità è contata a zero perché non ha fee misurate da due giorni e il cap è al minimo. Controllala sul sito di Aero prima di fidarti della stima.");
-          line(c.src === "market" ? "Coppia letta dallo snapshot orario del mercato: gli altri pool Aero della stessa coppia non sono ancora distinti dal resto."
-            : `Pool della coppia letti ${c.age != null ? String(c.age).replace(".", ",") + " ore fa" : "di recente"}.`);
-          dr.append(td); rows.append(dr);
-        }
-      }
-      const kp = Array.isArray(BOOT.k_pair) ? BOOT.k_pair : null;
-      const kTxt = kp ? ` Per misura, su ${kp[3]} pool Aero piccoli che già scambiano: il volume è di solito ${kNum(kp[1])} volte la loro quota di liquidità, in un caso su quattro meno di ${kNum(kp[0])}.` : "";
-      $("bs-foot").textContent = `«Al giorno» è quello che andrebbe a te a regime: le fee del pool per la tua parte di voti più le emissioni per la tua parte di liquidità, con il cap del gauge ricalcolato sulle fee stimate. In verde quando supera l'allocazione del radar con gli stessi voti. Stime grezze: assumono che la tua liquidità prenda volume quanto la sua quota sulla coppia, a parità di fee e di range, ma non più di quanto rende oggi ogni dollaro già nel pool (dove ce ne sono almeno 2.000); che la liquidità già nel pool continui a scambiare come oggi, e che tutta sia in stake.${kTxt} Serve capitale tuo, con il rischio di impermanent loss, e il gas non è contato.` +
-        (BOOT.read ? ` Coppie lette per ${BOOT.read.fresh} token su ${BOOT.read.tokens}: gli altri arrivano nei prossimi giri.` : "");
-    } else {
-      ["Pool", "APR di oggi", "A 48 ore", "Con i tuoi voti", "Fee 24 ore (prima)", "Voti", "Primo votante"].forEach((t, i) => th(t, i > 0));
-      const apr = (c, day) => c.ap > 0 && px > 0 ? day * 365 / (c.ap * px) * 100 : null;
-      list = BOOT.started.filter(hit).map(c => ({ c, a24: apr(c, c.f24 + c.inc24) })).sort((a, b) => (b.a24 || 0) - (a.a24 || 0));
-      for (const o of (bsAll || q ? list : list.slice(0, bsTop()))) {
-        const c = o.c, tr = el("tr", "trow" + (bsOpen === c.k ? " open" : ""));
-        const still = c.f6 * 4 < 0.2 * c.f24;
-        const c0 = el("td"); c0.append(el("b", "", c.name), el("span", "sub", ` ${c.chain} · ${c.kind} · ${feeTxt(c.fee)}` + (still ? " · fermo da 6 ore" : ""))); tr.append(c0);
-        const a6 = apr(c, c.f6 * 4 + c.inc24), a48 = apr(c, (c.f24 + c.fb) / 2 + c.inc24);
-        const mine = V > 0 ? (c.f24 + c.inc24) * V / (c.ap + V) : null;
-        tr.append(cell("num key up", fmtPct(o.a24), "APR a ritmo di oggi"), cell("num", fmtPct(a48), "a 48 ore"));
-        tr.append(cell("num " + (mine != null && radarDay && mine > radarDay ? "up" : ""), mine != null ? r$(mine) : "—", "con i tuoi voti"));
-        tr.append(cell("num", `${r$(c.f24)} (${r$(c.fb)})`, "fee 24 ore (prima)"), cell("num", fmtN(c.ap), "voti"), cell("num", c.top != null ? pct2(c.top) : "—", "primo votante"));
-        tr.addEventListener("click", () => { bsOpen = bsOpen === c.k ? null : c.k; bootRender(); });
-        rows.append(tr);
-        if (bsOpen === c.k) {
-          const dr = el("tr"), td = el("td", "det"); td.colSpan = 7;
-          const line = t => td.append(el("div", "", t));
-          const e = c.epv || epv, rate = c.ap * e;
-          line(`Nelle ultime 24 ore ha fatto ${r$(c.f24)} di fee, nelle 24 prima ${r$(c.fb)}` + (c.inc24 > 0 ? ` (più ${r$(c.inc24)} di incentivi al giorno)` : "") + `: l'APR a 48 ore che vedono tutti è ancora ${fmtPct(a48)}, a ritmo di oggi è ${fmtPct(o.a24)}, a ritmo delle ultime 6 ore ${fmtPct(a6)}.` +
-            (still ? ` Nelle ultime 6 ore però sono entrati solo ${r$(c.f6)}: le fee di oggi potrebbero essere state un episodio.` : ""));
-          line(`Voti: ${fmtN(c.ap)}` + (c.ap24 != null && c.ap24 > 0 && Math.abs(c.ap / c.ap24 - 1) >= 0.02 ? ` (${c.ap > c.ap24 ? "+" : "−"}${fmtPct(Math.abs(c.ap / c.ap24 - 1) * 100)} in 24 ore)` : "") + (c.top != null ? `, ${c.voters} votant${c.voters === 1 ? "e" : "i"}: il primo ha ${ilPct(c.top)}.` : ".") +
-            (c.liq != null ? ` Liquidità ${c.liq24 != null && c.liq24 !== c.liq ? `${usd(c.liq24)} un giorno fa, ${usd(c.liq)} ora` : usd(c.liq)}.` : ""));
-          if (c.vol != null) line(`Volume del pool nelle 24 ore ${usd(c.vol)}` + (c.pair ? `, della coppia su tutta la rete ${usd(c.pair)}.` : "."));
-          line(`Emissioni: i voti di adesso chiamano ${fmtN(rate)} AERO al giorno, il cap del gauge è ${c.cap != null ? fmtN(c.cap) + " AERO" : "assente"}` + (c.cap != null && rate > c.cap ? ": già sopra, altri voti non portano altre emissioni finché le fee non lo alzano." : "."));
-          if (V > 0) line(`Con i tuoi ${fmtN(V)} voti avresti ${ilPct(V / (c.ap + V))} delle fee: ${r$(mine)} al giorno a ritmo di oggi` + (radarDay ? `, contro ${r$(radarDay)} dell'allocazione del radar.` : "."));
-          dr.append(td); rows.append(dr);
-        }
-      }
-      $("bs-foot").textContent = "Pool con pochi voti le cui fee misurate delle ultime 24 ore superano di almeno quattro volte quelle delle 24 ore prima: l'APR a 48 ore non li mostra ancora. «APR di oggi» conta solo le ultime 24 ore; «Con i tuoi voti» è la tua parte delle fee di oggi se entrassi adesso, al giorno. Un giorno buono non è una tendenza: tocca la riga per vedere chi l'ha votato e come si muove la liquidità.";
-    }
-    if (!list.length) { const tr = el("tr"), td = el("td", "", q ? "Nessun pool con questo nome." : bsView === "start" ? "Nessun gauge con questi requisiti per ora." : "Nessun pool appena partito per ora."); td.colSpan = 7; tr.append(td); rows.append(tr); }
-    more.hidden = !!q || list.length <= bsTop();
-    more.textContent = bsAll ? `Mostra solo i primi ${bsTop()}` : `Mostra tutti i ${list.length}`;
-  }
-  document.querySelectorAll("#bs-view button").forEach(b => b.addEventListener("click", () => { bsView = b.dataset.v; bsAll = false; bsOpen = null; bootRender(); }));
-  $("bs-more").addEventListener("click", () => { bsAll = !bsAll; bootRender(); });
-  { let t = 0; const later = () => { clearTimeout(t); t = setTimeout(bootRender, 200); };
-    $("bs-q").addEventListener("input", later);
-    $("bs-liq").addEventListener("input", () => { const v = numIn($("bs-liq").value); if (v > 0) { bsLiq = v; try { localStorage.setItem("radar-bs-liq", String(v)); } catch (e) {} later(); } });
-    // (leaving a field only tidies its figure: drawing the list again there would swallow the tap that took the focus away)
-    $("bs-liq").addEventListener("blur", () => { $("bs-liq").value = Math.round(bsLiq).toLocaleString("it-IT"); });
-    $("bs-ap").addEventListener("input", () => { bsAp = $("bs-ap").value.trim(); try { if (bsAp) localStorage.setItem("radar-bs-ap", bsAp); else localStorage.removeItem("radar-bs-ap"); } catch (e) {} later(); });
-    $("bs-ap").addEventListener("blur", () => { const v = numIn(bsAp); $("bs-ap").value = v > 0 ? Math.round(v).toLocaleString("it-IT") : ""; });
-    for (const id of ["rd-ap", "rd-price"]) $(id).addEventListener("input", later); }
-  async function loadBoot() {
-    try {
-      const r = await dataFetch("bootstrap.json");
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      BOOT = await r.json();
-      if (!BOOT || !Array.isArray(BOOT.start)) BOOT = null;
-    } catch (e) { BOOT = null; }
-    bootRender();
-  }
 
   // ---------------------------------------------------------------- monitored allocations (on this device)
   let WATCH = [], PH = null;
@@ -4018,16 +3181,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     } catch (e) { TRD = null; }
     TRD_BY = {};
     if (TRD && TRD.pools) for (const p of TRD.pools) if (p.n >= (TRD.min_days || 14) && p.b && p.b.some(v => v != null)) TRD_BY[p.k] = p;
-    trendsRender();
     if (typeof rdSchedule === "function") rdSchedule();
-  }
-  async function loadStocks() {
-    try {
-      const r = await dataFetch("stocks.json");
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      STK = await r.json();
-    } catch (e) { STK = null; }
-    stocksRender();
   }
 
   async function load() {
@@ -4041,10 +3195,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (POS && POS.generated < DATA.generated) { POS = null; SHARDS = {}; posLoading = null; }
       render();
       loadSim();
-      loadStocks();
       loadTrends();
       loadOthers();
-      loadBoot();
       loadWatch();
     } catch (e) {
       $("updated").textContent = "Non riesco a leggere i dati: " + e.message + ". Riprovo tra un minuto.";
