@@ -119,7 +119,7 @@ def run(out, now=None, log=print, seed=None):
     tracked = TK.summary(st, now)
     st.save(here)
 
-    book = export(st, names, fc, ratio, miss, allowed, c, now, state.get("ap") or {})
+    book = export(st, names, fc, ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
     report = {"v": 1, "generated": now, "aero_usd": latest.get("aero_usd"), "hours": W, "size": size,
               "cooldown_h": round(cooldown(state) / HOUR, 2),
               "market": market(st, fc, c), "track": tracked, "pools": book,
@@ -134,11 +134,14 @@ def run(out, now=None, log=print, seed=None):
 
 
 def snapshot(out):
-    """What the monitor published in this run: when it read the chains, and the price of AERO."""
+    """What the monitor published in this run: when it read the chains, the price of AERO and, per pool, the AERO its
+    LPs get per $ of fees, whether more votes would add none (at the cap) and the share of the votes the protocol's
+    own relays hold. The forecast does not use the last three: the page shows them."""
     try:
         d = json.loads((out / "latest.json").read_text())
-        return {"generated": d.get("generated"), "aero_usd": d.get("aero_usd")}
-    except (OSError, ValueError):
+        return {"generated": d.get("generated"), "aero_usd": d.get("aero_usd"),
+                "lp": {p["key"]: (p.get("emf"), p.get("capd"), p.get("prot")) for p in d.get("pools") or []}}
+    except (OSError, ValueError, KeyError):
         return {}
 
 
@@ -150,12 +153,12 @@ def cooldown(state):
     return W * HOUR
 
 
-def export(st, names, fc, ratio, miss, allowed, c, now, held):
+def export(st, names, fc, ratio, miss, allowed, c, now, held, lp):
     """The pools as the page reads them: short keys, dollars for all the voters over the next 47 hours.
     p expected pay (i: the part from incentives, dilution included), f and l the same hours at the short and long
     memory's rate, incentives included; d dilution; v votes, the average of this hour, dv their change in 6, 24 and
     48 hours; w the votes at this very moment when they are not the same: a position that has just moved is only
-    there in part in v."""
+    there in part in v; a, m and q are snapshot()'s three."""
     spark = sparks(st, now, c)
     past = {h: st.V[:, max(0, c - h)] for h in (6, 24, 48)}
     rows = []
@@ -172,6 +175,13 @@ def export(st, names, fc, ratio, miss, allowed, c, now, held):
             r["w"] = round(float(held.get(k) or 0))
         if fc["inc"][i] > 0:
             r["i"] = sig(fc["inc"][i])
+        emf, capped, own = lp.get(k) or (None, None, None)
+        if emf is not None:
+            r["a"] = emf
+            if capped:
+                r["m"] = 1
+        if own and own >= 0.005:
+            r["q"] = own
         if names.stock(k):
             r["s"] = 1
         if k in names.blue:

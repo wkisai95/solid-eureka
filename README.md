@@ -67,6 +67,9 @@ prossimi due giorni.
   spostare solo se il guadagno atteso è almeno del 15%: spostando resti bloccato altre 47 ore. L'indirizzo resta sul
   dispositivo.
 - **Segui senza votare**: salva la divisione di adesso e dopo 47 ore ti dice quanto avrebbe reso.
+- **Tutte le pool**: ricerca per token, rete o tipo («bluechip», «azioni» e «protocollo» trovano quei gruppi), ordine a
+  scelta, e un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del
+  protocollo e gli AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
 - **I tuoi limiti**: minimo e massimo per pool, reti, pool escluse, solo bluechip. Al primo avvio riprende dal Radar i
   voti, le esclusioni, le reti spente e «solo bluechip»; non riprende il minimo per pool, che con valori alti (34%)
   costringeva a poche pool.

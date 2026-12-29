@@ -58,6 +58,7 @@ button { cursor: pointer; }
 .btn { background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 9px 14px; min-height: 42px; }
 .btn.main { background: var(--mag); border-color: var(--mag); color: var(--on-mag); font-weight: 700; }
 .btn:disabled { opacity: .55; cursor: default; }
+a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
 .link { background: none; border: 0; padding: 4px 0; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
 
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
@@ -211,6 +212,7 @@ footer { margin-top: 24px; display: grid; gap: 8px; }
         <div class="acts">
           <button type="button" class="btn main" id="copy">Copia le percentuali</button>
           <button type="button" class="btn" id="follow">Segui senza votare</button>
+          <a class="btn" href="https://app.aero.xyz" target="_blank" rel="noopener">Apri Aero</a>
         </div>
       </div>
     </section>
@@ -247,9 +249,12 @@ footer { margin-top: 24px; display: grid; gap: 8px; }
           <option value="now">Resa di adesso</option>
           <option value="votes">Voti</option>
           <option value="in">Voti entrati in 24 ore</option>
+          <option value="prot">Voti del protocollo</option>
+          <option value="lp">AERO alle LP per $ di fee</option>
         </select>
       </div>
       <p class="small quiet" id="all-note"></p>
+      <button type="button" class="btn" id="q-rule" style="justify-self:start" hidden></button>
       <div class="list" id="list"></div>
       <button type="button" class="btn" id="morepools" hidden>Mostra altre pool</button>
     </section>
@@ -561,7 +566,7 @@ async function file(name) {
 }
 
 /* ---- pools and limits ---- */
-const hay = p => `${p.n} ${p.t} ${p.c}${p.b ? " bluechip" : ""}${p.s ? " azioni" : ""}`.toLowerCase();
+const hay = p => `${p.n} ${p.t} ${p.c}${p.b ? " bluechip" : ""}${p.s ? " azioni" : ""}${p.q >= 0.5 ? " protocollo" : ""}`.toLowerCase();
 const match = (p, q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(t => hay(p).includes(t)); };
 const whyOut = p => p.x ? "non si può votare" : O.keys.includes(p.k) ? "esclusa da te" : O.rules.some(r => match(p, r)) ? `esclusa dalla ricerca «${O.rules.find(r => match(p, r))}»`
   : O.off.includes(p.c) ? "rete spenta" : O.blue && !p.b ? "non è bluechip" : "";
@@ -726,6 +731,8 @@ function detail(p, id, r) {
   add(`Incassi attesi, tutta la pool`, usd(p.p));
   if (p.i > p.p * 0.02) add("di cui incentivi in programma", usd(p.i));
   if (p.e != null) add("Errore tipico delle ultime stime", "±" + pct(p.e * 100));
+  if (p.q) add("Voti del protocollo", pct(p.q * 100));
+  if (p.a != null) add("AERO alle LP per ogni $ di fee", nf(2, 2).format(p.a) + "\u00a0$" + (p.m ? ", al tetto" : ""));
   box.append(kv, spark(p));
   const w = whyOut(p);
   const acts = el("div", { class: "acts" });
@@ -832,7 +839,7 @@ function chart(box, days, i) {
 function drawList() {
   const q = $("q").value.trim(), by = $("sort").value, s = sol[O.pools], inS = {}, part = mySize() / 10;
   for (const r of s.rows) inS[r.p.k] = r.pc;
-  const score = { exp: p => p.p / (p.v + part), now: p => p.f / (p.v + part), votes: p => p.v, in: p => p.dv[1] }[by];
+  const score = { exp: p => p.p / (p.v + part), now: p => p.f / (p.v + part), votes: p => p.v, in: p => p.dv[1], prot: p => p.q || 0, lp: p => p.a ?? -1 }[by];
   let rows = D.pools.filter(p => q ? match(p, q) : p.p >= 1);
   rows.sort((a, b) => score(b) - score(a));
   const tot = rows.length;
@@ -848,7 +855,15 @@ function drawList() {
     return row;
   }));
   $("morepools").hidden = tot <= shown;
+  const has = O.rules.some(r => r.toLowerCase() === q.toLowerCase());
+  $("q-rule").hidden = !q || !tot || has;
+  $("q-rule").textContent = tot === 1 ? `Escludi quella con «${q}»` : `Escludi tutte le ${tot} con «${q}»`;
 }
+$("q-rule").addEventListener("click", () => {
+  const q = $("q").value.trim(), back = () => { O.rules = O.rules.filter(r => r !== q); save(); render(); };
+  O.rules = [...O.rules, q]; save(); render();
+  toast(`Escluse le pool con «${q}», anche quelle che arriveranno.`, "Annulla", back);
+});
 
 /* ---- limits ---- */
 function exclude(p) {
@@ -880,7 +895,8 @@ function drawHow() {
     `Da ${int(M.rows || 0)} situazioni già viste, ricalcolate a ogni giro, ha imparato quanto di quella resa rimane nelle ${D.hours} ore dopo. Chi rende poco risale un po'. Sopra una volta e mezza la media quasi tutto l'eccesso sparisce: il picco di fee finisce e arrivano altri voti. È qui che il radar di prima sbagliava, perché prendeva i picchi per buoni.`,
     `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
     "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
-    `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`
+    `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
+    "Nel dettaglio di una pool ci sono anche i voti del protocollo (gli Autopilot interni di Aero) e gli AERO che vanno alle sue LP. Non entrano nel calcolo: chi vota prende fee e incentivi, non quegli AERO, e nelle prove di fine dicembre le pool dove vota il protocollo non hanno reso di più. La ricerca «protocollo» le trova tutte."
   ].map(t => el("p", { style: "max-width:68ch" }, t)));
 }
 
