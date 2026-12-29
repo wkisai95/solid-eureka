@@ -2,12 +2,14 @@
 import statistics
 
 from . import aero as A
+from . import big as BG
 from . import bluechip as B
 from . import chain as C
 from . import earnings as E
 from . import marketdata as MD
 
 HOUR = 3600
+DAY = 86400
 
 
 def cooldown_end(t, cooldown):
@@ -123,6 +125,8 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
     mkt = state.get("market") or {}
     mkt_pools = mkt.get("pools") or {}
     blue = B.blue_keys(state, prices)
+    epv = BG.emissions_per_vote(state)
+    prot = BG.protocol_votes(state)
 
     def pool_row(key, ap):
         m = state["gauges"].get(key) or {}
@@ -194,6 +198,22 @@ def build(state, params, prices, now, cfg, routing_errors=None, status=None):
             r["apr"] = round(rev48 / 2 * 365 / (ap * aero_usd) * 100, 2)
             r["apr_next"] = round((fees48 + inc_next) / 2 * 365 / (ap * aero_usd) * 100, 2)
             r["usd_day_1000"] = round(rev48 / 2 / (ap / 1000), 4)
+        # what the pool gives its liquidity providers. Every vote sends the chain's emissions per vote to the gauge, up
+        # to the cap an operator sets following the fees; the voters get the fees and incentives, the LPs the AERO.
+        # em: AERO a day to the LPs; emf: their value per $ of fees (48 hours); capd: the votes ask for more than the
+        # cap, so more votes add no AERO; prot: the protocol's relays' share of the votes
+        e_vote = epv.get(int(r["cid"]))
+        if e_vote and ap > 0:
+            ask = ap * e_vote
+            cap = m.get("cap")
+            em = min(ask, cap) if cap is not None else ask
+            r["em"] = round(em * DAY)
+            if cap is not None and ask > cap:
+                r["capd"] = True
+            if aero_usd and fees48 >= 20:
+                r["emf"] = round(em * DAY * aero_usd / (fees48 / 2), 2)
+        if prot.get(key) and ap > 0:
+            r["prot"] = round(min(1.0, prot[key] / ap), 3)
         hist = state["routing_hist"].get(key) or {}
         if hist:
             r["routing"] = {}

@@ -124,6 +124,32 @@ def allocation_of(state, tid):
     return out
 
 
+def protocol_votes(state):
+    """{gauge: votes} that the protocol's own relays ("Autopilot Internal": the Aerodrome Foundation, the Public Goods
+    Fund and the others run by the protocol) have in each pool, on every chain."""
+    info = (state.get("big") or {}).get("info") or {}
+    out = {}
+    for t, i in info.items():
+        if i.get("relay") and i.get("type") == "Protocol":
+            for g, a in allocation_of(state, t).items():
+                out[g] = out.get(g, 0.0) + a
+    return out
+
+
+def emissions_per_vote(state):
+    """{chain: AERO a vote sends to its gauge per second}, from the newest allocation on each chain; the scalar is the
+    same on every chain, so a chain with no allocation since takes the newest one seen (bootstrap.py does the same)."""
+    known = [cs["epv"] for cs in state["chains"].values() if cs.get("epv") and cs["epv"][1] > 0]
+    newest = max(known)[1] if known else None
+    out = {}
+    for cid, cs in state["chains"].items():
+        e = cs.get("epv")
+        v = e[1] if e and e[1] > 0 else newest
+        if v:
+            out[int(cid)] = v
+    return out
+
+
 def _allocated(state):
     out = {}
     for cs in state["chains"].values():

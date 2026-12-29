@@ -13,6 +13,7 @@ import re
 import statistics
 
 from . import aero as A
+from . import big as BG
 from . import bluechip as B
 from . import others as O
 from . import chain as C
@@ -136,10 +137,15 @@ def describe_options(o):
     return ", ".join(parts)
 
 
-def _hay(state, k, blue=None):
+def _hay(state, k, blue=None, prot=None):
+    """What the page's search looks in: name, kind and chain, «bluechip» on the bluechip pools and «protocollo» on
+    those where the protocol's relays hold at least half of the votes (the page's hayOf)."""
     m = state["gauges"].get(k) or {}
     kind = m.get("kind") if m.get("kind") not in (None, "?") else ""
     tag = " bluechip" if blue is not None and k in blue else ""
+    ap = float(state["ap"].get(k, 0.0))
+    if prot and ap > 0 and prot.get(k, 0.0) >= 0.5 * ap:
+        tag += " protocollo"
     return f"{A.gauge_name(state, k)} {kind} {C.chain_short(A.chain_of(k))}{tag}".lower()
 
 
@@ -156,11 +162,12 @@ def excluded(state, keys, opts):
     excl = set(opts.get("excl") or [])
     rules = opts.get("rules") or []
     blue = B.blue_keys(state)
+    prot = BG.protocol_votes(state) if rules else None
     out = set()
     for k in keys:
         if k in excl or C.chain_short(A.chain_of(k)) in off or (opts.get("blue") and k not in blue):
             out.add(k)
-        elif rules and any(rule_hit(_hay(state, k, blue), r) for r in rules):
+        elif rules and any(rule_hit(_hay(state, k, blue, prot), r) for r in rules):
             out.add(k)
     return out
 

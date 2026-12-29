@@ -439,6 +439,7 @@ table.rd-tbl tr.off td { opacity: .45; }
 table.rd-tbl tr.spike td { background: color-mix(in srgb, var(--bad) 10%, transparent); }
 table.rd-tbl td.ck { position: sticky; left: 0; background: var(--panel); }
 table.rd-tbl td.ck + td { text-align: left; }
+table.rd-tbl td.num .kd { display: block; margin-left: 0; font-size: 11px; }
 .how p { margin: 0; max-width: 70ch; font-size: 14px; }
 .how p b { font-weight: 600; }
 table.rank th { cursor: default; }
@@ -613,16 +614,17 @@ table.rank th { white-space: normal; vertical-align: bottom; }
         <p class="note"><b>Rewards 48 ore</b>: fee e incentivi arrivati agli allocatori nelle ultime 48 ore. <b>Incentivi prossime 48 ore</b>: quelli già programmati. <b>Δ fee</b>: fee delle ultime 48 ore rispetto alle 48 prima. <b>Δ allocazione</b> segue il confronto scelto in Movimenti. Togli la spunta per escludere un pool: vale anche per i pool che riappaiono dopo.</p>
         <div class="tools">
           <div class="field"><label for="rd-q">Cerca pool</label><input id="rd-q" type="search" placeholder="es. PEPE, Robinhood, CL1, WETH/USDC" autocomplete="off"></div>
-          <div class="field"><label for="rd-sort">Ordina per</label><select id="rd-sort"><option value="apr">APR più alto (stima ÷ voti)</option><option value="proj">Stima proiettata più alta</option><option value="rew">Rewards 48 ore più alti</option><option value="alloc">Più voti</option><option value="dalloc">Più voti entrati</option></select></div>
+          <div class="field"><label for="rd-sort">Ordina per</label><select id="rd-sort"><option value="apr">APR più alto (stima ÷ voti)</option><option value="proj">Stima proiettata più alta</option><option value="rew">Rewards 48 ore più alti</option><option value="alloc">Più voti</option><option value="dalloc">Più voti entrati</option><option value="emf">Più AERO per $ di fee</option><option value="prot">Più voti del protocollo</option></select></div>
         </div>
         <div class="controls" id="rd-q-actions" hidden><button type="button" class="ghost" id="rd-q-drop">Scarta i risultati (<span id="rd-q-n">0</span>)</button><button type="button" class="ghost" id="rd-q-rule">Scarta sempre questa ricerca</button><span class="note">La ricerca salvata scarta anche i pool nuovi che le corrispondono.</span></div>
         <div class="xbox" id="rd-x" hidden></div>
         <div class="tbl">
           <table class="rd-tbl">
-            <thead><tr><th>Usa</th><th>Pool</th><th>Rete</th><th>Rewards 48 ore</th><th>di cui incentivi</th><th>Incentivi prossime 48 ore</th><th>Δ fee</th><th>Allocazione</th><th>Δ allocazione</th><th>Stima proiettata</th><th>$/1k voti ora</th><th>$/1k voti dopo di te</th><th>APR</th></tr></thead>
+            <thead><tr><th>Usa</th><th>Pool</th><th>Rete</th><th>Rewards 48 ore</th><th>di cui incentivi</th><th>Incentivi prossime 48 ore</th><th>Δ fee</th><th>Allocazione</th><th>Δ allocazione</th><th>Stima proiettata</th><th>$/1k voti ora</th><th>$/1k voti dopo di te</th><th>APR</th><th>AERO/fee</th><th>Protocollo</th></tr></thead>
             <tbody id="rd-rows"></tbody>
           </table>
         </div>
+        <p class="note" id="rd-emf-note"></p>
         <div class="controls"><button type="button" class="ghost" id="rd-more">Mostra tutti</button></div>
       </div>
     </details>
@@ -3139,7 +3141,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   }
   const rdNum = (v, d) => { const x = numIn(v); return isFinite(x) ? x : d; };
   const rdPrice = () => rdNum(RD.price, 0) > 0 ? rdNum(RD.price, 0) : ((DATA && DATA.aero_usd) || 0);
-  const hayOf = p => `${p.name} ${p.kind} ${p.chain}${p.blue ? " bluechip" : ""}`.toLowerCase();
+  const hayOf = p => `${p.name} ${p.kind} ${p.chain}${p.blue ? " bluechip" : ""}${p.prot >= 0.5 ? " protocollo" : ""}`.toLowerCase();
   const qmatch = (p, q) => { const w = String(q).toLowerCase().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(t => hayOf(p).includes(t)); };
   const ruleFor = p => XS.rules.find(r => qmatch(p, r));
   const chainOff = p => XS.chainsOff.includes(p.chain);
@@ -3259,7 +3261,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
           bcf: p.bc_f != null ? p.bc_f : null, bce: p.bc_e || null, bca: p.bc_a || null,
           d6: p.d6h || 0, d24: p.d24h || 0, fa: p.free_now_active || 0,
           othf: p.oth_f || null, otho: p.oth_o || 0, othi: p.oth_i || 0, othr: p.oth_r || 0,
-          wk: p.fees48_7d != null ? p.fees48_7d : null, pk: p.fees_pk6 != null ? p.fees_pk6 : null, blue: !!p.blue };
+          wk: p.fees48_7d != null ? p.fees48_7d : null, pk: p.fees_pk6 != null ? p.fees_pk6 : null, blue: !!p.blue,
+          em: p.em || 0, emf: p.emf != null ? p.emf : null, capd: !!p.capd, prot: p.prot || 0 };
         q.on = !(XS.keys.has(q.key) || ruleFor(q) || chainOff(q) || (RD.blue && !q.blue));
         return q;
       });
@@ -3804,7 +3807,25 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     else if (by === "rew") arr.sort((a, b) => b.rew - a.rew);
     else if (by === "alloc") arr.sort((a, b) => b.alloc - a.alloc);
     else if (by === "dalloc") arr.sort((a, b) => (b.dh[h] || 0) - (a.dh[h] || 0));
+    else if (by === "emf") arr.sort((a, b) => (b.emf != null ? b.emf : -1) - (a.emf != null ? a.emf : -1));
+    else if (by === "prot") arr.sort((a, b) => (b.prot - a.prot) || (b.alloc - a.alloc));
     return arr;
+  }
+
+  // AERO/fee and the protocol's votes: what they are, how the pools stand now, what the history says
+  function emfNote(list, price) {
+    const g = sel => {
+      const F = sel.reduce((a, p) => a + p.fee, 0), V = sel.reduce((a, p) => a + p.alloc, 0), E = sel.reduce((a, p) => a + p.em, 0);
+      return F > 0 && V > 0 && price > 0 ? { n: sel.length, apr: F / 2 * 365 / (V * price) * 100, emf: E * price / (F / 2) } : null;
+    };
+    const live = list.filter(p => p.fee >= 50), a = g(live.filter(p => p.prot > 0.5)), b = g(live.filter(p => !p.prot));
+    const x = v => v.toFixed(1).replace(".", ",");
+    return "AERO/fee: gli AERO che il pool dà alle sue LP per ogni $ di fee, al prezzo di adesso. Ogni voto manda al pool la stessa quota di emissioni, fino al cap che l'operatore fissa seguendo le fee (al cap altri voti non aggiungono AERO); "
+      + "chi vota prende fee e incentivi, gli AERO vanno alle LP. Così più AERO per $ di fee vuol dire più voti per $ di fee, cioè meno per ogni voto. "
+      + "Protocollo: la quota dei voti dei relay Autopilot Internal, cioè Aerodrome Foundation, Public Goods Fund e gli altri del protocollo (ricerca «protocollo»: dove superano la metà). "
+      + (a && b ? `Adesso, sui pool con almeno $50 di fee in 48 ore: dove il protocollo ha più della metà dei voti (${a.n} pool) APR delle fee ${x(a.apr)}% e AERO/fee ${x(a.emf)}×, dove non vota (${b.n}) ${x(b.apr)}% e ${x(b.emf)}×. ` : "")
+      + "Sullo storico non rendono di più: dal 23 al 29/12, a parità di APR stimato, i pool con il protocollo sopra la metà hanno reso nelle 48 ore dopo come gli altri o meno (meno soprattutto le azioni tokenizzate, ferme per le feste); "
+      + "dal 2/11 al 21/12, nella settimana dopo, il terzo dei pool con più voti, e quindi più AERO, per $ di fee ha avuto fee in crescita del 5% e quello con meno in calo del 25%, ma per ogni voto il primo ha reso comunque un terzo in meno del secondo.";
   }
 
   function rdTable(list, r, price) {
@@ -3842,15 +3863,22 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       tr.append(el("td", "num", p.alloc > 0 ? f1k(R / p.alloc * 1000) : R > 0 ? "nessun voto" : "—"));
       tr.append(el("td", "num", o && o.k > 0 ? f1k(R / (o.A + o.k * r.ap / 100) * 1000) : "—"));
       tr.append(el("td", "num", price > 0 && p.alloc > 0 ? fmtPct(R / (p.alloc * price) * 182.5 * 100) : "—"));
+      const tdE = el("td", "num", p.emf != null ? p.emf.toFixed(p.emf < 10 ? 2 : 0).replace(".", ",") + "×" : "—");
+      if (p.capd) tdE.append(el("span", "kd", "al cap"));
+      tdE.title = `Alle LP del pool vanno ${fmtN(p.em)} AERO al giorno` + (p.emf != null && price > 0 ? ` (${r$(p.em * price)}) contro ${r$(p.fee / 2)} di fee al giorno` : "")
+        + (p.capd ? ". Al cap: altri voti non aggiungono AERO" : "");
+      tr.append(tdE);
+      tr.append(el("td", "num" + (p.prot ? "" : " muted"), p.prot ? fmtPct(p.prot * 100) : "—"));
       tb.append(tr);
     }
-    if (!rows.length) { const tr = document.createElement("tr"); const td = el("td", "muted", q ? "Nessun pool corrisponde alla ricerca." : "Nessun pool."); td.colSpan = 13; tr.append(td); tb.append(tr); }
+    if (!rows.length) { const tr = document.createElement("tr"); const td = el("td", "muted", q ? "Nessun pool corrisponde alla ricerca." : "Nessun pool."); td.colSpan = 15; tr.append(td); tb.append(tr); }
     $("rd-more").hidden = !!q || list.length <= 40;
     $("rd-more").textContent = rdShowAll ? "Mostra solo i primi 40" : `Mostra tutti (${list.length})`;
     $("rd-q-actions").hidden = !q;
     $("rd-q-n").textContent = hits ? hits.filter(p => p.on).length : 0;
     const off = list.filter(p => !p.on).length;
     $("rd-pools-sum").textContent = `${list.length} pool${off ? " · " + off + " scartati" : ""}`;
+    $("rd-emf-note").textContent = emfNote(list, price);
     rdX();
   }
 
