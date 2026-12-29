@@ -1,0 +1,13 @@
+"""The sAERO allocator: what every Aero pool should pay its voters in the next 47 hours, and how to split a position.
+
+store.py     hour by hour, what each pool earned for its voters and the votes it had (the only input of the model)
+season.py    how fees move with the hour, the weekend and the days the US stock market is closed
+model.py     the forecast: two averages of a pool's pay, compared with the market's, and a line fitted on the past
+allocate.py  the split of a position that earns most, within the user's limits (the page has the same code in JS)
+track.py     every forecast is kept, and checked when its 47 hours are over
+run.py       one run: reads what the monitor collected, writes alloc.json for the page
+"""
+
+HOUR = 3600
+DAY = 24 * HOUR
+W = 47                  # hours a position is locked after an allocation: what every forecast is about
