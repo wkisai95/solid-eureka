@@ -174,6 +174,7 @@ button.lamps > span:last-child { padding-right: 6px; font-weight: 600; }
 .seg { display: flex; } .seg button { background: none; border: 1px solid var(--seam); color: var(--worn); padding: 5px 11px; min-height: 36px; font-size: 13px; } .seg button:first-child { border-radius: 4px 0 0 4px; border-right: 0; } .seg button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
 .seg button[aria-pressed="true"] { background: var(--paint); border-color: var(--paint); color: #1e2225; font-weight: 600; }
 table.tight { font-size: 13px; } table.tight td { padding: 6px 0 6px 10px; } table.tight td:first-child { white-space: nowrap; padding-left: 0; }
+tr.tap { cursor: pointer; } tr.tap .link { padding: 0; font-size: inherit; color: inherit; text-decoration-color: var(--ink2); } tr.run td { border-top: 0; padding-top: 3px; padding-bottom: 3px; color: var(--ink2); } tr.run td:first-child { padding-left: 14px; }
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; font-size: 14px; max-width: 560px; } .kv dt { color: var(--ink2); } .kv dd { text-align: right; }
 .kv dt.sub, .kv dd.sub { font-size: 13px; color: var(--ink2); margin-top: -4px; } .kv .sum { color: var(--ink); font-weight: 600; border-top: 1px solid var(--joint); padding-top: 6px; margin-top: 2px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
@@ -384,8 +385,8 @@ footer { display: grid; gap: 8px; }
         <div class="legend"><span><i class="k-bar"></i>incassato</span><span><i class="k-tick"></i>stimato</span><span><i class="k-line"></i>voto medio di Aero</span></div>
         <div class="chart" id="proof-c"></div>
       </div>
-      <details class="fold" id="proof-now" hidden><summary>Le previsioni in corso</summary><div>
-        <p class="small quiet">Stime vere, controllate a ogni raccolta di dati: quanto dovevano aver preso finora e quanto hanno preso.</p>
+      <details class="fold" id="proof-now" hidden><summary><span>Le allocazioni in verifica<span class="quiet" id="proof-nn"></span></span></summary><div>
+        <p class="small quiet">Una per ogni raccolta di dati, e a ogni raccolta si ricontrollano tutte: quanto dovevano aver preso finora e quanto hanno preso. Tocca una riga per vederle una per una.</p>
         <div class="scroll"><table class="tight" id="proof-nt"></table></div>
       </div></details>
       <p class="small quiet" id="proof-n"></p>
@@ -1271,7 +1272,7 @@ function drawProof() {
   const T = D.track, i = T.ks.indexOf(O.pools), of = t => t && t.by_k.find(x => x.k === O.pools), b = of(T), q = of(T.soon), hrs = T.hours, lf = T.live_from, H12 = q && T.soon.hours;
   $("proof").hidden = !b;
   if (!b) return;
-  $("proof-text").textContent = `Ogni 3 ore scrive quanto si aspetta. Poi${hrs ? ", a ogni raccolta di dati," : ""} lo confronta con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${int(D.size)} voti, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}.`;
+  $("proof-text").textContent = `A ogni raccolta di dati segna l'allocazione che consiglia e quanto si aspetta. Poi la segue per ${D.hours} ore: a ogni raccolta la confronta con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${int(D.size)} voti, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}.`;
   const row = (n, x, m) => el("tr", null, el("td", { style: "white-space:nowrap" }, n), el("td", null, usd(x.est)), el("td", null, el("b", null, usd(x.got))), el("td", null, usd(m)), el("td", null, pct(x.under * 100)));
   $("proof-t").replaceChildren(el("thead", null, el("tr", null, ...["", "Stimato", "Incassato", "Voto medio", "Volte sotto il medio"].map(x => el("th", { scope: "col" }, x)))),
     el("tbody", null, ...[q && row(`Dopo ${H12} ore`, q, q.mkt), row(`Dopo ${D.hours} ore`, b, b.mkt), T.old && row(`Radar, ${D.hours} ore`, T.old, b.mkt)].filter(Boolean)));
@@ -1285,14 +1286,34 @@ function drawProof() {
   $("proof-h").replaceChildren(...views.map(([k, t]) => el("button", { type: "button", "aria-pressed": String(v === k), onclick: () => { view = k; drawProof(); $("proof-h").querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); } }, t)));
   if (v === "h") chart($("proof-c"), hrs.mkt.map((m, h) => ({ mkt: m, est: hrs.est[i][h], got: hrs.got[i][h], title: `Dopo ${h ? h + 1 + " ore" : "un'ora"}`, mark: (h + 1) % 12 ? "" : h === 11 ? "12 ore" : String(h + 1) })), "Dollari incassati e stimati a ogni ora dalla previsione, in media, contro il voto medio di Aero");
   else chart($("proof-c"), (v === "s" ? T.soon : T).days.slice(-34).map((d, j) => ({ mkt: d[2], est: d[3][i], got: d[4][i], title: `${dayOf(d[0] + 43200)}${d[1] ? "" : ", prova sullo storico"}`, mark: j % 7 ? "" : shortDay(d[0] + 43200) })), "Dollari incassati e stimati giorno per giorno, contro il voto medio di Aero");
-  /* the live ones that still have hours to go */
-  const now = T.now || [];
-  $("proof-now").hidden = !now.length;
-  $("proof-nt").replaceChildren(el("thead", null, el("tr", null, ...["Fatta", "Ore", "Attesi", "Incassati", "Voto medio"].map(x => el("th", { scope: "col" }, x)))),
-    el("tbody", null, ...now.map(([t, h, e, g, m]) => el("tr", null, el("td", { style: "white-space:nowrap" }, when(t)), el("td", null, nf(1, 1).format(h)), el("td", null, usd(e[i])), el("td", null, el("b", null, usd(g[i]))), el("td", null, usd(m))))));
+  drawRunning(T.now || [], i);
   const closed = (t, h) => t.live ? `${h} ore ${t.live === 1 ? "una già controllata" : t.live + " già controllate"}` : `${h} ore la prima si chiude ${when(t.due || lf + h * H)}`;
-  $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte con il calcolo di adesso, ogni giorno con i soli dati dei giorni prima. Da allora sono stime vere: ${q ? `a ${closed(T.soon, H12)}, ` : ""}a ${closed(T, D.hours)}. ` : "") +
+  $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte con il calcolo di adesso, una ogni 3 ore, con i soli dati dei giorni prima. Da allora sono allocazioni vere: ${q ? `a ${closed(T.soon, H12)}, ` : ""}a ${closed(T, D.hours)}. ` : "") +
     `A ${D.hours} ore le stime entro il 25% del reale sono state ${ilP(pct(b.close * 100))}${T.old ? `, col radar di prima ${ilP(pct(T.old.close * 100))}` : ""}.`;
+}
+/* the live ones with hours to go, one per run: three hours in a row, the runs under the one that is open. In the
+   averages a run counts for the time until the next one, as in engine/track.py */
+let runsOpen = null;
+function drawRunning(now, i) {
+  $("proof-now").hidden = !now.length;
+  $("proof-nn").textContent = `: ${int(now.length)}`;
+  const at = fmt({ month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }), groups = new Map();
+  now.forEach(([t, h, e, g, m], j) => {
+    const [day, hour] = at.format(new Date(t * 1000)).split(", "), k = day + "-" + Math.floor(hour / 3) * 3;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ t, w: Math.min(3 * H, j ? now[j - 1][0] - t : now.length > 1 ? t - now[1][0] : H), v: [h, e[i], g[i], m] });
+  });
+  const mean = rs => [0, 1, 2, 3].map(q => rs.reduce((x, r) => x + r.w * r.v[q], 0) / rs.reduce((x, r) => x + r.w, 0));
+  const cells = ([h, e, g, m]) => [el("td", null, nf(1, 1).format(h)), el("td", null, usd(e)), el("td", null, el("b", null, usd(g))), el("td", null, usd(m))], body = [];
+  if (now.length > 1) body.push(el("tr", null, el("td", null, el("b", null, "In media")), ...cells(mean([...groups.values()].flat()))));
+  for (const [k, rs] of groups) {
+    if (rs.length === 1) { body.push(el("tr", null, el("td", null, when(rs[0].t)), ...cells(rs[0].v))); continue; }
+    const day = when(rs[0].t).split(" alle ")[0], hour = +k.split("-")[1], name = `${day.includes(" ") ? shortDay(rs[0].t) : day} ${hour}–${hour + 3}`, open = runsOpen === k;
+    const flip = () => { runsOpen = open ? null : k; drawRunning(now, i); $("proof-nt").querySelector(`[data-k="${k}"]`).focus({ preventScroll: true }); };
+    body.push(el("tr", { class: "tap", onclick: flip }, el("td", null, el("button", { type: "button", class: "link", "data-k": k, "aria-expanded": String(open), "aria-label": `${name}, ${rs.length} allocazioni` }, name), el("span", { class: "quiet" }, ` (${rs.length})`)), ...cells(mean(rs))));
+    if (open) body.push(...rs.map(r => el("tr", { class: "run" }, el("td", null, clock(r.t)), ...cells(r.v))));
+  }
+  $("proof-nt").replaceChildren(el("thead", null, el("tr", null, ...["Quando", "Ore", "Attesi", "Incassati", "Voto medio"].map(x => el("th", { scope: "col" }, x)))), el("tbody", null, ...body));
 }
 /* rows: { mkt, est, got, title, mark }, a mark under the ones that have it */
 function chart(box, rows, label) {

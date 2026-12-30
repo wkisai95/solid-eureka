@@ -5,7 +5,7 @@ season.py    how fees move with the hour, the weekend and the days the US stock 
 model.py     the forecast: two averages of a pool's pay, compared with the market's, the check of its last hour, and
              a line fitted on the past
 allocate.py  the split of a position that earns most, within the user's limits (the page has the same code in JS)
-track.py     every forecast is kept, and checked at every run until its 47 hours are over
+track.py     every run writes down a forecast, and checks all of them until their 47 hours are over
 stays.py     what every position earned in each pool it has voted, over the last five weeks
 radar.py     what the previous radar worked its estimate out from, for the option «Calcola sull'APR»
 run.py       one run: reads what the monitor collected, writes alloc.json for the page

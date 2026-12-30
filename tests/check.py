@@ -1,8 +1,8 @@
 """The check of every hour, on the history: python tests/check.py FOLDER    (about ten minutes)
 
-FOLDER holds the files of the data branch (engine.npz, state.json.gz, alloc.json). First, what track.py says that every
-forecast had earned after every hour and up to now, against the plain sum over pools and hours: now is the last run, and
-then other minutes of the past, as if the monitor had stopped there. Then what the check of each of the last 12
+FOLDER holds the files of the data branch (engine.npz, state.json.gz, alloc.json). First, what track.py says that the
+forecasts had earned after every hour and up to now, against the plain sum over pools and hours: now is the last run,
+and then other minutes of the past, as if the monitor had stopped there. Then what the check of each of the last 12
 hours is worth: all the forecasts of the past made again with the model as it is and with that check left out, each day
 with a model fitted on the days before, and what the two splits really earned in the same 47 hours.
 """
@@ -49,34 +49,41 @@ def main():
         names = Names(json.load(f))
     now = json.loads((folder / "alloc.json").read_text())["generated"]
     stock, votable = (np.array([f(k) for k in st.keys]) for f in (names.stock, names.votable))
-    net, size = np.array([chain_of(k) for k in st.keys]), float(st.meta["open"][-1]["size"])
+    rows, at = TK.opened(st), TK.places(st)
+    net, size = np.array([chain_of(k) for k in st.keys]), float(rows[-1][2])
 
     rng, worst, n = np.random.default_rng(1), 0.0, 0
-    for at in [now] + [now - int(rng.integers(1, 30 * HOUR)) for _ in range(5)]:
-        s = stopped(st, at)
-        for lg in st.meta["open"]:
-            t, r = lg["t"], lg["rows"][int(rng.integers(len(lg["rows"])))]
-            if t >= at:
+    for stop in [now] + [now - int(rng.integers(1, 30 * HOUR)) for _ in range(5)]:
+        s = stopped(st, stop)
+        for j in rng.permutation(len(rows))[:40]:
+            t, _, votes, _, splits = rows[j]
+            if t >= stop:
                 continue
-            x = TK.votes_of(st, r[1], lg["size"])
-            got = TK.along(s, t, x[None], at)[0][0]
+            x = TK.votes_of(st, at, votes, splits)[int(rng.integers(len(splits)))]
+            got = TK.along(s, t, x[None], stop)[0][0]
             for h in np.flatnonzero(~np.isnan(got)):
-                end = min(at, t + W * HOUR) if h == W else t + (int(h) + 1) * HOUR
-                worst, n = max(worst, abs(got[h] - by_hand(s, t, x, end, at))), n + 1
+                end = min(stop, t + W * HOUR) if h == W else t + (int(h) + 1) * HOUR
+                worst, n = max(worst, abs(got[h] - by_hand(s, t, x, end, stop))), n + 1
     print(f"{n} checks of the open forecasts made by hand, largest difference {worst:.1e} $")
 
     # the first run after the 47 hours settles a forecast, or a later one, within the hour, when one of its pools has not
     # been read since
-    lg, settled = st.meta["open"][0], []
-    pool = next(iter(lg["rows"][4][1]))
+    settled, votes, splits, keys = [], rows[0][2], rows[0][4], TK.over(st)["keys"]
+    pool = keys[splits[4][1][0]]
     for ago, read in ((-60, now), (180, now), (180, now - 600), (HOUR + 60, now - 2 * HOUR)):
         s, t = copy.copy(st), now - ago - W * HOUR
-        s.track, s.meta = [], {"open": [dict(lg, t=t)]}
+        s.track, s.meta = [], {"open": [[t] + rows[0][1:]], "past": {"keys": keys, "rows": []}}
         settled.append(TK.settle(s, now, read={pool: read}))
-        for r, got in zip(lg["rows"], s.track[0][4] if s.track else []):
-            worst = max(worst, abs(got - round(by_hand(st, t, TK.votes_of(st, r[1], lg["size"]), t + W * HOUR, now), 4)))
+        for x, got in zip(TK.votes_of(st, at, votes, splits), s.track[0][4] if s.track else []):
+            worst = max(worst, abs(got - round(by_hand(st, t, x, t + W * HOUR, now), 4)))
     print(f"settled a minute early, 3 minutes after, 3 minutes after with a pool not read, an hour after: {settled}")
     assert settled == [0, 1, 0, 1]
+
+    # in an average a forecast counts for the time until the next one
+    x, t = rng.random(40), np.sort(rng.integers(0, 40 * HOUR, 40))
+    assert np.allclose(TK.quantile(x, np.full(40, 0.1), [0.1, 0.5, 0.9]), np.quantile(x, [0.1, 0.5, 0.9]))
+    assert TK.stands([0, 300, 600, 4 * HOUR, 9 * HOUR]).tolist() == [300 / (3 * HOUR), 300 / (3 * HOUR), 1, 1, 1]
+    assert np.allclose(TK.stands(t)[:-1].sum(), np.minimum(np.diff(t), 3 * HOUR).sum() / (3 * HOUR))
 
     rows = {}
     with_check = M.pay_terms

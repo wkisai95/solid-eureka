@@ -41,11 +41,13 @@ Il codice è in `engine/`, ed è tutto qui.
    incassi attesi di una pool, `o` i voti degli altri e `x` i tuoi, incassi `p·x/(o+x)`: per un gruppo di pool la
    soluzione è una formula, e la ricerca prova quali pool mettere nel gruppo. Percentuali intere; una rete in più entra
    solo se aggiunge almeno 2 $.
-6. **La verifica** (`track.py`). Ogni 3 ore il motore scrive che cosa farebbe con 1, 2, 3, 5, 8, 10, 15 e 20 pool e
-   quanto si aspetta. Da lì in poi, a ogni giro, lo confronta con quello che quei voti hanno incassato davvero fino a quel
-   minuto e con il voto medio. La pagina mostra il confronto, e il rapporto degli ultimi 30 giorni, a 47 ore finite (le
-   chiude il primo giro dopo), corregge le stime nuove. Quando il modello cambia (`VERSION` in `model.py`) le prove passate si rifanno da sole, in pochi minuti;
-   le stime fatte dal vivo restano come erano.
+6. **La verifica** (`track.py`). A ogni giro il motore scrive l'allocazione che farebbe in quel momento con 1, 2, 3, 5, 8,
+   10, 15 e 20 pool e quanto si aspetta. Da lì in poi, per 47 ore, ogni giro la confronta con quello che quei voti hanno
+   incassato davvero fino a quel minuto e con il voto medio: in ogni momento ce ne sono quasi 600 in verifica. La pagina
+   mostra il confronto, e il rapporto degli ultimi 30 giorni, a 47 ore finite (le chiude il primo giro dopo), corregge le
+   stime nuove. Nelle medie ogni allocazione pesa il tempo fino alla successiva, al massimo tre ore: tante sono quelle tra
+   una prova e l'altra rifatte sul passato. Quando il modello cambia (`VERSION` in `model.py`) le prove passate si rifanno
+   da sole, in pochi minuti; le stime fatte dal vivo restano come erano.
 
 ## Quanto ci prende
 
