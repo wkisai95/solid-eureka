@@ -100,6 +100,10 @@ a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items
 .win > b { font-size: 23px; line-height: 1; font-weight: 800; font-stretch: 66%; padding: 6px 0 3px; } .win small { font-size: 13px; color: var(--worn); white-space: nowrap; }
 .win .at { display: grid; margin-top: 7px; } .win .at b { font-size: 16px; line-height: 1.2; font-weight: 700; font-stretch: 84%; } .win .at small { font-size: 12px; }
 .mark .idle { grid-column: 2 / -1; align-self: center; color: var(--worn); }
+.old { display: grid; gap: 16px; border-left: 3px solid var(--mine); padding-left: 12px; }
+.tick span small { display: block; font-size: 13px; line-height: 1.4; color: var(--ink2); }
+.with { display: grid; gap: 8px; } .mini { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: var(--ink2); padding-left: 32px; } .mini input { width: 74px; }
+input[type="range"] { width: 100%; min-height: 40px; accent-color: var(--mine); }
 .pos { border-top: 1px solid var(--joint); padding-top: 12px; display: grid; gap: 8px; }
 .whose { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
 
@@ -291,7 +295,18 @@ footer { display: grid; gap: 8px; }
         </div>
         <div class="stack" id="watch-box" hidden><h2>Le divisioni che segui</h2><div id="watch" class="stack"></div></div>
         <div>
-          <details class="fold" id="limits"><summary>I tuoi limiti</summary><div>
+          <details class="fold" id="limits"><summary>Opzioni</summary><div>
+            <label class="field"><span>Calcola sull'APR</span><select id="win"><option value="0">Previsione nuova</option><option value="48">delle ultime 48 ore</option><option value="24">delle ultime 24 ore</option><option value="12">delle ultime 12 ore</option><option value="6">delle ultime 6 ore</option><option value="1">dell'ultima ora</option></select><span class="small quiet" id="win-n"></span></label>
+            <div class="old" id="old-way" hidden>
+              <label class="tick"><input type="checkbox" id="wk"> <span>Fee al massimo come la media di 7 giorni<small>Un picco di fee dura di rado. Gli incentivi programmati restano interi.</small></span></label>
+              <label class="tick"><input type="checkbox" id="pk"> <span>Sconta le fee fatte in poche ore<small id="pk-n"></small></span></label>
+              <div class="fields">
+                <label class="field"><span>Concorrenza attesa</span><select id="comp"><option value="0">Nessuna: voti fermi</option><option value="8">Max 8× la media del mercato</option><option value="5">Max 5× la media del mercato</option><option value="3">Max 3× la media del mercato</option><option value="2">Max 2× la media del mercato</option><option value="1.5">Max 1,5× la media del mercato</option></select><span class="small quiet">Gli altri allocatori arrivano dove si guadagna di più.</span></label>
+                <label class="field" id="trend-f"><span>Peso del trend fee: <b id="trend-v"></b></span><input type="range" id="trend" min="0" max="100" step="5"><span class="small quiet">Segue la variazione delle fee di ogni pool rispetto alle 48 ore prima.</span></label>
+              </div>
+              <div class="with" id="spk-f"><label class="tick"><input type="checkbox" id="spk"> <span>Taglia i picchi di volume<small id="spk-n"></small></span></label><label class="mini">Tolleranza <input type="number" id="spkK" min="0" max="1000" step="5" inputmode="numeric"> % del Δ mercato</label></div>
+            </div>
+            <div class="with"><label class="tick"><input type="checkbox" id="stb"> <span>Scarta le pool con APR instabile<small id="stb-n"></small></span></label><label class="mini">Scarto massimo <input type="number" id="stbK" min="1.1" max="100" step="0.1" inputmode="decimal"> volte l'APR 48 ore</label></div>
             <div class="fields">
               <label class="field" id="size-f"><span>Voti da dividere</span><input type="text" id="size" inputmode="decimal"><span class="small quiet" id="size-n"></span></label>
               <label class="field"><span>Minimo per pool, %</span><input type="number" id="least" min="1" max="50" step="1" inputmode="numeric"></label>
@@ -633,7 +648,11 @@ const ALLOC = (() => {
 /* ==== end allocate ==== */
 
 /* ---- options: kept on this device; the first time, what the old radar had saved here ---- */
-const DEF = { pools: 8, least: 1, most: 40, cost: 2, off: [], keys: [], rules: [], blue: false, size: null, skip: [] };
+const DEF = { pools: 8, least: 1, most: 40, cost: 2, off: [], keys: [], rules: [], blue: false, size: null, skip: [], win: 0, stb: false };
+{
+  const r = LS.json("radar-rd") || {}, num = (v, d) => { const x = numIn(v); return isFinite(x) ? x : d; };
+  Object.assign(DEF, { wk: r.wk ?? true, pk: r.pk ?? true, comp: num(r.comp, 3), trend: num(r.trend, 0), spk: !!r.spk, spkK: num(r.spkK, 75), stbK: Math.max(1.1, num(r.stbK, 2)) });
+}
 let O = LS.json("alloc-v1");
 if (!O) {
   const x = LS.json("radar-rd-x") || {}, r = LS.json("radar-rd") || {};
@@ -674,7 +693,7 @@ async function file(name) {
 const hay = p => `${p.n} ${p.t} ${p.c}${p.b ? " bluechip" : ""}${p.s ? " azioni" : ""}${p.q >= 0.5 ? " protocollo" : ""}`.toLowerCase();
 const match = (p, q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(t => hay(p).includes(t)); };
 const whyOut = p => p.x ? "non si può votare" : O.keys.includes(p.k) ? "esclusa da te" : O.rules.some(r => match(p, r)) ? `esclusa dalla ricerca «${O.rules.find(r => match(p, r))}»`
-  : O.off.includes(p.c) ? "rete spenta" : O.blue && !p.b ? "non è bluechip" : "";
+  : O.off.includes(p.c) ? "rete spenta" : O.blue && !p.b ? "non è bluechip" : O.stb && p.o && p.o[10] > O.stbK ? "APR instabile" : "";
 const kindOf = p => /^CL/.test(p.t || "") ? "concentrata" : p.t === "stable" ? "basic stabile" : p.t === "volatile" ? "basic volatile" : "";
 const place = p => [p.c, kindOf(p) ? `${kindOf(p)}${/^CL/.test(p.t) ? " " + p.t.slice(2) : ""}` : ""].filter(Boolean).join(", ");
 
@@ -688,8 +707,42 @@ function own() {
 const mySize = () => { const c = chosen(); return c.length ? c.reduce((t, p) => t + p.ap, 0) : O.size || D.size; };
 const held = p => p.w ?? p.v;                                                  // the votes in it right now; v is the average of the hour
 const others = (p, mine) => Math.max(1, mine[p.k] ? held(p) - mine[p.k] : p.v);
+/* the same, with the others who come where it pays (option «Concorrenza attesa») */
+const rivals = (p, mine) => OLD && O.comp && OLD.avg > 0 ? Math.max(others(p, mine), p.p / (O.comp * OLD.avg)) : others(p, mine);
 const nearest = n => { const ks = D.track.ks; let b = 0; ks.forEach((k, i) => { if (Math.abs(k - n) < Math.abs(ks[b] - n)) b = i; }); return b; };
-const fix = n => D.track.cal[nearest(n)] || 1;
+const fix = n => (D.track.cal[nearest(n)] || 1) * (OLD ? way().fix / (D.track.cal[nearest(8)] || 1) : 1);
+
+/* ---- the estimate in use. p.P, p.I: the engine's forecast. With a window chosen in «Calcola sull'APR», the previous
+   radar's: the fees of those hours brought to 47, with its options, plus the incentives already scheduled (p.o: engine/radar.py).
+   p.p is what a pool should pay all its voters in the next hours, p.i the part from incentives ---- */
+const WAYS = { 48: "delle ultime 48 ore", 24: "delle ultime 24 ore", 12: "delle ultime 12 ore", 6: "delle ultime 6 ore", 1: "dell'ultima ora" };
+/* earned over estimated, and the usual range around it, without and with the option «Concorrenza attesa»: measured every three
+   hours from 24 Nov to 28 Dec 2026 with 8 pools at most, leaving out 11-13 Dec, when one pool alone made ten times the rest */
+const WAY = { 48: [{ fix: 0.84, p10: 0.65, p90: 1.55 }, { fix: 0.95, p10: 0.57, p90: 1.44 }], 24: [{ fix: 0.8, p10: 0.7, p90: 1.54 }, { fix: 0.91, p10: 0.61, p90: 1.44 }], 12: [{ fix: 0.78, p10: 0.73, p90: 1.47 }, { fix: 0.89, p10: 0.66, p90: 1.35 }], 6: [{ fix: 0.79, p10: 0.71, p90: 1.46 }, { fix: 0.9, p10: 0.67, p90: 1.34 }], 1: [{ fix: 0.78, p10: 0.69, p90: 1.45 }, { fix: 0.89, p10: 0.64, p90: 1.36 }] };
+const way = () => WAY[O.win][O.comp ? 1 : 0];
+let OLD = null;
+function estimate() {
+  for (const p of D.pools) { if (!("P" in p)) { p.P = p.p; p.I = p.i; } p.p = p.P; p.i = p.I; }
+  OLD = null;
+  if (!WAYS[O.win]) return;
+  const part = D.hours / 48, R = D.radar || { cap: 1, peak: 1.15 }, at = { 24: 1, 12: 2, 6: 3, 1: 4 }[O.win], w = at ? 0 : O.trend / 100;
+  let now = 0, before = 0, sum = 0, votes = 0;
+  for (const p of D.pools) {
+    const o = p.o;
+    if (!o) { p.p = p.i = 0; continue; }
+    const [f48, , , , , wk, pk, d, prev, inc] = o, moved = d != null && d > -100 && prev != null;
+    let fee = at && o[at] != null ? o[at] * 48 / O.win : f48 * (1 + w * Math.max(-100, Math.min(200, d || 0)) / 100);
+    if (O.wk && wk != null && R.cap != null) fee = Math.min(fee, R.cap * wk);
+    if (O.pk && pk != null && R.peak != null) fee *= Math.max(0.45, Math.min(1, R.peak - pk));
+    p.i = inc * part; p.p = (inc + Math.max(0, fee)) * part;
+    sum += p.p; votes += held(p); now += f48; before += moved ? prev : f48;
+  }
+  OLD = { avg: votes > 0 ? sum / votes : 0, cut: 0 };
+  if (!O.spk || at || !(before > 0)) return;
+  /* fees that grew more than the market, beyond the tolerance, go back to the 48 hours before, moved like the market */
+  const all = (now / before - 1) * 100, over = all + O.spkK / 100 * Math.abs(all);
+  for (const p of D.pools) if (p.o && p.o[7] > over && p.o[7] > -100 && p.o[8] != null) { p.p = p.i + Math.min(p.p - p.i, Math.max(0, p.o[8] * (1 + all / 100)) * part); OLD.cut++; }
+}
 const apr = (dollars, votes) => D.aero_usd > 0 && votes > 0 ? dollars / (votes * D.aero_usd) * 8760 / D.hours * 100 : null;
 
 /* what one vote of a pool makes, as a yearly rate on the AERO behind it (or, without a price, against the average vote) */
@@ -699,15 +752,15 @@ const mean = () => { const a = apr(D.market.next, 1); return a == null ? "1×" :
 /* a calculation is kept until the data, the votes or the limits change */
 let kept = {}, keptFor = "";
 function solve(k) {
-  const now = JSON.stringify([D.generated, mySize(), own(), O.least, O.most, O.cost, O.off, O.keys, O.rules, O.blue]);
+  const now = JSON.stringify([D.generated, mySize(), own(), O.least, O.most, O.cost, O.off, O.keys, O.rules, O.blue, O.win, O.wk, O.pk, O.comp, O.trend, O.spk, O.spkK, O.stb, O.stbK]);
   if (now !== keptFor) { kept = {}; keptFor = now; }
   return kept[k] || (kept[k] = split(k));
 }
 function split(k) {
   const mine = own(), size = mySize(), pools = D.pools.filter(p => !whyOut(p));
-  const share = ALLOC.allocate(pools.map(p => ({ pay: p.p, others: others(p, mine), net: p.c })), size,
+  const share = ALLOC.allocate(pools.map(p => ({ pay: p.p, others: rivals(p, mine), net: p.c })), size,
     { pools: k, least: O.least / 100, most: O.most / 100, netCost: O.cost });
-  const rows = pools.map((p, i) => ({ p, pc: share[i], x: share[i] / 100 * size, o: others(p, mine) })).filter(r => r.pc > 0);
+  const rows = pools.map((p, i) => ({ p, pc: share[i], x: share[i] / 100 * size, o: rivals(p, mine) })).filter(r => r.pc > 0);
   const c = fix(rows.length);
   for (const r of rows) r.usd = ALLOC.earned(r.p.p, r.o, r.x) * c;
   rows.sort((a, b) => b.pc - a.pc || b.usd - a.usd);
@@ -757,6 +810,7 @@ const rows2 = (props, list) => { const kv = el("dl", props); for (const [k, v, c
 function render() {
   if (!D) return;
   $("next").hidden = false;
+  estimate();
   if (!D.track.ks.includes(O.pools)) O.pools = 8;
   sol = { [O.pools]: solve(O.pools) };
   LS.set("alloc-last", { ap: Math.round(sol[O.pools].size), k: sol[O.pools].rows.map(r => r.p.k) });          // the Monitor marks these pools
@@ -974,7 +1028,7 @@ function where(p, now) {
 }
 
 /* ---- the next 47 hours: stay or move, and the split ---- */
-function band() { return D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]); }
+function band() { if (OLD) return way(); return D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]); }
 const MOVE_MIN = 0.15;
 
 function drawNext() {
@@ -986,7 +1040,7 @@ function drawNext() {
   $("duel").replaceChildren(...[stay != null && bar("Restando", stay, "var(--paint)"), s.rows.length && bar(stay != null ? "Spostando" : "Votando così", s.usd, "var(--mine)", !!b), bar("Voto medio", avg, "var(--others)")].filter(Boolean));
   let say = "", why = "";
   const range = `${stay != null ? "Spostando" : "Così"} ${a ? `renderebbe il ${pct(a)} l'anno` : "farebbe " + usd(s.usd)}${b ? `; di solito finisce tra ${int(lo)} e ${usd(hi)}, la riga sottile` : ""}.`;
-  if (!s.rows.length) { say = "Con questi limiti non resta nessuna pool"; why = "Allargali in «I tuoi limiti»."; }
+  if (!s.rows.length) { say = "Con queste opzioni non resta nessuna pool"; why = "Allargali in «Opzioni»."; }
   else if (!c.length) { say = `Con ${int(s.size)} voti`; why = range; }
   else {
     const locked = c.filter(p => p.ends > now), gain = s.usd - (stay || 0), rel = stay > 0 ? gain / stay : Infinity, names = l => l.map(p => "#" + p.id).join(", ");
@@ -1012,7 +1066,7 @@ function drawNext() {
    the split is worked out again without it ---- */
 function drawSplit(s) {
   $("split-note").hidden = !s.rows.length;
-  $("split-note").textContent = `24 ore, 48 ore e 7 giorni: l'APR che avrebbero preso lì i voti che ci metteresti. In dollari, quanto dovrebbero incassare nelle prossime ${D.hours} ore. La ✕ toglie una pool e rifà la divisione.`;
+  $("split-note").textContent = `24 ore, 48 ore e 7 giorni: l'APR che avrebbero preso lì i voti che ci metteresti. In dollari, quanto dovrebbero incassare nelle prossime ${D.hours} ore. La ✕ toglie una pool e rifà la divisione.` + (OLD ? ` La stima è sull'APR ${WAYS[O.win]}, come nel Radar.` : "");
   redraw($("column"), s.rows.map(r => {
     const k = r.p.k, id = "p-" + k, isOpen = open === k, was = lastTime(k), flip = () => { open = isOpen ? null : k; drawNext(); };
     const row = el("div", { class: "pick" },
@@ -1031,7 +1085,7 @@ function drawHowMany() {
   redraw($("howmany"), D.track.ks.map(k => el("button", { type: "button", "aria-pressed": String(k === O.pools), "aria-label": `${k} pool, ${usd(sol[k].usd)}`,
     onclick: () => { O.pools = k; open = null; save(); render(); } },
     el("span", { class: "bar" }, el("i", { style: `height:${Math.max(2, sol[k].usd / top * 78)}px` })), el("span", { class: "k" }, String(k)), el("span", { class: "v" }, sol[k].rows.length ? usd(sol[k].usd) : "–"))));
-  const b = D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0], n = sol[O.pools].rows.length;
+  const b = OLD ? null : D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0], n = sol[O.pools].rows.length;
   $("hm-note").textContent = (n < O.pools && n ? `Ne bastano ${n}: altre non aggiungono abbastanza. ` : "") +
     (b && one ? `Con ${O.pools === 1 ? "una pool sola" : "al massimo " + O.pools + " pool"} negli ultimi 30 giorni avrebbe reso meno del voto medio il ${pct(b.under * 100)} delle volte${O.pools === 1 ? "" : `, con una sola il ${pct(one.under * 100)}`}.` : "");
 }
@@ -1102,7 +1156,7 @@ const hoursText = b => { const h = t => String(hourOf(t)).padStart(2, "0"), k = 
 function figure(p, x, r) {
   const box = el("div", { class: "tar panel" }), n = sol[O.pools].rows.length || 1, o = others(p, own());
   if (!HIST) return box.append(el("p", { class: "quiet" }, "Lo storico orario non è ancora arrivato: riprova tra un minuto.")), box;
-  const w = SPANS.map(([n, t]) => ({ t, ...wouldRate(p.k, x, n) })), exp = apr(r ? r.usd : ALLOC.earned(p.p, o, x) * fix(n), x), top = Math.max(...w.map(a => Math.max(a.apr || 0, a.avg || 0)), exp || 0, 1e-9);
+  const w = SPANS.map(([n, t]) => ({ t, ...wouldRate(p.k, x, n) })), exp = apr(r ? r.usd : ALLOC.earned(p.p, rivals(p, own()), x) * fix(n), x), top = Math.max(...w.map(a => Math.max(a.apr || 0, a.avg || 0)), exp || 0, 1e-9);
   const col = (t, a, avg, mine) => el("div", { class: mine ? "exp" : null }, el("b", null, pctA(a)), el("span", { class: "bar" }, el("i", { style: `height:${((a || 0) / top * 100).toFixed(1)}%` }), avg != null && el("u", { style: `bottom:${(avg / top * 100).toFixed(1)}%` })), el("small", null, t));
   box.append(el("h3", null, r ? `APR con i tuoi ${int(x)} voti` : `APR se ci mettessi ${int(x)} voti`),
     el("div", { class: "cols", role: "img", "aria-label": w.map(a => `${a.t}: ${pctA(a.apr)}, voto medio ${pctA(a.avg)}`).join("; ") + `; attesa nelle prossime ${D.hours} ore: ${pctA(exp)}` }, ...w.map(a => col(a.t, a.apr, a.avg)), col("attesa", exp, apr(D.market.next, 1), true)),
@@ -1151,9 +1205,9 @@ function detail(p, id, r) {
   box.append(figure(p, x, r));
   /* why what is expected is not what it made lately */
   if (HIST) {
-    const o = others(p, own()), c = fix(s.rows.length || 1), day = wouldRate(p.k, x, 24), exp = apr(ALLOC.earned(p.p, o, x) * c, x) || 0, usual = apr(ALLOC.earned(p.l, o, x) * c, x) || 0;
+    const o = rivals(p, own()), c = fix(s.rows.length || 1), day = wouldRate(p.k, x, 24), exp = apr(ALLOC.earned(p.p, o, x) * c, x) || 0, usual = apr(ALLOC.earned(p.l, o, x) * c, x) || 0;
     if (day.apr > day.avg * 1.5 && exp < day.apr * 0.9) box.append(el("p", { class: "small" }, `Nelle ultime 24 ore ha reso ${times(day.apr / day.avg)} il voto medio di Aero. Quando una pool rende così tanto, in due giorni quasi tutto l'eccesso sparisce: il picco finisce e arrivano altri voti.`));
-    else if (exp > (day.apr || 0) * 1.1 && p.i > p.p * 0.3) box.append(el("p", { class: "small" }, "La stima è più alta delle ultime 24 ore perché ci sono incentivi già in programma."));
+    else if (OLD) {} else if (exp > (day.apr || 0) * 1.1 && p.i > p.p * 0.3) box.append(el("p", { class: "small" }, "La stima è più alta delle ultime 24 ore perché ci sono incentivi già in programma."));
     else if (exp > (day.apr || 0) * 1.1 && usual > exp) box.append(el("p", { class: "small" }, `La stima è più alta delle ultime 24 ore perché nelle ultime settimane rendeva di più, in media il ${pctA(usual)}: in genere una pool così risale un po'.`));
   }
   const seen = visitsTable(p.k);
@@ -1163,7 +1217,7 @@ function detail(p, id, r) {
   add("Entrati o usciti in 24 ore", p.dv[1] ? signed(p.dv[1], votesText) : "nessuno");
   add("Incassi attesi, tutta la pool", usd(p.p));
   if (p.i > p.p * 0.02) add("di cui incentivi in programma", usd(p.i));
-  if (p.e != null) add("Errore tipico delle ultime stime", "±" + pct(p.e * 100));
+  if (p.e != null && !OLD) add("Errore tipico delle ultime stime", "±" + pct(p.e * 100));
   if (p.q) add("Voti del protocollo", pct(p.q * 100));
   if (p.a != null) add("AERO alle LP per ogni $ di fee", nf(2, 2).format(p.a) + "\u00a0$" + (p.m ? ", al tetto" : ""));
   box.append(rows2({ class: "kv" }, list));
@@ -1171,7 +1225,7 @@ function detail(p, id, r) {
   if (!w && id !== "p-" + p.k) acts.append(el("button", { type: "button", class: "btn", onclick: () => exclude(p) }, "Escludi questa pool"));
   else if (O.keys.includes(p.k)) acts.append(el("button", { type: "button", class: "btn", onclick: () => include(p) }, "Riprendila"));
   if (!r && !w && s.rows.length) {
-    const o = others(p, own()), edge = p.p * o / (o + 1) ** 2;
+    const o = rivals(p, own()), edge = p.p * o / (o + 1) ** 2;
     box.append(el("p", { class: "small quiet" }, edge <= s.last ? "Non è nella divisione perché un voto qui rende meno dell'ultimo voto messo nelle altre." : "Non è nella divisione perché le pool scelte, tutte insieme, rendono di più entro i tuoi limiti."));
   } else if (w && !O.keys.includes(p.k)) box.append(el("p", { class: "small quiet" }, `Fuori dalla divisione: ${w}.`));
   if (acts.childNodes.length) box.append(acts);
@@ -2534,7 +2588,17 @@ function drawLimits() {
   $("size").value = int(mySize()); $("size").disabled = c.length > 0;
   $("size-n").textContent = c.length ? "Quelli delle tue posizioni." : "";
   for (const k of ["least", "most", "cost"]) if (document.activeElement !== $(k)) $(k).value = O[k];
-  $("blue").checked = O.blue;
+  for (const k of ["blue", "wk", "pk", "spk", "stb"]) $(k).checked = O[k];
+  for (const k of ["win", "comp"]) $(k).value = String(O[k]);
+  for (const k of ["spkK", "stbK"]) if (document.activeElement !== $(k)) $(k).value = O[k];
+  $("trend").value = O.trend; $("trend-v").textContent = O.trend + "%";
+  $("old-way").hidden = !OLD; $("trend-f").hidden = $("spk-f").hidden = O.win !== 48;
+  const new8 = D.track.by_k.find(b => b.k === 8), peak = (D.radar || {}).peak;
+  $("win-n").textContent = OLD ? `Le fee di ogni pool in quelle ore, più gli incentivi programmati. Nelle prove di dicembre, con 8 pool, ha reso tra 1,3 e 1,4 volte il voto medio, come la previsione nuova.`
+    : `Il calcolo nuovo: tiene già conto di picchi, media e concorrenza.${new8 && new8.mkt > 0 ? ` Negli ultimi 30 giorni, con 8 pool, avrebbe reso ${times(new8.got / new8.mkt)} il voto medio.` : ""}`;
+  $("pk-n").textContent = peak ? `Contano tutte finché le 6 ore migliori fanno meno del ${pct((peak - 1) * 100)} delle 48, poi sempre meno, fino al 45%.` : "";
+  $("spk-n").textContent = OLD && O.spk ? `Fee riportate al livello di prima in ${OLD.cut} pool, quelle salite più del mercato.` : "Riporta al livello di prima le fee delle pool salite più del mercato.";
+  $("stb-n").textContent = O.stb ? `Ne scarta ${D.pools.filter(p => p.o && p.o[10] > O.stbK).length}: l'APR delle ultime 6-24 ore è troppo lontano da quello di 48.` : "Quelle con l'APR delle ultime 6-24 ore troppo lontano da quello di 48.";
   const all = [...new Set(D.pools.map(p => p.c))], sum = n => D.pools.filter(p => p.c === n).reduce((t, p) => t + p.v, 0);
   redraw($("nets-on"), all.sort((a, b) => sum(b) - sum(a)).map(n => el("label", { class: "tick" },
     el("input", { type: "checkbox", checked: !O.off.includes(n), onchange: ev => { O.off = ev.target.checked ? O.off.filter(x => x !== n) : [...O.off, n]; save(); render(); } }), n)));
@@ -2556,6 +2620,7 @@ function drawHow() {
     `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
     "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
     `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
+    "In «Opzioni» puoi far calcolare la divisione sull'APR delle ultime ore, come faceva il Radar, con le sue regole. Le prove di questa sezione riguardano solo la previsione nuova.",
     "Gli APR di una pool sono quelli che avrebbero preso i voti che ci metteresti: ora per ora, quanto ha pagato diviso tra i voti che aveva allora, senza i tuoi, e quelli nuovi. Se la quota è grande rispetto alla pool sono più bassi di quelli che vedi su Aero, perché i tuoi voti si dividono la stessa torta.",
     "L'APR effettivo di una posizione è quello che le sue pool hanno pagato davvero, ora per ora, per la sua parte dei voti, sul valore dei suoi AERO al prezzo di adesso.",
     "I voti del protocollo e gli AERO che vanno alle LP si vedono nel dettaglio di una pool ma non entrano nel calcolo: chi vota prende fee e incentivi, non quegli AERO, e nelle prove di fine dicembre le pool dove vota il protocollo non hanno reso di più."
@@ -2756,7 +2821,11 @@ for (const [k, lo, hi] of [["least", 1, 50], ["most", 5, 100], ["cost", 0, 50]])
   if (O.least > O.most) O[k === "least" ? "most" : "least"] = O[k];
   ev.target.value = O[k]; save(); render();
 });
-$("blue").addEventListener("change", ev => { O.blue = ev.target.checked; save(); render(); });
+for (const k of ["blue", "wk", "pk", "spk", "stb"]) $(k).addEventListener("change", ev => { O[k] = ev.target.checked; save(); render(); });
+for (const k of ["win", "comp"]) $(k).addEventListener("change", ev => { O[k] = +ev.target.value; open = null; save(); render(); });
+for (const [k, lo, hi] of [["spkK", 0, 1000], ["stbK", 1.1, 100]]) $(k).addEventListener("change", ev => { const v = numIn(ev.target.value); if (isFinite(v)) O[k] = Math.max(lo, Math.min(hi, v)); ev.target.value = O[k]; save(); render(); });
+$("trend").addEventListener("input", ev => { $("trend-v").textContent = ev.target.value + "%"; });
+$("trend").addEventListener("change", ev => { O.trend = +ev.target.value; save(); render(); });
 $("again").addEventListener("click", collect);
 /* inside the Android app the page is written from the raw files, which a plain link would show as text */
 $("to-monitor").addEventListener("click", async () => {

@@ -17,6 +17,7 @@ import numpy as np
 
 from . import DAY, HOUR, W
 from . import model as M
+from . import radar as RD
 from . import stays as SY
 from . import store as ST
 from . import track as TK
@@ -122,9 +123,12 @@ def run(out, now=None, log=print, seed=None):
     st.save(here)
 
     book = export(st, names, fc, ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
+    for r in book:
+        if r["k"] in (latest.get("radar") or {}):
+            r["o"] = latest["radar"][r["k"]]
     report = {"v": 1, "generated": now, "aero_usd": latest.get("aero_usd"), "hours": W, "size": size,
               "cooldown_h": round(cooldown(state) / HOUR, 2),
-              "market": market(st, fc, c), "track": tracked, "pools": book,
+              "market": market(st, fc, c), "track": tracked, "pools": book, "radar": RD.settings(state.get("tracker")),
               "model": {"pay": [sig(x) for x in model.pay], "votes": [sig(x) for x in model.votes],
                         "bend": M.BEND, "fast": M.FAST, "slow": M.SLOW, **model.info,
                         "weekend_stocks": sig(ft.tables[0][1].mean(), 3), "weekend_others": sig(ft.tables[1][1].mean(), 3)}}
@@ -146,7 +150,8 @@ def snapshot(out):
     try:
         d = json.loads((out / "latest.json").read_text())
         return {"generated": d.get("generated"), "aero_usd": d.get("aero_usd"),
-                "lp": {p["key"]: (p.get("emf"), p.get("capd"), p.get("prot")) for p in d.get("pools") or []}}
+                "lp": {p["key"]: (p.get("emf"), p.get("capd"), p.get("prot")) for p in d.get("pools") or []},
+                "radar": RD.inputs(d)}
     except (OSError, ValueError, KeyError):
         return {}
 

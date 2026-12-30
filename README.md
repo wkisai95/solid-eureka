@@ -69,7 +69,7 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   anche tra quelli sopra i 100 mila e i dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi,
   APR e voto medio di Aero, ogni ora pool per pool (quanto ha pagato la pool, a quanti voti, la tua parte), quanto ha
   reso ogni scelta degli ultimi 7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, la
-  divisione dei voti, quante pool usare, i tuoi limiti. Consiglia di spostare solo se il guadagno atteso è almeno del
+  divisione dei voti, quante pool usare, le opzioni. Consiglia di spostare solo se il guadagno atteso è almeno del
   15%, perché spostando resti bloccato altre 47 ore. «Segui senza votare» salva la divisione di adesso e dopo 47 ore
   dice quanto avrebbe reso.
 
@@ -84,6 +84,15 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del protocollo e gli
   AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
 - **Verifica**. Quanto ci prende il calcolo, giorno per giorno, e come funziona.
+
+In **Opzioni** ci sono quelle principali del Radar. «Calcola sull'APR» mette al posto della previsione nuova la stima che
+faceva lui: le fee delle ultime 48, 24, 12, 6 ore o dell'ultima, più gli incentivi programmati, con il tetto della media di
+7 giorni, lo sconto delle fee fatte in poche ore, la concorrenza attesa, il peso del trend e il taglio dei picchi. I dati
+arrivano dal monitor, gli stessi che leggeva il Radar (`engine/radar.py`): con le stesse opzioni la divisione è la stessa,
+salvo qualche punto dove il calcolo nuovo riempie meglio. «Scarta le pool con APR instabile», il minimo, il massimo, le reti
+e «Solo pool bluechip» valgono con tutte e due le stime. Dal 24 novembre al 28 dicembre 2026, ogni tre ore e con al massimo
+8 pool, tolti i tre giorni in cui una pool sola ha reso dieci volte le altre, le finestre hanno preso tra 1,31 e 1,38 volte
+il voto medio e la previsione nuova 1,39: differenze che non bastano a dire che una sia migliore.
 
 Al primo avvio riprende dal Radar i voti, le esclusioni, le reti spente e «solo bluechip»; non riprende il minimo per
 pool, che con valori alti (34%) costringeva a poche pool. Gli indirizzi restano sul dispositivo.
