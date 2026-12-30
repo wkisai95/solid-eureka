@@ -108,19 +108,24 @@ def run(out, now=None, log=print, seed=None):
     stock = np.array([names.stock(k) for k in st.keys])
     net = np.array([chain_of(k) for k in st.keys])
 
+    votable = np.array([names.votable(k) for k in st.keys])
+    st.meta.setdefault("live_from", now)
+    if st.meta.get("model") != M.VERSION:
+        remake(st, stock, net, votable, size, log)
+
     ft = M.Features(st, stock)
     model = M.fit(ft, share)
-    fc = M.forecast(ft, model, share, c, frac)
+    read = state.get("pend") or {}              # when the monitor last read the fees waiting on each gauge
+    fresh = np.array([now - int((read.get(k) or {}).get("t") or 0) < HOUR / 2 for k in st.keys])
+    fc = M.forecast(ft, model, share, c, frac, fresh)
     pay = fc["fees"] + fc["inc"]
-    allowed = np.array([names.votable(k) for k in st.keys]) & (pay > 0)
+    allowed = votable & (pay > 0)
 
-    st.meta.setdefault("live_from", now)
     old = ((state.get("tracker") or {}).get("closed") or {}).get("radar")
-    soon = TK.check(st, now)
     done = TK.settle(st, now, old)
     TK.note(st, fc, net, allowed, size, now)
     ratio, miss = TK.reliability(st, now, share)
-    tracked = TK.summary(st, now)
+    tracked = TK.summary(st, ft, now)
     st.save(here)
 
     book = export(st, names, fc, ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
@@ -139,9 +144,21 @@ def run(out, now=None, log=print, seed=None):
         SY.export(st, state, now, out, log)
     except Exception as e:                      # the page only loses «le volte che ci sei stato»
         log(f"engine: stays not written ({type(e).__name__}: {str(e)[:200]})")
-    log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, {soon} checked after 12 hours, "
+    log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, "
         f"{tracked['open']} open, {time.time() - t0:.1f}s")
     return report
+
+
+def remake(st, stock, net, votable, size, log):
+    """The model is not the one the record was made with: the forecasts of the past are made again with this one. It
+    takes a few minutes, once."""
+    t0 = time.time()
+    try:
+        n = TK.redo(st, stock, net, votable, size, st.meta["live_from"])
+        log(f"engine: {n} forecasts of the past made again with this model, {time.time() - t0:.0f}s")
+    except Exception as e:                      # the page shows the old ones
+        log(f"engine: forecasts of the past not made again ({type(e).__name__}: {str(e)[:200]})")
+    st.meta["model"] = M.VERSION
 
 
 def snapshot(out):
@@ -170,7 +187,8 @@ def export(st, names, fc, ratio, miss, allowed, c, now, held, lp):
     p expected pay (i: the part from incentives, dilution included), f and l the same hours at the short and long
     memory's rate, incentives included; d dilution; v votes, the average of this hour, dv their change in 6, 24 and
     48 hours; w the votes at this very moment when they are not the same: a position that has just moved is only
-    there in part in v; a, m and q are snapshot()'s three."""
+    there in part in v; u the check of the last hour, when it moves the forecast by 2% or more: what the pool made next
+    to what was expected, and the forecast next to what it would be without the check; a, m and q are snapshot()'s."""
     spark = sparks(st, now, c)
     past = {h: st.V[:, max(0, c - h)] for h in (6, 24, 48)}
     rows = []
@@ -187,6 +205,8 @@ def export(st, names, fc, ratio, miss, allowed, c, now, held, lp):
             r["w"] = round(float(held.get(k) or 0))
         if fc["inc"][i] > 0:
             r["i"] = sig(fc["inc"][i])
+        if abs(fc["lift"][i] - 1) >= 0.02 and fc["fees"][i] > 0:
+            r["u"] = [sig(fc["hour"][i], 3), sig(fc["lift"][i], 3)]
         emf, capped, own = lp.get(k) or (None, None, None)
         if emf is not None:
             r["a"] = emf

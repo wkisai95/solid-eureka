@@ -32,32 +32,67 @@ Il codice è in `engine/`, ed è tutto qui.
    quanto di quella resa rimane nelle 47 ore dopo. Chi rende meno della media risale un po'; sopra una volta e mezza la
    media quasi tutto l'eccesso sparisce. Una seconda stima dice quanto i voti in arrivo diluiranno quelli di adesso. Gli
    incentivi sono quelli già in programma.
-4. **La divisione** (`allocate.py`). La migliore entro i limiti: l'ultimo voto rende uguale in ogni pool. Con `p` gli
+4. **Il controllo di ogni ora.** A ogni giro confronta quello che ogni pool ha incassato nell'ultima ora con quello che la
+   memoria corta si aspettava, tolto il movimento comune a tutte. Su una pool normale conta poco; su una nel mezzo di un
+   picco dice se il picco è ancora acceso. Anche questi pesi li impara la regressione.
+5. **La divisione** (`allocate.py`). La migliore entro i limiti: l'ultimo voto rende uguale in ogni pool. Con `p` gli
    incassi attesi di una pool, `o` i voti degli altri e `x` i tuoi, incassi `p·x/(o+x)`: per un gruppo di pool la
    soluzione è una formula, e la ricerca prova quali pool mettere nel gruppo. Percentuali intere; una rete in più entra
    solo se aggiunge almeno 2 $.
-5. **La verifica** (`track.py`). Ogni 3 ore il motore scrive che cosa farebbe con 1, 2, 3, 5, 8, 10, 15 e 20 pool e
-   quanto si aspetta. Quando le 47 ore sono finite lo confronta con quello che quei voti hanno incassato davvero. La
-   pagina mostra il confronto, e il rapporto degli ultimi 30 giorni corregge le stime nuove.
+6. **La verifica** (`track.py`). Ogni 3 ore il motore scrive che cosa farebbe con 1, 2, 3, 5, 8, 10, 15 e 20 pool e
+   quanto si aspetta. Da lì in poi, a ogni ora che finisce, lo confronta con quello che quei voti hanno incassato davvero
+   e con il voto medio. La pagina mostra il confronto, e il rapporto degli ultimi 30 giorni, a 47 ore finite, corregge le
+   stime nuove. Quando il modello cambia (`VERSION` in `model.py`) le prove passate si rifanno da sole, in pochi minuti;
+   le stime fatte dal vivo restano come erano.
 
 ## Quanto ci prende
 
-Prove rifatte sullo storico, 47 ore alla volta, dal 30 novembre al 27 dicembre 2026, con 381.000 voti. Ogni previsione usa
+Prove rifatte sullo storico, 47 ore alla volta, dal 30 novembre al 28 dicembre 2026, con 381.000 voti. Ogni previsione usa
 solo i dati che c'erano in quel momento, e un modello imparato solo sui giorni prima.
 
 | | Stimato | Incassato | Meno del voto medio | Stima entro il 25% |
 |---|---|---|---|---|
-| 1 pool | 232 $ | 219 $ | 23% delle volte | 71% |
-| 3 pool | 244 $ | 232 $ | 21% | 51% |
-| 8 pool (come parte la pagina) | 260 $ | **248 $** | 10% | 63% |
-| 15 pool | 270 $ | 256 $ | 3% | 63% |
-| Radar di prima | 342 $ | **225 $** | 28% | 47% |
-| Voto medio di Aero | | 172 $ | | |
+| 1 pool | 241 $ | 229 $ | 25% delle volte | 58% |
+| 3 pool | 255 $ | 243 $ | 13% | 61% |
+| 8 pool (come parte la pagina) | 272 $ | **257 $** | 5% | 59% |
+| 15 pool | 280 $ | 266 $ | 1% | 61% |
+| Radar di prima | 340 $ | **226 $** | 28% | 47% |
+| Voto medio di Aero | | 171 $ | | |
 
-Le impostazioni del modello (le due memorie, il punto oltre cui l'eccesso sparisce) sono state scelte guardando gli
-stessi giorni, quindi dal vivo ci si può aspettare qualcosa di meno. I risultati veri si aggiungono da soli nella pagina,
-in «Quanto ci prende». Circa metà dell'errore che resta viene dal mercato intero: nessuno sa quante fee farà Aero nei
-prossimi due giorni.
+Le impostazioni del modello (le due memorie, il punto oltre cui l'eccesso sparisce, l'ultima ora) sono state scelte
+guardando gli stessi giorni, quindi dal vivo ci si può aspettare qualcosa di meno. I risultati veri si aggiungono da soli
+nella pagina, in «Quanto ci prende». Circa metà dell'errore che resta viene dal mercato intero: nessuno sa quante fee farà
+Aero nei prossimi due giorni.
+
+### Il controllo di ogni ora
+
+Le medie di 12 ore e di 4 giorni non vedono che un picco si è appena spento: l'ultima ora sì. Sulle pool che rendono tra 2 e
+3,5 volte la media, quanto hanno reso nelle 47 ore dopo rispetto al previsto (dal 24 novembre al 28 dicembre 2026, ogni
+ora):
+
+| Incassato nell'ultima ora, rispetto all'atteso | Senza il controllo | Con il controllo |
+|---|---|---|
+| meno di 0,3 volte | 0,64 | 1,02 |
+| tra 0,3 e 0,55 | 0,74 | 0,96 |
+| tra 0,55 e 0,8 | 0,84 | 1,00 |
+| tra 0,8 e 1,2 | 0,88 | 0,96 |
+| tra 1,2 e 1,8 | 0,98 | 1,00 |
+| tra 1,8 e 3,3 | 1,14 | 1,06 |
+| oltre 3,3 volte | 1,30 | 1,02 |
+
+Nelle stesse ore, con i dati come si vedevano allora (le foto pubblicate dal monitor) e modelli imparati solo sui giorni
+prima, 381.000 voti hanno preso:
+
+| | Senza | Con | Differenza, e dove cade 9 volte su 10 | Meno del voto medio |
+|---|---|---|---|---|
+| 1 pool | 1,27 volte il voto medio | 1,31 | +3% (da -2 a +9) | dal 24 al 27% delle volte |
+| 3 pool | 1,36 | 1,39 | +3% (da -1 a +6) | dal 20 al 15% |
+| 8 pool | 1,41 | 1,47 | +4% (da +1 a +8) | dall'11 al 7% |
+| 20 pool | 1,46 | 1,52 | +4% (da +1 a +7) | 2% |
+
+Il guadagno è stato più grande nella prima metà del periodo (6% con 8 pool) che nella seconda (2%). La precisione della
+cifra stimata è rimasta quella di prima. Non aiutano, e non ci sono: il movimento dell'ultima ora di tutto il mercato, i
+voti entrati nell'ultima ora, gli scarti a blocchi di 12 o 47 ore. Si rifà con `tests/check.py`.
 
 ## La pagina
 
@@ -83,10 +118,9 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
 - **Pool**. Ricerca per token, rete o tipo («bluechip», «azioni» e «protocollo» trovano quei gruppi), ordine a scelta, e
   un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del protocollo e gli
   AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
-- **Verifica**. Quanto ci prende il calcolo, giorno per giorno, dopo 12 ore e dopo 47, e come funziona. Il controllo a 12
-  ore è un avviso: dal 24 novembre al 28 dicembre 2026, con al massimo 8 pool, le divisioni che lì erano sotto il voto
-  medio ci sono finite anche dopo 47 ore il 40% delle volte, le altre il 10%. Non corregge le stime, perché gli errori
-  delle ultime ore o degli ultimi giorni non dicevano niente di quelli dopo (correlazione tra -0,14 e -0,02).
+- **Verifica**. Quanto ci prende il calcolo: ora per ora dalla previsione alla fine, giorno per giorno dopo 12 ore e dopo
+  47, le previsioni vere ancora in corso, e come funziona. La parte di stima attesa a ogni ora segue l'orologio delle pool e
+  come sono arrivati i soldi nelle previsioni finite prima: nelle prime ore di più, perché i picchi sono ancora accesi.
 
 In **Opzioni** ci sono quelle principali del Radar. «Calcola sull'APR» mette al posto della previsione nuova la stima che
 faceva lui: le fee delle ultime 48, 24, 12, 6 ore o dell'ultima, più gli incentivi programmati, con il tetto della media di
@@ -94,8 +128,8 @@ faceva lui: le fee delle ultime 48, 24, 12, 6 ore o dell'ultima, più gli incent
 arrivano dal monitor, gli stessi che leggeva il Radar (`engine/radar.py`): con le stesse opzioni la divisione è la stessa,
 salvo qualche punto dove il calcolo nuovo riempie meglio. «Scarta le pool con APR instabile», il minimo, il massimo, le reti
 e «Solo pool bluechip» valgono con tutte e due le stime. Dal 24 novembre al 28 dicembre 2026, ogni tre ore e con al massimo
-8 pool, tolti i tre giorni in cui una pool sola ha reso dieci volte le altre, le finestre hanno preso tra 1,31 e 1,38 volte
-il voto medio e la previsione nuova 1,39: differenze che non bastano a dire che una sia migliore.
+8 pool, tolti i tre giorni in cui una pool sola ha reso dieci volte le altre, le finestre hanno preso tra 1,31 e 1,37 volte
+il voto medio e la previsione nuova, con il controllo di ogni ora, 1,46. Negli ultimi dieci giorni però erano alla pari.
 
 Al primo avvio riprende dal Radar i voti, le esclusioni, le reti spente e «solo bluechip»; non riprende il minimo per
 pool, che con valori alti (34%) costringeva a poche pool. Gli indirizzi restano sul dispositivo.
@@ -126,13 +160,13 @@ posti erano a 6 (24 ore) e 12 (7 giorni) di distanza tipica da quelli degli APR 
 |---|---|
 | `engine/` | Il calcolo. `python -m engine.run --out out` dopo un giro del monitor |
 | `engine/seed.npz` | Storico orario dal 7 novembre 2026 e prove passate: serve solo al primo avvio, o se `engine.npz` si perde |
-| `engine/soon.json` | I controlli a 12 ore rifatti sullo storico: serve solo finché `engine.npz` non ne ha di suoi |
 | `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`: una correzione va fatta in tutti e due) |
 | `tests/test_allocate.py` | La divisione è davvero la migliore: la confronta con una ricerca completa su 250 mercati a caso |
 | `tests/parity.py` | La pagina e il motore danno la stessa divisione |
 | `tests/places.py` | I posti in classifica tornano con gli APR della pagina |
 | `tests/visits.py` | Quanto ha reso una pool le volte che l'hai votata: i conti della pagina tornano con quelli del motore |
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
+| `tests/check.py` | Il controllo di ogni ora: i conti tornano, e le stesse divisioni fatte senza rendono meno |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
 
 Sul ramo `data`, a ogni giro: `alloc.json` (quello che legge la pagina), `alloclog.json` (le previsioni degli ultimi
@@ -148,6 +182,7 @@ python tests/parity.py            # serve node
 python tests/hours.py CARTELLA    # i file del ramo data
 python tests/visits.py CARTELLA
 python tests/places.py CARTELLA
+python tests/check.py CARTELLA    # una decina di minuti
 ```
 
 Il repository è pubblico: indirizzi, numeri delle posizioni e token stanno solo sul dispositivo o nei secret, mai nei
