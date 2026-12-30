@@ -1146,18 +1146,21 @@ function visitsTable(k) {
 
 /* a pool's figures with x of your votes in it: the last hours and days, what is expected, and every hour */
 const SPANS = [[1, "1 ora"], [6, "6 ore"], [12, "12 ore"], [24, "24 ore"], [48, "48 ore"], [168, "7 gg"]];
-let week = false, inNumbers = null;
-const hourly = (p, x, wide) => {
-  const now = HIST.generated, M = market().per, q = HIST.p[p.k], out = [];
-  for (let i = HIST.n - (wide ? 168 : 48); i < HIST.n; i++) {
+let span = 12, inNumbers = null;
+const checked = p => !OLD && p.hr, spanOf = p => span === 12 && !checked(p) ? 48 : span;      // the last 12 hours, each next to what was expected of it
+const hourly = (p, x, span) => {
+  const now = HIST.generated, M = market().per, q = HIST.p[p.k], out = [], wide = span === 168, due = span === 12 && checked(p) ? p.hr[2] : [], last = Math.floor(D.generated / H) * H;
+  for (let i = HIST.n - span - (span === 12 ? 1 : 0); i < HIST.n; i++) {
     const h = HIST.t0 + i * H, end = Math.min(h + H, now), j = q ? i - q[0] : -1, on = j >= 0 && j < q[1].length, paid = on ? q[1][j] || 0 : 0, votes = on ? q[2][j] || 0 : 0;
     if (end <= h) break;
     const key = wide ? dayKey(h) + Math.floor(hourOf(h) / 3) : h;
     let b = out[out.length - 1];
     if (!b || b.key !== key) out.push(b = { key, t: h, secs: 0, usd: 0, paid: 0, mkt: 0 });
     b.secs += end - h; b.end = end; b.paid += paid; b.votes = votes; b.mkt += M[i]; b.usd += paid * x / (Math.max(0, votes - mineIn(p.k, h)) + x);
+    const e = due[(last - h) / H - 1];
+    if (e != null) b.due = e * x / (Math.max(0, votes - mineIn(p.k, h)) + x);
   }
-  return out.map(b => ({ ...b, apr: yearly(b.usd, b.secs, x), avg: yearly(b.mkt, b.secs, 1) })).filter(b => b.apr != null);
+  return out.map(b => ({ ...b, apr: yearly(b.usd, b.secs, x), avg: yearly(b.mkt, b.secs, 1), due: b.due == null ? null : yearly(b.due, b.secs, x) })).filter(b => b.apr != null);
 };
 const hoursText = b => { const h = t => String(hourOf(t)).padStart(2, "0"), k = dayKey(b.t), now = Date.now() / 1000; return `${k === dayKey(now) ? "oggi" : k === dayKey(now - 86400) ? "ieri" : FW.format(new Date(b.t * 1000))}, ${h(b.t)}–${h(Math.ceil(b.end / H) * H)}`; };
 function figure(p, x, r) {
@@ -1170,24 +1173,26 @@ function figure(p, x, r) {
     el("div", { class: "legend" }, el("span", null, el("i", { class: "k-white" }), "quanto avresti preso"), el("span", null, el("i", { class: "k-bar" }), `attesa, ${D.hours} ore`), el("span", null, el("i", { class: "k-line" }), "voto medio di Aero")));
   const q = w[3], then = yearly(q.paid * x / (o + x), 24 * H, x);
   if (q.apr > 0 && Math.abs(then / q.apr - 1) >= 0.1) box.append(el("p", { class: "small quiet" }, `Adesso qui ci sono ${then < q.apr ? "più" : "meno"} voti che nelle ultime 24 ore: con quelli di adesso avresti preso il ${pctA(then)}.`));
-  const bars = hourly(p, x, week);
-  box.append(el("div", { class: "whose", style: "align-items:center" }, el("h3", null, week ? "Ogni 3 ore, 7 giorni" : "Ora per ora, 48 ore"),
-    el("div", { class: "seg", role: "group", "aria-label": "Periodo del grafico" }, ...[[false, "48 ore"], [true, "7 giorni"]].map(([v, t]) => el("button", { type: "button", "aria-pressed": String(week === v), onclick: () => { week = v; const f = figure(p, x, r); box.replaceWith(f); f.querySelector('.seg [aria-pressed="true"]').focus({ preventScroll: true }); } }, t)))));
-  box.append(bars.some(b => b.apr > 0) ? barsChart(p, bars) : el("p", { class: "quiet" }, "In questo periodo non ha pagato niente."));
+  const now = spanOf(p), bars = hourly(p, x, now);
+  box.append(el("div", { class: "whose", style: "align-items:center;row-gap:8px" }, el("h3", null, now === 168 ? "Ogni 3 ore" : "Ora per ora"),
+    el("div", { class: "seg", role: "group", "aria-label": "Periodo del grafico" }, ...[checked(p) && [12, "12 ore"], [48, "48 ore"], [168, "7 giorni"]].filter(Boolean).map(([v, t]) => el("button", { type: "button", "aria-pressed": String(now === v), onclick: () => { span = v; const f = figure(p, x, r); box.replaceWith(f); f.querySelector('.seg [aria-pressed="true"]').focus({ preventScroll: true }); } }, t)))));
+  if (now === 12) box.append(el("div", { class: "legend" }, el("span", null, el("i", { class: "k-tick", style: "background:var(--mine)" }), "quanto ci si aspettava in quell'ora")));
+  box.append(bars.some(b => b.apr > 0) ? barsChart(p, bars, now) : el("p", { class: "quiet" }, "In questo periodo non ha pagato niente."));
   const nums = el("details", { class: "each", open: inNumbers === p.k, ontoggle: ev => { inNumbers = ev.target.open ? p.k : inNumbers === p.k ? null : inNumbers; if (ev.target.open && !ev.target.children[1]) ev.target.append(numbers()); } }, el("summary", null, "Le ultime 48 ore in numeri"));
   const numbers = () => el("div", { class: "scroll" }, el("table", { class: "tight" }, el("thead", null, el("tr", null, ...["", "APR", "Voto medio", "Ha pagato", "Voti"].map(t => el("th", { scope: "col" }, t)))),
-    el("tbody", null, ...hourly(p, x, false).reverse().map(b => el("tr", null, el("td", null, hoursText(b)), el("td", null, el("b", null, pctA(b.apr))), el("td", null, pctA(b.avg)), el("td", null, usd(b.paid)), el("td", null, b.votes >= 1e6 ? nf(1, 1).format(b.votes / 1e6) + " mln" : int(b.votes)))))));
+    el("tbody", null, ...hourly(p, x, 48).reverse().map(b => el("tr", null, el("td", null, hoursText(b)), el("td", null, el("b", null, pctA(b.apr))), el("td", null, pctA(b.avg)), el("td", null, usd(b.paid)), el("td", null, b.votes >= 1e6 ? nf(1, 1).format(b.votes / 1e6) + " mln" : int(b.votes)))))));
   box.append(nums);
   return box;
 }
 /* one bar per hour, or per three hours; the blue line is the average vote of Aero. A bar cut at the top goes on */
-function barsChart(p, bars) {
+function barsChart(p, bars, span) {
   const W = matchMedia("(min-width: 900px)").matches ? 505 : 340, HH = 136, L = 34, B = 18, n = bars.length, bw = (W - L) / n, mean = bars.reduce((t, b) => t + b.apr, 0) / n, peak = Math.max(...bars.map(b => b.apr));
-  let top = Math.max(Math.max(...bars.map(b => b.avg)) * 1.1, Math.min(peak, mean * 4));
+  const usual = Math.max(...bars.map(b => Math.max(b.avg, b.due || 0)));
+  let top = Math.max(usual * 1.1, Math.min(peak, span === 12 ? usual * 4 : mean * 4));
   const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2500].find(s => top / s <= 3.2) || 10000;
   top = Math.ceil(top / step - 0.05) * step;
   const y = v => HH - B - Math.min(v, top) / top * (HH - B - 8), wrap = el("div", { class: "chart" });
-  const g = sv("svg", { viewBox: `0 0 ${W} ${HH}`, role: "img", "aria-label": `APR in ${p.n} ${week ? "ogni tre ore negli ultimi 7 giorni" : "ora per ora nelle ultime 48 ore"}, contro il voto medio di Aero` });
+  const g = sv("svg", { viewBox: `0 0 ${W} ${HH}`, role: "img", "aria-label": `APR in ${p.n} ${span === 168 ? "ogni tre ore negli ultimi 7 giorni" : `ora per ora nelle ultime ${span} ore`}, contro ${span === 12 ? "l'atteso e " : ""}il voto medio di Aero` });
   const txt = (x, yy, a, s) => { const e = sv("text", { x, y: yy, "text-anchor": a, "font-size": 11.5, fill: "var(--worn)" }); e.textContent = s; g.append(e); };
   for (let v = 0; v <= top + 1e-9; v += step) { g.append(sv("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--seam)" })); txt(L - 5, y(v) + 4, "end", pct(v)); }
   let line = "";
@@ -1197,12 +1202,15 @@ function barsChart(p, bars) {
     if (b.apr > top * 1.02) g.append(sv("rect", { x, y: y(top) + 6, width: bw, height: 2.5, fill: "var(--tar)" }));
     line += `${i ? "L" : "M"}${x.toFixed(1)},${y(b.avg).toFixed(1)}H${(x + bw).toFixed(1)}`;
     if (hourOf(b.t) === 0 && (!i || i * bw > 30) && W - x > 26) { g.append(sv("line", { x1: x, x2: x, y1: HH - B, y2: HH - B + 4, stroke: "var(--worn)" })); txt(x, HH - 3, x - L < 14 ? "start" : "middle", hoursText(b).split(",")[0]); }
-    else if (!week && hourOf(b.t) === 12) txt(x, HH - 3, "middle", "12");
+    else if (span === 48 && hourOf(b.t) === 12) txt(x, HH - 3, "middle", "12");
+    else if (span === 12 && hourOf(b.t) % 3 === 0 && i) { g.append(sv("line", { x1: x, x2: x, y1: HH - B, y2: HH - B + 4, stroke: "var(--worn)" })); txt(x, HH - 3, "middle", String(hourOf(b.t)).padStart(2, "0")); }
   });
   g.append(sv("path", { d: line, fill: "none", stroke: "var(--tar)", "stroke-width": 5 }), sv("path", { d: line, fill: "none", stroke: "var(--others)", "stroke-width": 2.2 }));
+  const hoped = bars.map((b, i) => b.due == null ? "" : `M${(L + i * bw + 1.5).toFixed(1)},${y(b.due).toFixed(1)}h${(bw - 3).toFixed(1)}`).join("");
+  if (hoped) g.append(sv("path", { d: hoped, fill: "none", stroke: "var(--tar)", "stroke-width": 7 }), sv("path", { d: hoped, fill: "none", stroke: "var(--mine)", "stroke-width": 3.4 }));
   wrap.append(g);
   if (bars.some(b => b.apr > top * 1.02)) wrap.append(el("p", { class: "small quiet" }, `Le barre tagliate in cima vanno oltre, fino al ${pct(peak)}.`));
-  hover(wrap, g, n, i => [hoursText(bars[i]), [`APR ${pctA(bars[i].apr)}, voto medio ${pctA(bars[i].avg)}`, `ha pagato ${usd(bars[i].paid)} a ${votesText(bars[i].votes)}${bars[i].votes >= 1e6 ? " di" : ""} voti`]], L / W);
+  hover(wrap, g, n, i => [hoursText(bars[i]), [`APR ${pctA(bars[i].apr)}, ${bars[i].due == null ? "" : `atteso ${pctA(bars[i].due)}, `}voto medio ${pctA(bars[i].avg)}`, `ha pagato ${usd(bars[i].paid)} a ${votesText(bars[i].votes)}${bars[i].votes >= 1e6 ? " di" : ""} voti`]], L / W);
   return wrap;
 }
 
@@ -1217,7 +1225,10 @@ function detail(p, id, r) {
     else if (OLD) {} else if (exp > (day.apr || 0) * 1.1 && p.i > p.p * 0.3) box.append(el("p", { class: "small" }, "La stima è più alta delle ultime 24 ore perché ci sono incentivi già in programma."));
     else if (exp > (day.apr || 0) * 1.1 && usual > exp) box.append(el("p", { class: "small" }, `La stima è più alta delle ultime 24 ore perché nelle ultime settimane rendeva di più, in media ${ilP(pctA(usual))}: in genere una pool così risale un po'.`));
   }
-  if (p.u && !OLD) box.append(el("p", { class: "small" }, `Nell'ultima ora ha incassato ${p.u[0] < 1 ? ilP(pct(p.u[0] * 100)) + " di" : nf(1, 1).format(p.u[0]) + " volte"} quello che ci si aspettava: per questo la previsione ${p.u[1] < 1 ? "scende" : "sale"} ${dellP(pct(Math.abs(p.u[1] - 1) * 100))}.`));
+  if (p.hr && !OLD) {
+    const [lift, more] = p.hr, pts = Math.round(Math.abs(lift - 1) * 100), by = pts > 1 ? pts : 0, up = lift > 1, few = more < 6;
+    box.append(el("p", { class: "small" }, `${more ? `Ha superato l'atteso ${few ? "solo " : ""}in ${more === 1 ? "una" : more} delle ultime 12 ore` : "Nelle ultime 12 ore non ha mai superato l'atteso"}${by && few === up ? `, ma l'ultima è andata ${up ? "bene" : "male"}` : ""}: ${by ? `la previsione ${up ? "sale" : "scende"} ${dellP(pct(by))}` : "la previsione resta com'era"}.`));
+  }
   const seen = visitsTable(p.k);
   if (seen) box.append(seen);
   if (r) { add("Voti da mettere", int(r.x)); add("La tua parte della pool", pct(r.x / (r.o + r.x) * 100, 1)); }
@@ -2638,7 +2649,7 @@ function drawHow() {
   $("how").replaceChildren(...[
     `Di ogni pool guarda quanto ha reso ogni voto rispetto al voto medio di Aero, con due memorie: una corta, che pesa soprattutto le ultime ${M.fast} ore, e una lunga, soprattutto gli ultimi ${Math.round(M.slow / 24)} giorni.`,
     `Da ${int(M.rows || 0)} situazioni già viste, ricalcolate a ogni giro, ha imparato quanto di quella resa rimane nelle ${D.hours} ore dopo. Chi rende poco risale un po'. Sopra una volta e mezza la media quasi tutto l'eccesso sparisce: il picco di fee finisce e arrivano altri voti.`,
-    "A ogni giro controlla anche l'ultima ora: quanto ha incassato ogni pool contro quanto ci si aspettava. Su una pool normale conta poco. Su una nel mezzo di un picco conta molto, perché dice se il picco è ancora acceso. Nelle prove dal 24 novembre al 28 dicembre, con 8 pool, questo controllo ha portato l'incasso da 1,41 a 1,47 volte il voto medio.",
+    "A ogni giro controlla, una per una, le ultime 12 ore: quanto ha incassato ogni pool contro quanto ci si aspettava in quell'ora. Se una pool rende più della media ma ha superato l'atteso in meno di metà delle ore, è stato un colpo solo e la previsione scende. L'ultima ora conta anche da sola: dice se un picco è ancora acceso. Nelle prove dal 24 novembre al 28 dicembre, con 8 pool, questi controlli hanno portato l'incasso da 1,41 a 1,49 volte il voto medio.",
     `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
     "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
     `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,

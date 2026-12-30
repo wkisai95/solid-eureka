@@ -32,9 +32,10 @@ Il codice è in `engine/`, ed è tutto qui.
    quanto di quella resa rimane nelle 47 ore dopo. Chi rende meno della media risale un po'; sopra una volta e mezza la
    media quasi tutto l'eccesso sparisce. Una seconda stima dice quanto i voti in arrivo diluiranno quelli di adesso. Gli
    incentivi sono quelli già in programma.
-4. **Il controllo di ogni ora.** A ogni giro confronta quello che ogni pool ha incassato nell'ultima ora con quello che la
-   memoria corta si aspettava, tolto il movimento comune a tutte. Su una pool normale conta poco; su una nel mezzo di un
-   picco dice se il picco è ancora acceso. Anche questi pesi li impara la regressione.
+4. **Il controllo di ogni ora.** A ogni giro confronta, una per una, le ultime 12 ore di ogni pool con quello che la
+   memoria corta si aspettava allora, tolto il movimento comune a tutte. Conta in quante la pool ha fatto meglio: se rende
+   più della media ma ha superato l'atteso in meno di metà delle ore, è stato un colpo solo e la previsione scende.
+   L'ultima ora conta anche da sola: dice se un picco è ancora acceso. Quanto pesano lo impara la regressione.
 5. **La divisione** (`allocate.py`). La migliore entro i limiti: l'ultimo voto rende uguale in ogni pool. Con `p` gli
    incassi attesi di una pool, `o` i voti degli altri e `x` i tuoi, incassi `p·x/(o+x)`: per un gruppo di pool la
    soluzione è una formula, e la ricerca prova quali pool mettere nel gruppo. Percentuali intere; una rete in più entra
@@ -52,47 +53,54 @@ solo i dati che c'erano in quel momento, e un modello imparato solo sui giorni p
 
 | | Stimato | Incassato | Meno del voto medio | Stima entro il 25% |
 |---|---|---|---|---|
-| 1 pool | 241 $ | 229 $ | 25% delle volte | 58% |
-| 3 pool | 255 $ | 243 $ | 13% | 61% |
-| 8 pool (come parte la pagina) | 272 $ | **257 $** | 5% | 59% |
-| 15 pool | 280 $ | 266 $ | 1% | 61% |
+| 1 pool | 251 $ | 241 $ | 21% delle volte | 61% |
+| 3 pool | 258 $ | 246 $ | 9% | 60% |
+| 8 pool (come parte la pagina) | 275 $ | **265 $** | 4% | 58% |
+| 15 pool | 282 $ | 268 $ | 1% | 59% |
 | Radar di prima | 340 $ | **226 $** | 28% | 47% |
 | Voto medio di Aero | | 171 $ | | |
 
-Le impostazioni del modello (le due memorie, il punto oltre cui l'eccesso sparisce, l'ultima ora) sono state scelte
+Le impostazioni del modello (le due memorie, il punto oltre cui l'eccesso sparisce, il controllo delle ore) sono state scelte
 guardando gli stessi giorni, quindi dal vivo ci si può aspettare qualcosa di meno. I risultati veri si aggiungono da soli
 nella pagina, in «Quanto ci prende». Circa metà dell'errore che resta viene dal mercato intero: nessuno sa quante fee farà
 Aero nei prossimi due giorni.
 
 ### Il controllo di ogni ora
 
-Le medie di 12 ore e di 4 giorni non vedono che un picco si è appena spento: l'ultima ora sì. Sulle pool che rendono tra 2 e
-3,5 volte la media, quanto hanno reso nelle 47 ore dopo rispetto al previsto (dal 24 novembre al 28 dicembre 2026, ogni
-ora):
+Le medie di 12 ore e di 4 giorni non vedono se una pool paga bene ora dopo ora o se ha avuto un'ora fortunata, né se un
+picco si è appena spento. Le ultime 12 ore, guardate una per una, sì. Sulle pool che rendono tra 1,5 e 3,5 volte la media,
+quanto hanno reso nelle 47 ore dopo rispetto al previsto (dal 24 novembre al 28 dicembre 2026, ogni ora):
 
-| Incassato nell'ultima ora, rispetto all'atteso | Senza il controllo | Con il controllo |
+| Ore su 12 meglio dell'atteso | Senza il controllo | Con il controllo |
 |---|---|---|
-| meno di 0,3 volte | 0,64 | 1,02 |
-| tra 0,3 e 0,55 | 0,74 | 0,96 |
-| tra 0,55 e 0,8 | 0,84 | 1,00 |
-| tra 0,8 e 1,2 | 0,88 | 0,96 |
-| tra 1,2 e 1,8 | 0,98 | 1,00 |
-| tra 1,8 e 3,3 | 1,14 | 1,06 |
-| oltre 3,3 volte | 1,30 | 1,02 |
+| 0 o 1 | 0,67 | 0,86 |
+| 2 o 3 | 0,85 | 0,99 |
+| 4 o 5 | 0,91 | 0,97 |
+| 6 o 7 | 1,00 | 0,98 |
+| 8 o più | 1,01 | 0,98 |
+
+| Ultima ora, rispetto all'atteso | Senza il controllo | Con il controllo |
+|---|---|---|
+| meno di 0,3 volte | 0,81 | 1,00 |
+| tra 0,3 e 0,8 | 0,85 | 0,94 |
+| tra 0,8 e 1,8 | 0,96 | 0,97 |
+| tra 1,8 e 3,3 | 1,06 | 1,01 |
+| oltre 3,3 volte | 1,15 | 1,03 |
 
 Nelle stesse ore, con i dati come si vedevano allora (le foto pubblicate dal monitor) e modelli imparati solo sui giorni
-prima, 381.000 voti hanno preso:
+prima, 381.000 voti hanno preso, in volte il voto medio:
 
-| | Senza | Con | Differenza, e dove cade 9 volte su 10 | Meno del voto medio |
-|---|---|---|---|---|
-| 1 pool | 1,27 volte il voto medio | 1,31 | +3% (da -2 a +9) | dal 24 al 27% delle volte |
-| 3 pool | 1,36 | 1,39 | +3% (da -1 a +6) | dal 20 al 15% |
-| 8 pool | 1,41 | 1,47 | +4% (da +1 a +8) | dall'11 al 7% |
-| 20 pool | 1,46 | 1,52 | +4% (da +1 a +7) | 2% |
+| | Senza | Solo l'ultima ora | Le ultime 12 | Differenza, e dove cade 9 volte su 10 | Meno del voto medio |
+|---|---|---|---|---|---|
+| 1 pool | 1,27 | 1,31 | 1,35 | +6% (da 0 a +13) | 24% delle volte, come prima |
+| 3 pool | 1,36 | 1,39 | 1,41 | +4% (da +1 a +9) | dal 20 al 12% |
+| 8 pool | 1,41 | 1,47 | 1,49 | +6% (da +1 a +11) | dall'11 al 6% |
+| 20 pool | 1,46 | 1,52 | 1,54 | +5% (da +2 a +9) | 2% |
 
-Il guadagno è stato più grande nella prima metà del periodo (6% con 8 pool) che nella seconda (2%). La precisione della
-cifra stimata è rimasta quella di prima. Non aiutano, e non ci sono: il movimento dell'ultima ora di tutto il mercato, i
-voti entrati nell'ultima ora, gli scarti a blocchi di 12 o 47 ore. Si rifà con `tests/check.py`.
+Il guadagno è stato più grande nella prima metà del periodo (8% con 8 pool) che nella seconda (2%). La precisione della
+cifra stimata è rimasta quella di prima. Provati e lasciati fuori, perché non aiutano: un peso diverso per ognuna delle 12
+ore (impara il rumore), il movimento dell'ultima ora di tutto il mercato, i voti entrati nell'ultima ora, gli scarti a
+blocchi di 12 o 47 ore. Si rifà con `tests/check.py`.
 
 ## La pagina
 
@@ -110,8 +118,10 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
 
   Ogni pool della divisione dice l'APR che i tuoi voti avrebbero preso lì nelle ultime 24 ore, 48 ore e 7 giorni, e quanto
   ti ha reso l'ultima volta che ci sei stato. Toccandola escono 1, 6 e 12 ore, la stima, il grafico ora per ora con il
-  voto medio di Aero, i numeri di ogni ora e tutte le volte che l'hai votata negli ultimi 35 giorni. Con la ✕ una pool esce
-  e la divisione si ricalcola senza di lei; le scartate si rimettono da sotto l'elenco.
+  voto medio di Aero (le ultime 12 ore, ognuna contro quello che ci si aspettava, 48 ore o 7 giorni), in quante ore ha
+  superato l'atteso e quanto questo sposta la previsione, i numeri di ogni ora e tutte le volte che l'hai votata negli
+  ultimi 35 giorni. Con la ✕ una pool esce e la divisione si ricalcola senza di lei; le scartate si rimettono da sotto
+  l'elenco.
 - **LP**. Le tue posizioni di liquidità, concentrate e basic, su tutte le reti: profitto con e senza rewards, impermanent
   loss, prezzi dei token, dove sta il prezzo nel range. Aggiorna da sola le posizioni già trovate; ne cerca di nuove
   solo quando lo chiedi. I conti sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).

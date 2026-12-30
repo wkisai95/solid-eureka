@@ -72,6 +72,12 @@ def sig(x, n=4):
     return float(f"{x:.{n}g}") if x == x and x not in (float("inf"), float("-inf")) else None
 
 
+def brief(x):
+    """Two digits, as short as they can be written."""
+    v = sig(x, 2) or 0
+    return int(v) if v == int(v) else v
+
+
 def sparks(st, now, c):
     """What one vote of each pool earned per hour, in the last 28 blocks of six hours (oldest first), USD."""
     out = np.zeros((len(st.keys), SPARK))
@@ -128,7 +134,7 @@ def run(out, now=None, log=print, seed=None):
     tracked = TK.summary(st, ft, now)
     st.save(here)
 
-    book = export(st, names, fc, ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
+    book = export(st, names, fc, ft.due(c, fresh), ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
     for r in book:
         if r["k"] in (latest.get("radar") or {}):
             r["o"] = latest["radar"][r["k"]]
@@ -182,13 +188,14 @@ def cooldown(state):
     return W * HOUR
 
 
-def export(st, names, fc, ratio, miss, allowed, c, now, held, lp):
+def export(st, names, fc, due, ratio, miss, allowed, c, now, held, lp):
     """The pools as the page reads them: short keys, dollars for all the voters over the next 47 hours.
     p expected pay (i: the part from incentives, dilution included), f and l the same hours at the short and long
     memory's rate, incentives included; d dilution; v votes, the average of this hour, dv their change in 6, 24 and
     48 hours; w the votes at this very moment when they are not the same: a position that has just moved is only
-    there in part in v; u the check of the last hour, when it moves the forecast by 2% or more: what the pool made next
-    to what was expected, and the forecast next to what it would be without the check; a, m and q are snapshot()'s."""
+    there in part in v; hr the check of the last 12 hours: the forecast next to what it would be without it, in how many
+    of them the pool made more than expected, and what was expected of each (USD, incentives included, the newest
+    first); a, m and q are snapshot()'s."""
     spark = sparks(st, now, c)
     past = {h: st.V[:, max(0, c - h)] for h in (6, 24, 48)}
     rows = []
@@ -205,8 +212,8 @@ def export(st, names, fc, ratio, miss, allowed, c, now, held, lp):
             r["w"] = round(float(held.get(k) or 0))
         if fc["inc"][i] > 0:
             r["i"] = sig(fc["inc"][i])
-        if abs(fc["lift"][i] - 1) >= 0.02 and fc["fees"][i] > 0:
-            r["u"] = [sig(fc["hour"][i], 3), sig(fc["lift"][i], 3)]
+        if fc["fees"][i] > 0:
+            r["hr"] = [sig(fc["lift"][i], 3), int(due[1][i]), [brief(x + st.I[i, c - 1 - h]) for h, x in enumerate(due[0][i])]]
         emf, capped, own = lp.get(k) or (None, None, None)
         if emf is not None:
             r["a"] = emf

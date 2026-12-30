@@ -4,16 +4,19 @@ Every pool is described by what it has been paying each vote lately, as a multip
 memory (half of the weight on the last 12 hours) and with a long one (4 days). Both are averages of the fees measured
 hour by hour, cleaned of the hour and of the weekend (season.py), at the votes of now.
 
-    peak = max(0, log(mean of the two / 1.5))
-    pay expected / market = exp(b0 + b1 log(short) + b2 log(long) + b3 peak + b4 turn + b5 peak turn)
+    level = log(mean of the two), peak = max(0, level - log 1.5)
+    pay expected / market = exp(b0 + b1 log(short) + b2 log(long) + b3 peak
+                                + (b4 + b5 peak) late + (b6 + b7 max(0, level)) missed)
 
-b1 + b2 come out around 0.8 and b3 around -1: a pool that pays less than the market climbs back a little, and above
+b1 + b2 come out around 0.8 and b3 around -0.9: a pool that pays less than the market climbs back a little, and above
 one and a half times the market what is on top almost all goes away within the 47 hours, because the burst of fees ends
 and other votes come in. An estimate that takes a peak at face value is wrong exactly on the pools it picks.
 
-The last two are the check of every hour. turn is how the last hour went next to what the short memory expected of it,
-beyond what happened to all the pools together. On a common pool it counts little (b4 about 0.05); on one at its peak it
-tells whether the peak is still on (b5 about 0.3). See README, «Il controllo di ogni ora».
+The second row is the check of every hour. Each of the last 12 hours is put next to what the short memory expected when
+it began, given what happened to all the pools together. missed is how far short of half of them the pool did better: a
+pool that is above the market for one lucky hour is not one that pays well (b7 about -1). late is how much better or
+worse the last hour went: at a peak it tells whether the peak is still on (b5 about 0.2). See README, «Il controllo di
+ogni ora».
 
 A second line of the same kind says how much a vote of now will be diluted by the votes that will come (or gain from
 those that will leave): incentives are known in advance, and only that is uncertain about them.
@@ -27,19 +30,20 @@ from . import W
 from . import season
 
 FAST, SLOW = 12.0, 96.0        # half-lives of the two memories, hours
-CHECK = 0.5                    # and of the check: three quarters of it are the last hour
+HOURS = 12                     # the last ones, checked one by one
+LATE = 0.5                     # half-life, in hours, of `late`: three quarters of it are the last hour
 BEND = 1.5                     # times the market: above it a pool's pay falls back
 EPS = 0.005                    # so that a pool with no fees has a logarithm
-QUIET = 0.05                   # times the market: under it an hour with no fees is no news
+QUIET = 0.1                    # times the market: under it an hour with no fees is no news
 STEP = 3                       # hours between two training moments
 WARMUP = 7 * 24                # hours of history before the first of them
 MIN_ROWS = 4000
 VOTE_LAGS = (6, 24, 48, 168)   # recent moves of the votes, for the second line
 RIDGE = 0.01
-VERSION = 2                    # changes with the model: the forecasts of the past are made again (track.redo)
+VERSION = 3                    # changes with the model: the forecasts of the past are made again (track.redo)
 
 # fitted on 9 Nov - 29 Dec 2026: used only when there is not enough history to fit
-FALLBACK = {"pay": [0.0, 0.44, 0.39, -1.0, 0.05, 0.32], "votes": [0.0, -0.02, -0.30, -0.08, -0.08, 0.08, 0.03]}
+FALLBACK = {"pay": [0.0, 0.44, 0.40, -0.86, 0.04, 0.17, 0.02, -1.0], "votes": [0.0, -0.02, -0.30, -0.08, -0.08, 0.08, 0.03]}
 
 
 # ---------------------------------------------------------------- regression
@@ -97,10 +101,8 @@ class Features:
         self.kind = np.where(self.stock, 0, 1)
         self.cumS = np.concatenate([np.zeros((2, 1)), np.cumsum(self.S, 1)], 1)
         life = np.cumsum((V > 0) | (F > 0), 1) > 0             # a pool counts from its first votes or fees
-        clean = F / np.maximum(self.S[self.kind, :end], 0.2)
-        self.avg = {}
-        for hl in (CHECK, FAST, SLOW):
-            self.avg[hl] = _decayed(clean, life, hl)
+        self.life, self.clean = life, F / np.maximum(self.S[self.kind, :end], 0.2)
+        self.avg = {hl: _decayed(self.clean, life, hl) for hl in (FAST, SLOW)}
 
     def gone(self, c, frac=0.0):
         """Weight of the first 0, 1, ... 47 hours after `frac` of an hour into column c, for the two kinds of pool."""
@@ -114,10 +116,10 @@ class Features:
         return self.gone(c, frac)[self.kind, -1]
 
     def averages(self, c, partial=None, frac=0.0):
-        """Average clean fees per hour at the start of column c, of the last hour and with the short and long memory;
-        with `partial` (the fees of the hour in progress, `frac` of it gone) at this very moment."""
+        """Average clean fees per hour at the start of column c, short and long memory; with `partial` (the fees of
+        the hour in progress, `frac` of it gone) at this very moment."""
         out = []
-        for hl in (CHECK, FAST, SLOW):
+        for hl in (FAST, SLOW):
             num, den = self.avg[hl]
             n, d = num[:, c], den[:, c]
             if partial is not None and frac > 0:
@@ -126,6 +128,28 @@ class Features:
                 d = d * k + frac
             out.append(n / np.maximum(d, 1e-9))
         return out
+
+    def hours(self, c, partial=None, frac=0.0):
+        """Each of the last 12 hours, the newest first, counted back from `frac` of an hour into column c: the clean
+        fees made in it, and what the short memory was when it began. Two arrays [pool, hour]."""
+        back = np.arange(c - 1, c - 1 - HOURS, -1)
+        made, (num, den) = self.clean[:, back], self.avg[FAST]
+        n, d = num[:, back], den[:, back]
+        if partial is not None and frac > 0:            # an hour then straddles two columns
+            newer = np.column_stack([np.maximum(partial, 0) / np.maximum(self.S[self.kind, c], 0.2), frac * made[:, :-1]])
+            k = 0.5 ** (frac / FAST)
+            n, d = n * k + frac * made * self.life[:, back], d * k + frac * self.life[:, back]
+            made = newer + (1 - frac) * made
+        return made, n / np.maximum(d, 1e-9)
+
+    def due(self, c, seen=None):
+        """For the page: the last 12 complete hours, the newest first. USD of fees expected in each, given how all the
+        pools together went [pool, hour], and in how many of them the pool made more [pool]."""
+        back = np.arange(c - 1, c - 1 - HOURS, -1)
+        made, usual = self.F[:, back], self.hours(c)[1] * np.maximum(self.S[self.kind][:, back], 0.2)
+        seen = np.ones(len(made), dtype=bool) if seen is None else seen
+        usual = usual * np.exp(tides(made[seen], usual[seen]))
+        return usual, (made > usual).sum(1)
 
 
 def _decayed(x, life, hl):
@@ -140,20 +164,29 @@ def _decayed(x, life, hl):
     return num, den
 
 
-def pay_terms(late, fast, slow, votes, share, market, tide, seen=1.0):
-    """The terms of the first line, from what the pool would pay a vote in 47 hours at the rate of the last hour and
-    of its two memories. tide: see rise(). seen: 0 for the pools whose last hour is not known, that count as steady."""
-    rate = share / (votes + share) / (market * share)
+def turns(made, due, rate, seen=None):
+    """How each of the last 12 hours went next to what was expected of it, beyond what happened to all the pools
+    together, as a logarithm: [pool, hour]. rate turns fees into times the market. seen: False for the pools whose last
+    hours are not all known, that count as steady."""
+    seen = np.ones(len(made), dtype=bool) if seen is None else seen
+    tide = tides(made[seen], due[seen])
+    return (np.log((made * rate[:, None] + QUIET) / (due * rate[:, None] + QUIET)) - tide) * seen[:, None]
+
+
+def tides(made, due):
+    """How much all the pools together made in each hour next to what was expected of them, as a logarithm."""
+    a, b = made.sum(0), due.sum(0)
+    return np.clip(np.log(np.maximum(a, 1e-9) / np.maximum(b, 1e-9)), -2, 2) * ((a > 0) & (b > 0))
+
+
+def pay_terms(fast, slow, rate, turn):
+    """The terms of the first line. rate: from what a pool would pay in 47 hours to what it pays a vote, in times the
+    market."""
     x1, x2 = np.log(fast * rate + EPS), np.log(slow * rate + EPS)
     peak = np.maximum(0.0, (x1 + x2) / 2 - np.log(BEND))
-    turn = (np.log((late * rate + QUIET) / (fast * rate + QUIET)) - tide) * seen
-    return np.stack([x1, x2, peak, turn, peak * turn], -1)
-
-
-def rise(late, fast):
-    """How much all the pools together made in the last hour next to their short memory, as a logarithm."""
-    a, b = late.sum(), fast.sum()
-    return float(np.clip(np.log(a / b), -2, 2)) if a > 0 and b > 0 else 0.0
+    late = turn @ (0.5 ** (np.arange(HOURS) / LATE) * (1 - 0.5 ** (1 / LATE)))
+    missed = np.maximum(0.0, 0.5 - (turn >= 0).mean(1))
+    return np.column_stack([x1, x2, peak, late, peak * late, missed, np.maximum(0.0, (x1 + x2) / 2) * missed])
 
 
 def vote_terms(fast, inc, votes, past, share, market):
@@ -183,12 +216,14 @@ def training_rows(ft, share, upto):
         if on.sum() < 20:
             continue
         ahead = ft.ahead(c)
-        late, fast, slow = (x * ahead for x in ft.averages(c))
+        fast, slow = (x * ahead for x in ft.averages(c))
         market = fast.sum() / votes.sum()
         if not market > 0:
             continue
         unit = market * share
-        X = pay_terms(late[on], fast[on], slow[on], votes[on], share, market, rise(late, fast))
+        made, due = (x * ahead[:, None] for x in ft.hours(c))
+        rate = 1 / (votes + share) / market
+        X = pay_terms(fast[on], slow[on], rate[on], turns(made, due, rate)[on])
         A.append((X, (paid[on, c + W] - paid[on, c]) / unit, np.full(on.sum(), unit)))
         inc = st.N[on, c]
         Z = vote_terms(fast[on], inc, votes[on], [V[on, max(0, c - h)] for h in VOTE_LAGS], share, market)
@@ -215,16 +250,17 @@ def forecast(ft, model, share, c, frac=0.0, fresh=None):
     fast, slow  the same 47 hours at the short and the long memory's rate, taken at face value
     dilution    what a vote of now will be worth on average, 1 when no votes move
     kind        0 for the pools with a tokenized stock, 1 for the others: the clock they follow
-    hour, lift  the last hour next to what was expected of it, and what this alone does to the fees forecast (1: nothing)
+    lift        what the check of the last 12 hours alone does to the fees forecast (1: nothing)
     market      USD the average vote of the market makes at the present rate"""
     st = ft.st
     votes = st.V[:, c]
     partial = st.F[:, c] if frac > 0 else None
     ahead = ft.ahead(c, frac)
-    late, fast, slow = (x * ahead for x in ft.averages(c, partial, frac))
+    fast, slow = (x * ahead for x in ft.averages(c, partial, frac))
     market = max(fast.sum() / max(votes.sum(), 1.0), 1e-12)
-    seen = np.ones(len(votes), dtype=bool) if fresh is None else np.asarray(fresh, dtype=bool)
-    X = pay_terms(late, fast, slow, votes, share, market, rise(late[seen], fast[seen]), seen)
+    made, due = (x * ahead[:, None] for x in ft.hours(c, partial, frac))
+    rate = 1 / (votes + share) / market
+    X = pay_terms(fast, slow, rate, turns(made, due, rate, fresh))
     pay = np.exp(np.clip(model.pay[0] + X @ model.pay[1:], -20, 4)) * market * share
     pay[(fast + slow) <= 0] = 0.0
     inc = st.N[:, c]
@@ -232,4 +268,4 @@ def forecast(ft, model, share, c, frac=0.0, fresh=None):
     dilution = np.clip(np.exp(np.clip(model.votes[0] + Z @ model.votes[1:], -5, 5)), 0.05, 2.0)
     return {"fees": pay * (votes + share) / share, "inc": inc * dilution, "fast": fast, "slow": slow,
             "scheduled": inc, "dilution": dilution, "votes": votes, "market": market, "kind": ft.kind,
-            "hour": np.exp(X[:, 3]), "lift": np.exp(np.clip(X[:, 3:] @ model.pay[4:], -3, 3))}
+            "lift": np.exp(np.clip(X[:, 3:] @ model.pay[4:], -3, 3))}

@@ -1,9 +1,9 @@
 """The check of every hour, on the history: python tests/check.py FOLDER    (about ten minutes)
 
 FOLDER holds the files of the data branch (engine.npz, state.json.gz, alloc.json). First, what track.py says that every
-forecast had earned hour by hour, against the plain sum over pools and hours. Then what the check of the last hour is
-worth: all the forecasts of the past made again with the model as it is and with that check left out, each day with a
-model fitted on the days before, and what the two splits really earned in the same 47 hours.
+forecast had earned hour by hour, against the plain sum over pools and hours. Then what the check of each of the last 12
+hours is worth: all the forecasts of the past made again with the model as it is and with that check left out, each day
+with a model fitted on the days before, and what the two splits really earned in the same 47 hours.
 """
 import copy
 import gzip
@@ -51,7 +51,7 @@ def main():
     rows = {}
     with_check = M.pay_terms
     for name in ("with", "without"):
-        M.pay_terms = with_check if name == "with" else lambda *a: with_check(*a) * np.array([1, 1, 1, 0, 0])
+        M.pay_terms = with_check if name == "with" else lambda fast, slow, rate, turn: with_check(fast, slow, rate, turn * 0)
         s = copy.copy(st)
         s.track, s.meta = [], {}
         TK.redo(s, stock, net, votable, size, st.meta["live_from"])
