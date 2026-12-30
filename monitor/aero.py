@@ -106,8 +106,13 @@ def add_anchor(cs, block, ts):
     else:
         a.insert(i, [block, ts])
     if len(a) > 400:
-        # keep the oldest anchor (start of the fee history) and the recent ones
-        cs["anchors"] = a[:1] + a[-300:]
+        # keep the oldest anchor (start of the fee history) and the recent ones, ten minutes apart: with a run every
+        # five minutes the last 300 would reach one day back only
+        far = a[:1]
+        for x in a[1:-1]:
+            if x[1] - far[-1][1] >= 600:
+                far.append(x)
+        cs["anchors"] = far[:1] + (far[1:] + a[-1:])[-300:]
 
 
 def ts_fn(cid, cs):
@@ -703,21 +708,22 @@ def settle_rewards(state, prices, now, log):
 MAX_RUN_USD = 1_000_000      # fees one gauge can earn between two runs: more means a broken price, held back
 FEE_SLACK = 15               # ... and so does this many times the pool's traded volume times its fee
 FEE_SLACK_MIN_USD = 20       # (amounts below this are never held back)
+FEE_SLACK_MIN_S = 15 * 60    # and the time is never less than this: a burst of a few minutes is not a broken price
 MARKET_MAX_AGE = 3 * HOUR
 
 
 def _fee_ceiling(state, key, seconds, now):
-    """The most a pool can plausibly have earned in `seconds`: FEE_SLACK times its trading pace (the fastest of
-    the last hour, 6 and 24 hours, from the hourly market snapshot) times its fee. None when the pool has no
-    recent market figures or no known fee: then only MAX_RUN_USD applies. Measured fees sit at about 1 time
-    volume times fee (9 in 10 pools under 1.5), so only a broken price or amount gets past 15."""
+    """The most a pool can plausibly have earned in `seconds` (FEE_SLACK_MIN_S at least): FEE_SLACK times its trading
+    pace (the fastest of the last hour, 6 and 24 hours, from the hourly market snapshot) times its fee. None when the
+    pool has no recent market figures or no known fee: then only MAX_RUN_USD applies. Measured fees sit at about 1
+    time volume times fee (9 in 10 pools under 1.5), so only a broken price or amount gets past 15."""
     mk = state.get("market") or {}
     m = (mk.get("pools") or {}).get(key)
     fee = (state["gauges"].get(key) or {}).get("fee_raw")
     if not m or not fee or now - int(mk.get("at") or 0) > MARKET_MAX_AGE:
         return None
     pace = max(float(m[2] or 0) / 86400, float(m[1] or 0) / 21600, float(m[0] or 0) / 3600)
-    return max(FEE_SLACK_MIN_USD, FEE_SLACK * fee / 1e6 * pace * max(1, seconds))
+    return max(FEE_SLACK_MIN_USD, FEE_SLACK * fee / 1e6 * pace * max(FEE_SLACK_MIN_S, seconds))
 
 
 def chain_gauges(state, cid):

@@ -1,6 +1,6 @@
 """Paper allocation of a fixed sAERO size, with the Radar's method.
 
-Every run (about every 15 minutes) it records the allocation the Radar would recommend now and what that allocation
+About every 15 minutes it records the allocation the Radar would recommend now and what that allocation
 is expected to earn during one cooldown. Each of these allocations is then followed for the whole cooldown with the
 fees and incentives that really arrive, diluted by the real allocation of everybody else, so over time it shows how
 the method and its pools really pay. It follows the options loaded from the page: largest and smallest share per
@@ -25,6 +25,8 @@ HIST_HOURS = 8 * 24
 DAILY_DAYS = 90
 CLOSED_DAYS = 30
 PERF_DAYS = 30
+SAVE_EVERY = 12 * 60        # at least this long between two saved recommendations: a run starts every 5 minutes, and
+#                             a recommendation follows its cooldown for days (three times as many would weigh the state)
 STRATEGIES = {"radar": "Radar", "learned": "Radar imparato"}   # the user's options; the best learn.py found
 OPTIONS = {}        # the page's options loaded into the simulations (state["options"]), set by main
 DEFAULT_OPTIONS = {"cap": 100, "min": 0, "chains_off": [], "excl": [], "rules": [], "spike": False, "spike_k": 75,
@@ -727,7 +729,8 @@ def accrue(tr, state, prices, fresh_fees, now, cooldown):
 
 
 def snapshot(tr, state, prices, now, cooldown, max_pools):
-    """Records the recommendation of every strategy; the virtual positions rebalance when their cooldown ends."""
+    """Records the recommendation of every strategy (one every SAVE_EVERY at most); the virtual positions rebalance
+    when their cooldown ends."""
     latest = {}
     opt_at = int(OPTIONS.get("at") or 0)
     for s in STRATEGIES:
@@ -735,8 +738,9 @@ def snapshot(tr, state, prices, now, cooldown, max_pools):
         cands = candidates(state, prices, now, cooldown, opts)
         alloc, pred = recommend(cands, tr["size"], max_pools, cap=opts["cap"], min_pct=opts["min"])
         rows = {k: [round(x, 2), round(cands[k][0] * x / (cands[k][1] + x), 6), 0.0] for k, x in alloc.items()}
-        if rows:
-            tr["open"].setdefault(s, []).append([now, rows, round(pred, 6), 0.0, opt_at])
+        saved = tr["open"].setdefault(s, [])
+        if rows and (not saved or now - saved[-1][0] >= SAVE_EVERY):
+            saved.append([now, rows, round(pred, 6), 0.0, opt_at])
         latest[s] = {"pred": pred, "alloc": alloc, "cands": cands}
         v = tr["virtual"].get(s)
         if alloc and (not v or now >= v["until"]):
@@ -800,7 +804,7 @@ def _sum_hist(tr, k, start, now):
 
 
 def _perf(tr, s, now, cooldown, size, aero_usd):
-    """How the allocations saved every run (about every 15 minutes) really paid, in USD a day for one position.
+    """How the allocations saved about every 15 minutes (SAVE_EVERY) really paid, in USD a day for one position.
 
     24 hours and 7 days: revenue that reached every allocation still in its cooldown during that time, divided by
     the time each was held. Since the start: every saved allocation's revenue over its age.

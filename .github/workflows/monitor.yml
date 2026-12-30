@@ -8,8 +8,9 @@ run-name: >-
 
 on:
   schedule:
-    # off the top of the hour: GitHub drops scheduled runs at its busiest minutes
-    - cron: "7,22,37,52 * * * *"
+    # only a spare: GitHub fires few of these, late, and drops them at its busiest minutes. The 'next' job below is
+    # what makes a run start every 5 minutes
+    - cron: "3-58/5 * * * *"
   push:
     branches: [main]
     paths:
@@ -41,7 +42,7 @@ permissions:
 
 jobs:
   wait:
-    # Automatic cycle: the wait timer of the 'attesa' environment spaces the runs without holding a runner.
+    # Automatic runs: the wait timer of the 'attesa' environment spaces them without holding a runner.
     if: ${{ inputs.cycle }}
     runs-on: ubuntu-latest
     environment: attesa
@@ -58,7 +59,7 @@ jobs:
       group: radar-monitor
       cancel-in-progress: false
     steps:
-      # the latest code, not the one of when the run was queued: an automatic cycle waits about 15 minutes, and
+      # the latest code, not the one of when the run was queued: an automatic run waits about 15 minutes, and
       # otherwise it would publish the page and the state of before a push made in the meantime
       - uses: actions/checkout@v5
         with:
@@ -87,8 +88,8 @@ jobs:
           TEST_NOTIFY: ${{ inputs.test_notify }}
           # set as an environment variable, never pasted into a script: the monitor parses and checks it
           OPTIONS_JSON: ${{ inputs.options }}
-          # automatic runs skip when another run collected less than 8 minutes ago; manual runs always collect
-          MIN_INTERVAL_S: ${{ (github.event_name == 'schedule' || inputs.cycle) && '480' || '0' }}
+          # automatic runs skip when another run collected moments ago; manual runs always collect
+          MIN_INTERVAL_S: ${{ (github.event_name == 'schedule' || inputs.cycle) && '200' || '0' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           MY_POSITIONS: ${{ secrets.MY_POSITIONS }}
           SIM_SIZE: ${{ secrets.SIM_SIZE }}
@@ -122,13 +123,17 @@ jobs:
           fi
 
   next:
-    # Keeps exactly one automatic cycle waiting when the 'attesa' environment has a wait timer, whether or not
-    # GitHub's schedule fires (overlapping automatic runs skip themselves). Runs after every run, so a manual
-    # run also restarts a broken cycle.
-    needs: monitor
+    # Keeps a run starting every 5 minutes, whether or not GitHub's schedule fires. The wait timer of the 'attesa'
+    # environment (14 minutes) is longer than that, so three runs wait in it at the same time, a third of the timer
+    # apart. Each one sends another as soon as it starts, before reading anything: a run that fails breaks nothing.
+    # When one is missing, or none is left, the next run of any kind sends what it takes to have three again.
+    needs: wait
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
+    concurrency:
+      group: radar-next
+      cancel-in-progress: false
     permissions:
       actions: write
     steps:
@@ -137,10 +142,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
+          EVERY_MIN: "5"
         run: |
           # GitHub's API fails now and then (an HTTP 500 stopped the cycle on 25 November 2026, for the hours its
-          # schedule takes to fire): every call is tried up to 5 times, and when the pause or the waiting runs cannot
-          # be read the next cycle is dispatched anyway (a duplicate cycle skips itself: MIN_INTERVAL_S)
+          # schedule takes to fire): every call is tried up to 5 times, and when the timer or the waiting runs cannot
+          # be read one run is sent anyway (one too many skips itself: MIN_INTERVAL_S)
           try() {
             local n=1 out
             while :; do
@@ -151,28 +157,47 @@ jobs:
               n=$((n + 1))
             done
           }
-          wait_min=$(try gh api "repos/$REPO/environments/attesa" \
+          sent=0
+          send() {
+            if ! try gh workflow run monitor.yml --repo "$REPO" --ref main -f cycle=true; then
+              echo "::error::Run not sent after 5 attempts: another waiting run, the schedule or a manual run makes up for it"
+              exit 1
+            fi
+            sent=$(date +%s)
+            echo "Run sent: it starts at the end of its pause."
+          }
+          timer=$(try gh api "repos/$REPO/environments/attesa" \
             --jq '[.protection_rules[]? | select(.type == "wait_timer") | .wait_timer] | max // 0' | head -n1 || true)
-          pause="the $wait_min-minute pause"
-          case "$wait_min" in
-            ''|*[!0-9]*) echo "Could not read the pause of the 'attesa' environment: dispatching anyway"; wait_min=15; pause="the pause" ;;
+          case "$timer" in
+            ''|*[!0-9]*) echo "Could not read the timer of the 'attesa' environment: one run sent anyway"; send; exit 0 ;;
           esac
-          if [ "$wait_min" -lt 5 ]; then
+          if [ "$timer" -lt 5 ]; then
             echo "No wait timer on the 'attesa' environment: the next run is left to the schedule."
             exit 0
           fi
-          pending=$(try gh api "repos/$REPO/actions/workflows/monitor.yml/runs?event=workflow_dispatch&per_page=30" \
-            --jq "[.workflow_runs[] | select(.id != $RUN_ID and .status != \"completed\" and (.display_title | endswith(\"ciclo\")))] | length" \
-            | head -n1 || true)
-          case "$pending" in
-            ''|*[!0-9]*) echo "Could not list the runs: dispatching anyway"; pending=0 ;;
-          esac
-          if [ "$pending" -gt 0 ]; then
-            echo "A cycle is already waiting."
-            exit 0
-          fi
-          if ! try gh workflow run monitor.yml --repo "$REPO" --ref main -f cycle=true; then
-            echo "::error::Next cycle not dispatched after 5 attempts: the schedule or a manual run restarts it"
-            exit 1
-          fi
-          echo "Next cycle dispatched: it starts after $pause."
+          wanted=$(((timer + EVERY_MIN / 2) / EVERY_MIN))
+          apart=$((timer * 60 / wanted))
+          for _ in 1 2 3 4 5 6 7 8; do
+            # how many runs are in their pause and when the last one was sent; one just sent is "queued" for a moment
+            list=$(try gh api "repos/$REPO/actions/workflows/monitor.yml/runs?event=workflow_dispatch&per_page=50" \
+              --jq "[.workflow_runs[] | select(.id != $RUN_ID and (.display_title | endswith(\"ciclo\")))
+                     | select(.status == \"waiting\" or ((.status == \"queued\" or .status == \"pending\" or .status == \"requested\")
+                                                       and now - (.created_at | fromdate) < 120))
+                     | .created_at | fromdate] | \"\(length) \(max // 0)\"" | head -n1 || true)
+            case "$list" in
+              [0-9]*" "[0-9]*) ;;
+              *) echo "Could not list the runs"; if [ "$sent" -eq 0 ]; then send; fi; exit 0 ;;
+            esac
+            waiting=${list% *}
+            last=${list#* }
+            if [ "$sent" -gt "$last" ]; then last=$sent; fi
+            if [ "$waiting" -ge "$wanted" ]; then echo "$waiting runs waiting, $apart seconds apart."; exit 0; fi
+            gap=$(($(date +%s) - last))
+            if [ "$gap" -lt $((apart - 20)) ]; then
+              echo "$waiting of $wanted runs waiting: another one in $((apart - gap)) seconds"
+              sleep $((apart - gap))
+              continue
+            fi
+            send
+            sleep 10
+          done

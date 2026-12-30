@@ -7,7 +7,7 @@
 > liquidità ora si vedono anche nell'Allocatore, con gli stessi conti. Il monitor raccoglie i dati per
 > tutte e due. Il Radar e la sua simulazione continuano a girare, nascosti, solo per il confronto.
 
-Monitor di Aero che gira da solo su GitHub Actions ogni 15 minuti, su tutte le chain dove gira Aero:
+Monitor di Aero che gira da solo su GitHub Actions ogni 5 minuti circa, su tutte le chain dove gira Aero:
 Base, OP Mainnet, Ethereum, Arbitrum, Ink, Robinhood Chain, Arc ed Elysium (la L2 di Hyperliquid, chain 99901,
 mainnet dal 9 novembre 2026; gas in HYPE, blocchi di circa 0,1–0,2 secondi).
 
@@ -278,10 +278,10 @@ davvero non li conta due volte (prima del 28/12/2026 sì, e il reale usciva più
 
 ## Simulazione
 
-Ogni giro (circa ogni 15 minuti) calcola con il metodo del Radar l'allocazione migliore per una posizione di
+A ogni giro calcola con il metodo del Radar l'allocazione migliore per una posizione di
 `tracker.size` sAERO (381.000 dal 21/12/2026, prima 235.000; il segreto `SIM_SIZE`, se c'è, ha la precedenza e
 quando cambia la raccolta continua con la nuova dimensione) tra i pool di tutte le chain, con al massimo 20 pool per chain come il
-LeafVoter, la salva e la segue per tutto il cooldown con le fee e gli incentivi che arrivano davvero, diluiti
+LeafVoter, la salva (una ogni quarto d'ora circa) e la segue per tutto il cooldown con le fee e gli incentivi che arrivano davvero, diluiti
 dall'allocazione reale degli altri. Segue le opzioni caricate dal Radar: trend, concorrenza, massimo e minimo per
 pool, reti, pool e ricerche scartati, picchi di volume, solo pool bluechip.
 
@@ -357,16 +357,21 @@ questo repository con il solo permesso **Actions: Read and write**; il token res
 
 ## Giri automatici
 
-Il workflow parte ogni 15 minuti con lo schedule di GitHub (ai minuti 7, 22, 37 e 52). Lo schedule di GitHub è
-«best effort» e sui repository nuovi a volte non parte per ore. Per avere comunque un giro ogni 15 minuti circa,
-crea una volta l'ambiente di riserva:
+Parte un giro ogni 5 minuti circa, da solo. Lo schedule di GitHub non basta: è «best effort», e dei giri chiesti ne fa
+partire pochi, in ritardo (3 su 100 il 30/12/2026). Resta attivo solo di riserva. A tenere il ritmo è il job `next`, con la
+pausa dell'ambiente `attesa`, che si crea una volta sola:
 
 Settings → Environments → New environment → nome `attesa` → spunta **Wait timer** → `14` minuti →
 Save protection rules.
 
-Da quel momento ogni giro ne prepara un altro che parte dopo la pausa dell'ambiente (senza occupare macchine durante
-l'attesa), e un avvio manuale fa ripartire il ciclo se si è interrotto. Lo schedule di GitHub resta attivo: i giri
-automatici troppo vicini a un altro (meno di 8 minuti) non rifanno la raccolta.
+Ogni giro, appena parte, ne prepara un altro che partirà dopo la pausa (senza occupare macchine durante l'attesa). La
+pausa è più lunga di 5 minuti, quindi in attesa ce ne sono tre, a un terzo di pausa l'uno dall'altro: il job li conta e,
+se ne manca qualcuno, lo rimette. Se si interrompe tutto, il primo giro di qualsiasi tipo (anche a mano) fa ripartire il
+ritmo. Il prossimo giro si prepara prima di leggere i dati, così uno che fallisce non ferma gli altri. I giri automatici a
+meno di 200 secondi da un altro non rifanno la raccolta. Un giro dura da 1 a 3 minuti, e se ne legge uno alla volta.
+
+Per cambiare il ritmo si cambia `EVERY_MIN` nel job `next` (il numero di giri in attesa è la pausa diviso quello) e, se
+scende, `MIN_INTERVAL_S`.
 
 ## Dati privati (Settings → Secrets and variables → Actions)
 

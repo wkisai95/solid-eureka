@@ -385,7 +385,7 @@ footer { display: grid; gap: 8px; }
         <div class="chart" id="proof-c"></div>
       </div>
       <details class="fold" id="proof-now" hidden><summary>Le previsioni in corso</summary><div>
-        <p class="small quiet">Stime vere, controllate a ogni ora che finisce: quanto dovevano aver preso finora e quanto hanno preso.</p>
+        <p class="small quiet">Stime vere, controllate a ogni raccolta di dati: quanto dovevano aver preso finora e quanto hanno preso.</p>
         <div class="scroll"><table class="tight" id="proof-nt"></table></div>
       </div></details>
       <p class="small quiet" id="proof-n"></p>
@@ -1149,7 +1149,7 @@ const SPANS = [[1, "1 ora"], [6, "6 ore"], [12, "12 ore"], [24, "24 ore"], [48, 
 let span = 12, inNumbers = null;
 const checked = p => !OLD && p.hr, spanOf = p => span === 12 && !checked(p) ? 48 : span;      // the last 12 hours, each next to what was expected of it
 const hourly = (p, x, span) => {
-  const now = HIST.generated, M = market().per, q = HIST.p[p.k], out = [], wide = span === 168, due = span === 12 && checked(p) ? p.hr[2] : [], last = Math.floor(D.generated / H) * H;
+  const now = HIST.generated, M = market().per, q = HIST.p[p.k], out = [], wide = span === 168, due = span === 12 && checked(p) ? p.hr[2] : [], last = Math.floor(D.generated / H) * H;      // hr[3]: what was expected of the hour in progress up to now
   for (let i = HIST.n - span - (span === 12 ? 1 : 0); i < HIST.n; i++) {
     const h = HIST.t0 + i * H, end = Math.min(h + H, now), j = q ? i - q[0] : -1, on = j >= 0 && j < q[1].length, paid = on ? q[1][j] || 0 : 0, votes = on ? q[2][j] || 0 : 0;
     if (end <= h) break;
@@ -1157,7 +1157,7 @@ const hourly = (p, x, span) => {
     let b = out[out.length - 1];
     if (!b || b.key !== key) out.push(b = { key, t: h, secs: 0, usd: 0, paid: 0, mkt: 0 });
     b.secs += end - h; b.end = end; b.paid += paid; b.votes = votes; b.mkt += M[i]; b.usd += paid * x / (Math.max(0, votes - mineIn(p.k, h)) + x);
-    const e = due[(last - h) / H - 1];
+    const e = h === last && due.length ? p.hr[3] : due[(last - h) / H - 1];
     if (e != null) b.due = e * x / (Math.max(0, votes - mineIn(p.k, h)) + x);
   }
   return out.map(b => ({ ...b, apr: yearly(b.usd, b.secs, x), avg: yearly(b.mkt, b.secs, 1), due: b.due == null ? null : yearly(b.due, b.secs, x) })).filter(b => b.apr != null);
@@ -1271,7 +1271,7 @@ function drawProof() {
   const T = D.track, i = T.ks.indexOf(O.pools), of = t => t && t.by_k.find(x => x.k === O.pools), b = of(T), q = of(T.soon), hrs = T.hours, lf = T.live_from, H12 = q && T.soon.hours;
   $("proof").hidden = !b;
   if (!b) return;
-  $("proof-text").textContent = `Ogni 3 ore scrive quanto si aspetta. Poi lo confronta${hrs ? ", ora dopo ora," : ""} con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${int(D.size)} voti, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}.`;
+  $("proof-text").textContent = `Ogni 3 ore scrive quanto si aspetta. Poi${hrs ? ", a ogni raccolta di dati," : ""} lo confronta con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${int(D.size)} voti, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}.`;
   const row = (n, x, m) => el("tr", null, el("td", { style: "white-space:nowrap" }, n), el("td", null, usd(x.est)), el("td", null, el("b", null, usd(x.got))), el("td", null, usd(m)), el("td", null, pct(x.under * 100)));
   $("proof-t").replaceChildren(el("thead", null, el("tr", null, ...["", "Stimato", "Incassato", "Voto medio", "Volte sotto il medio"].map(x => el("th", { scope: "col" }, x)))),
     el("tbody", null, ...[q && row(`Dopo ${H12} ore`, q, q.mkt), row(`Dopo ${D.hours} ore`, b, b.mkt), T.old && row(`Radar, ${D.hours} ore`, T.old, b.mkt)].filter(Boolean)));
@@ -1289,9 +1289,9 @@ function drawProof() {
   const now = T.now || [];
   $("proof-now").hidden = !now.length;
   $("proof-nt").replaceChildren(el("thead", null, el("tr", null, ...["Fatta", "Ore", "Attesi", "Incassati", "Voto medio"].map(x => el("th", { scope: "col" }, x)))),
-    el("tbody", null, ...now.map(([t, h, e, g, m]) => el("tr", null, el("td", { style: "white-space:nowrap" }, when(t)), el("td", null, String(h)), el("td", null, usd(e[i])), el("td", null, el("b", null, usd(g[i]))), el("td", null, usd(m))))));
-  const closed = (t, h, wait) => t.live ? `${h} ore ${t.live === 1 ? "una già controllata" : t.live + " già controllate"}` : `${h} ore la prima si chiude ${when(t.due || lf + wait * H)}`;
-  $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte con il calcolo di adesso, ogni giorno con i soli dati dei giorni prima. Da allora sono stime vere: ${q ? `a ${closed(T.soon, H12, 13)}, ` : ""}a ${closed(T, D.hours, 48)}. ` : "") +
+    el("tbody", null, ...now.map(([t, h, e, g, m]) => el("tr", null, el("td", { style: "white-space:nowrap" }, when(t)), el("td", null, nf(1, 1).format(h)), el("td", null, usd(e[i])), el("td", null, el("b", null, usd(g[i]))), el("td", null, usd(m))))));
+  const closed = (t, h) => t.live ? `${h} ore ${t.live === 1 ? "una già controllata" : t.live + " già controllate"}` : `${h} ore la prima si chiude ${when(t.due || lf + h * H)}`;
+  $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte con il calcolo di adesso, ogni giorno con i soli dati dei giorni prima. Da allora sono stime vere: ${q ? `a ${closed(T.soon, H12)}, ` : ""}a ${closed(T, D.hours)}. ` : "") +
     `A ${D.hours} ore le stime entro il 25% del reale sono state ${ilP(pct(b.close * 100))}${T.old ? `, col radar di prima ${ilP(pct(T.old.close * 100))}` : ""}.`;
 }
 /* rows: { mkt, est, got, title, mark }, a mark under the ones that have it */
@@ -2617,7 +2617,8 @@ function exclude(p) {
 function include(p) { O.keys = O.keys.filter(k => k !== p.k); save(); render(); }
 function drawLimits() {
   const c = chosen();
-  $("size").value = int(mySize()); $("size").disabled = c.length > 0;
+  if (document.activeElement !== $("size")) $("size").value = int(mySize());
+  $("size").disabled = c.length > 0;
   $("size-n").textContent = c.length ? "Quelli delle tue posizioni." : "";
   for (const k of ["least", "most", "cost"]) if (document.activeElement !== $(k)) $(k).value = O[k];
   for (const k of ["blue", "wk", "pk", "spk", "stb"]) $(k).checked = O[k];
@@ -2648,8 +2649,8 @@ function drawHow() {
   const M = D.model, st = pct(M.weekend_stocks * 100), ot = pct(M.weekend_others * 100);
   $("how").replaceChildren(...[
     `Di ogni pool guarda quanto ha reso ogni voto rispetto al voto medio di Aero, con due memorie: una corta, che pesa soprattutto le ultime ${M.fast} ore, e una lunga, soprattutto gli ultimi ${Math.round(M.slow / 24)} giorni.`,
-    `Da ${int(M.rows || 0)} situazioni già viste, ricalcolate a ogni giro, ha imparato quanto di quella resa rimane nelle ${D.hours} ore dopo. Chi rende poco risale un po'. Sopra una volta e mezza la media quasi tutto l'eccesso sparisce: il picco di fee finisce e arrivano altri voti.`,
-    "A ogni giro controlla, una per una, le ultime 12 ore: quanto ha incassato ogni pool contro quanto ci si aspettava in quell'ora. Se una pool rende più della media ma ha superato l'atteso in meno di metà delle ore, è stato un colpo solo e la previsione scende. L'ultima ora conta anche da sola: dice se un picco è ancora acceso. Nelle prove dal 24 novembre al 28 dicembre, con 8 pool, questi controlli hanno portato l'incasso da 1,41 a 1,49 volte il voto medio.",
+    `Da ${int(M.rows || 0)} situazioni già viste, ricalcolate ogni volta, ha imparato quanto di quella resa rimane nelle ${D.hours} ore dopo. Chi rende poco risale un po'. Sopra una volta e mezza la media quasi tutto l'eccesso sparisce: il picco di fee finisce e arrivano altri voti.`,
+    "A ogni raccolta di dati, circa ogni 5 minuti, controlla una per una le ultime 12 ore: quanto ha incassato ogni pool contro quanto ci si aspettava in quell'ora. Se una pool rende più della media ma ha superato l'atteso in meno di metà delle ore, è stato un colpo solo e la previsione scende. L'ultima ora conta anche da sola: dice se un picco è ancora acceso. Nelle prove dal 24 novembre al 28 dicembre, con 8 pool, questi controlli hanno portato l'incasso da 1,41 a 1,49 volte il voto medio.",
     `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
     "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
     `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
@@ -2716,7 +2717,8 @@ async function loadMine() {
     if (!POSI || POSI.generated < D.generated) { POSI = await file("positions.json"); SHARDS = {}; STAYS = {}; }
     const step = POSI.shard || 1000, need = [...new Set(ME.raw.map(p => Math.floor(p.id / step)))].filter(n => (POSI.shards || []).includes(n) && !SHARDS[n]);
     await Promise.all(need.flatMap(n => [file(`pos/${n}.json`).then(x => { SHARDS[n] = x; }), file(`stays/${n}.json`).then(x => { STAYS[n] = x; }, () => {})]));
-    if (!FLOG || FLOG.for !== D.generated) { try { FLOG = { ...(await file("alloclog.json")), for: D.generated }; } catch (e) { FLOG = null; } }
+    /* one forecast every six hours: no need to read them again at every run */
+    if (!FLOG || D.generated - FLOG.for >= H) { try { FLOG = { ...(await file("alloclog.json")), for: D.generated }; } catch (e) { FLOG = null; } }
     await hist;
     ME.pos = ME.raw.map(p => {
       const s = SHARDS[Math.floor(p.id / step)] || {}, rows = (s.p || {})[p.id] || [], r = (s.r || {})[p.id];
@@ -2749,11 +2751,11 @@ function expectedSince(p, until) {
 
 /* ---- age of the data, new collection ---- */
 function age() {
-  const min = Math.max(0, Math.round((Date.now() / 1000 - D.generated) / 60)), old = min >= 50;
+  const min = Math.max(0, Math.round((Date.now() / 1000 - D.generated) / 60)), old = min >= 40;
   $("age").textContent = `Dati ${min < 1 ? "di adesso" : min < 60 ? `di ${min} minut${min === 1 ? "o" : "i"} fa` : "delle " + clock(D.generated)}`;
   $("again").hidden = !LS.get("radar-gh-token") || running;
   $("old").hidden = !old;
-  if (old) $("old-t").textContent = `I dati sono fermi da ${min < 120 ? "più di un'ora" : Math.round(min / 60) + " ore"}: di solito arrivano ogni 15 minuti. Aspetta un aggiornamento prima di spostare i voti.`;
+  if (old) $("old-t").textContent = `I dati sono fermi da ${min < 60 ? min + " minuti" : min < 120 ? "più di un'ora" : Math.round(min / 60) + " ore"}: di solito arrivano ogni 5 minuti. Aspetta un aggiornamento prima di spostare i voti.`;
 }
 let running = false;
 async function collect() {
@@ -2785,6 +2787,13 @@ function toast(text, action, fn) {
 }
 
 /* ---- loading ---- */
+/* new data every few minutes: the detail being read stays where it is on the screen, whatever changes above it */
+function still(draw) {
+  const box = [...document.querySelectorAll(".more[id], .hours[id]")].find(e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < innerHeight; }), top = box && box.getBoundingClientRect().top;
+  draw();
+  const now = box && $(box.id);
+  if (now) scrollBy(0, now.getBoundingClientRect().top - top);
+}
 let busy = false;
 async function load(force) {
   if (busy) return;
@@ -2799,8 +2808,8 @@ async function load(force) {
       D = d;
       const mine = loadMine();
       if (first) await Promise.race([mine, new Promise(f => setTimeout(f, 2500))]);      // the votes usually arrive in time: no figure is shown twice
-      render();
-      await mine; render();
+      still(render);
+      await mine; still(render);
       loadWatch();
     }
     loaded = s;
@@ -2847,7 +2856,7 @@ $("q-rule").addEventListener("click", () => {
 });
 $("sort").addEventListener("change", () => { shown = 25; if (D) drawList(); });
 $("morepools").addEventListener("click", () => { shown += 50; drawList(); });
-$("size").addEventListener("change", ev => { const v = numIn(ev.target.value); if (v >= 1) { O.size = Math.round(v); save(); } render(); });
+$("size").addEventListener("change", ev => { const v = numIn(ev.target.value); if (v >= 1) { O.size = Math.round(v); save(); } ev.target.value = int(mySize()); render(); });
 for (const [k, lo, hi] of [["least", 1, 50], ["most", 5, 100], ["cost", 0, 50]]) $(k).addEventListener("change", ev => {
   const v = numIn(ev.target.value);
   if (isFinite(v)) O[k] = Math.max(lo, Math.min(hi, k === "cost" ? v : Math.round(v)));

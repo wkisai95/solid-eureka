@@ -5,7 +5,7 @@ nelle prossime 47 ore, cioè per tutto il tempo in cui un'allocazione resta bloc
 e segue le tue pool LP.
 
 - Pagina: <https://wkisai95.github.io/solid-eureka/> (la stessa che apre l'app Android)
-- Dati nuovi ogni 15 minuti circa, da tutte le reti di Aero: Base, OP, Ethereum, Arbitrum, Ink, Robinhood, Arc, Elysium
+- Dati nuovi ogni 5 minuti circa, da tutte le reti di Aero: Base, OP, Ethereum, Arbitrum, Ink, Robinhood, Arc, Elysium
 - Li raccoglie il monitor, che ha una pagina sua con le posizioni di liquidità e tutto il resto:
   [docs/MONITOR.md](docs/MONITOR.md)
 
@@ -32,8 +32,9 @@ Il codice è in `engine/`, ed è tutto qui.
    quanto di quella resa rimane nelle 47 ore dopo. Chi rende meno della media risale un po'; sopra una volta e mezza la
    media quasi tutto l'eccesso sparisce. Una seconda stima dice quanto i voti in arrivo diluiranno quelli di adesso. Gli
    incentivi sono quelli già in programma.
-4. **Il controllo di ogni ora.** A ogni giro confronta, una per una, le ultime 12 ore di ogni pool con quello che la
-   memoria corta si aspettava allora, tolto il movimento comune a tutte. Conta in quante la pool ha fatto meglio: se rende
+4. **Il controllo di ogni ora.** A ogni giro, cioè a ogni raccolta di dati, confronta una per una le ultime 12 ore di ogni
+   pool, contate all'indietro da quel minuto, con quello che la memoria corta si aspettava allora, tolto il movimento comune
+   a tutte. Conta in quante la pool ha fatto meglio: se rende
    più della media ma ha superato l'atteso in meno di metà delle ore, è stato un colpo solo e la previsione scende.
    L'ultima ora conta anche da sola: dice se un picco è ancora acceso. Quanto pesano lo impara la regressione.
 5. **La divisione** (`allocate.py`). La migliore entro i limiti: l'ultimo voto rende uguale in ogni pool. Con `p` gli
@@ -41,9 +42,9 @@ Il codice è in `engine/`, ed è tutto qui.
    soluzione è una formula, e la ricerca prova quali pool mettere nel gruppo. Percentuali intere; una rete in più entra
    solo se aggiunge almeno 2 $.
 6. **La verifica** (`track.py`). Ogni 3 ore il motore scrive che cosa farebbe con 1, 2, 3, 5, 8, 10, 15 e 20 pool e
-   quanto si aspetta. Da lì in poi, a ogni ora che finisce, lo confronta con quello che quei voti hanno incassato davvero
-   e con il voto medio. La pagina mostra il confronto, e il rapporto degli ultimi 30 giorni, a 47 ore finite, corregge le
-   stime nuove. Quando il modello cambia (`VERSION` in `model.py`) le prove passate si rifanno da sole, in pochi minuti;
+   quanto si aspetta. Da lì in poi, a ogni giro, lo confronta con quello che quei voti hanno incassato davvero fino a quel
+   minuto e con il voto medio. La pagina mostra il confronto, e il rapporto degli ultimi 30 giorni, a 47 ore finite (le
+   chiude il primo giro dopo), corregge le stime nuove. Quando il modello cambia (`VERSION` in `model.py`) le prove passate si rifanno da sole, in pochi minuti;
    le stime fatte dal vivo restano come erano.
 
 ## Quanto ci prende

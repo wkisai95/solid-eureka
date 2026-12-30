@@ -1,7 +1,8 @@
 """The check of every hour, on the history: python tests/check.py FOLDER    (about ten minutes)
 
 FOLDER holds the files of the data branch (engine.npz, state.json.gz, alloc.json). First, what track.py says that every
-forecast had earned hour by hour, against the plain sum over pools and hours. Then what the check of each of the last 12
+forecast had earned after every hour and up to now, against the plain sum over pools and hours: now is the last run, and
+then other minutes of the past, as if the monitor had stopped there. Then what the check of each of the last 12
 hours is worth: all the forecasts of the past made again with the model as it is and with that check left out, each day
 with a model fitted on the days before, and what the two splits really earned in the same 47 hours.
 """
@@ -21,13 +22,24 @@ from engine import track as TK                                  # noqa: E402
 from engine.run import Names, chain_of                          # noqa: E402
 
 
-def by_hand(st, t, x, hours):
+def by_hand(st, t, x, end, now):
+    """What the votes x made from t to end. Of the hour in progress the monitor has the fees up to now only."""
     got = 0.0
     for i in np.flatnonzero(x):
-        for c in range(st.col(t), st.col(t + hours * HOUR - 1) + 1):
-            part = (min(st.ts(c + 1), t + hours * HOUR) - max(st.ts(c), t)) / HOUR
-            got += (st.F[i, c] + st.I[i, c]) * part * x[i] / (st.V[i, c] + x[i])
+        for c in range(st.col(t), st.col(end - 1) + 1):
+            a, b = st.ts(c), st.ts(c + 1)
+            secs = min(b, end) - max(a, t)
+            got += (st.F[i, c] * secs / (min(b, now) - a) + st.I[i, c] * secs / HOUR) * x[i] / (st.V[i, c] + x[i])
     return got
+
+
+def stopped(st, now):
+    """The history as it was at `now`, fees in proportion to the part of its hour that had gone."""
+    s, c = copy.copy(st), st.col(now)
+    s.F, s.I, s.V = st.F[:, :c + 1].copy(), st.I[:, :c + 1], st.V[:, :c + 1]
+    if c < st.n - 1:
+        s.F[:, c] *= (now - st.ts(c)) / HOUR
+    return s
 
 
 def main():
@@ -40,13 +52,31 @@ def main():
     net, size = np.array([chain_of(k) for k in st.keys]), float(st.meta["open"][-1]["size"])
 
     rng, worst, n = np.random.default_rng(1), 0.0, 0
-    for lg in st.meta["open"]:
-        r = lg["rows"][int(rng.integers(len(lg["rows"])))]
-        x = TK.votes_of(st, r[1], lg["size"])
-        got, _ = TK.along(st, lg["t"], x[None], st.col(now))
-        for h in np.flatnonzero(~np.isnan(got[0])) + 1:
-            worst, n = max(worst, abs(got[0, h - 1] - by_hand(st, lg["t"], x, int(h)))), n + 1
-    print(f"{n} hours of the open forecasts checked by hand, largest difference {worst:.1e} $")
+    for at in [now] + [now - int(rng.integers(1, 30 * HOUR)) for _ in range(5)]:
+        s = stopped(st, at)
+        for lg in st.meta["open"]:
+            t, r = lg["t"], lg["rows"][int(rng.integers(len(lg["rows"])))]
+            if t >= at:
+                continue
+            x = TK.votes_of(st, r[1], lg["size"])
+            got = TK.along(s, t, x[None], at)[0][0]
+            for h in np.flatnonzero(~np.isnan(got)):
+                end = min(at, t + W * HOUR) if h == W else t + (int(h) + 1) * HOUR
+                worst, n = max(worst, abs(got[h] - by_hand(s, t, x, end, at))), n + 1
+    print(f"{n} checks of the open forecasts made by hand, largest difference {worst:.1e} $")
+
+    # the first run after the 47 hours settles a forecast, or a later one, within the hour, when one of its pools has not
+    # been read since
+    lg, settled = st.meta["open"][0], []
+    pool = next(iter(lg["rows"][4][1]))
+    for ago, read in ((-60, now), (180, now), (180, now - 600), (HOUR + 60, now - 2 * HOUR)):
+        s, t = copy.copy(st), now - ago - W * HOUR
+        s.track, s.meta = [], {"open": [dict(lg, t=t)]}
+        settled.append(TK.settle(s, now, read={pool: read}))
+        for r, got in zip(lg["rows"], s.track[0][4] if s.track else []):
+            worst = max(worst, abs(got - round(by_hand(st, t, TK.votes_of(st, r[1], lg["size"]), t + W * HOUR, now), 4)))
+    print(f"settled a minute early, 3 minutes after, 3 minutes after with a pool not read, an hour after: {settled}")
+    assert settled == [0, 1, 0, 1]
 
     rows = {}
     with_check = M.pay_terms
@@ -68,7 +98,7 @@ def main():
         lo, hi = np.quantile(B[pick].sum(1) / A[pick].sum(1) - 1, [0.05, 0.95])
         print(f"{k:2d} pools: {a.sum() / mkt.sum():.2f} and {b.sum() / mkt.sum():.2f} ({b.sum() / a.sum() - 1:+.1%}, 9 in 10 between "
               f"{lo:+.1%} and {hi:+.1%}); under the average vote {np.mean(a < mkt):.0%} and {np.mean(b < mkt):.0%} of the times")
-    sys.exit(1 if worst > 1e-6 or W != 47 else 0)
+    sys.exit(1 if worst > 2e-4 or W != 47 else 0)
 
 
 if __name__ == "__main__":

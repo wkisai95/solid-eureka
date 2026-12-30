@@ -461,7 +461,7 @@ def run(args):
     if N.topic_of(cfg) and not state.get("welcome_sent"):
         fresh.insert(0, {"key": f"welcome:{now}", "prio": 3, "tags": ["satellite"],
                          "title": "Monitor sAERO attivo",
-                         "body": f"Controllo Aero ogni 15 minuti su {len(chain_ids)} chain. Ora seguo "
+                         "body": f"Controllo Aero ogni 5 minuti su {len(chain_ids)} chain. Ora seguo "
                                  f"{report['totals']['positions']} posizioni e {len(report['pools'])} pool. "
                                  f"Ti scrivo qui quando succede qualcosa di rilevante, più un riepilogo ogni mattina."})
         state["welcome_sent"] = True
@@ -576,7 +576,7 @@ def main():
         save_json(out / "latest.json", latest)
         write_run_log(out)
         publish_site(out)
-        if fails in (4, 24):
+        if fails in (12, 72):                       # about an hour and six hours of runs, one every 5 minutes
             cfg = json.loads((ROOT / "config.json").read_text())
             state = load_json(out / "state.json.gz", {"alerts": {}}) or {"alerts": {}}
             N.send([{"key": f"fail:{int(time.time())}", "prio": 4, "tags": ["warning"],

@@ -121,20 +121,20 @@ def run(out, now=None, log=print, seed=None):
 
     ft = M.Features(st, stock)
     model = M.fit(ft, share)
-    read = state.get("pend") or {}              # when the monitor last read the fees waiting on each gauge
-    fresh = np.array([now - int((read.get(k) or {}).get("t") or 0) < HOUR / 2 for k in st.keys])
+    read = {k: int(v.get("t") or 0) for k, v in (state.get("pend") or {}).items()}      # when the monitor last read the fees of each gauge
+    fresh = np.array([now - read.get(k, 0) < HOUR / 2 for k in st.keys])
     fc = M.forecast(ft, model, share, c, frac, fresh)
     pay = fc["fees"] + fc["inc"]
     allowed = votable & (pay > 0)
 
     old = ((state.get("tracker") or {}).get("closed") or {}).get("radar")
-    done = TK.settle(st, now, old)
+    done = TK.settle(st, now, old, read)
     TK.note(st, fc, net, allowed, size, now)
     ratio, miss = TK.reliability(st, now, share)
     tracked = TK.summary(st, ft, now)
     st.save(here)
 
-    book = export(st, names, fc, ft.due(c, fresh), ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
+    book = export(st, names, fc, ft.due(c, fresh, frac), ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
     for r in book:
         if r["k"] in (latest.get("radar") or {}):
             r["o"] = latest["radar"][r["k"]]
@@ -194,8 +194,8 @@ def export(st, names, fc, due, ratio, miss, allowed, c, now, held, lp):
     memory's rate, incentives included; d dilution; v votes, the average of this hour, dv their change in 6, 24 and
     48 hours; w the votes at this very moment when they are not the same: a position that has just moved is only
     there in part in v; hr the check of the last 12 hours: the forecast next to what it would be without it, in how many
-    of them the pool made more than expected, and what was expected of each (USD, incentives included, the newest
-    first); a, m and q are snapshot()'s."""
+    of them the pool made more than expected, what was expected of each (USD, incentives included, the newest first) and
+    of the hour in progress up to now; a, m and q are snapshot()'s."""
     spark = sparks(st, now, c)
     past = {h: st.V[:, max(0, c - h)] for h in (6, 24, 48)}
     rows = []
@@ -213,7 +213,8 @@ def export(st, names, fc, due, ratio, miss, allowed, c, now, held, lp):
         if fc["inc"][i] > 0:
             r["i"] = sig(fc["inc"][i])
         if fc["fees"][i] > 0:
-            r["hr"] = [sig(fc["lift"][i], 3), int(due[1][i]), [brief(x + st.I[i, c - 1 - h]) for h, x in enumerate(due[0][i])]]
+            r["hr"] = [sig(fc["lift"][i], 3), int(due[1][i]), [brief(x + st.I[i, c - 1 - h]) for h, x in enumerate(due[0][i])],
+                       brief(due[2][i] + st.I[i, c] * (now % HOUR) / HOUR)]
         emf, capped, own = lp.get(k) or (None, None, None)
         if emf is not None:
             r["a"] = emf

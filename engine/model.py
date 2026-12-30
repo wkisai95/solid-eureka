@@ -104,9 +104,10 @@ class Features:
         self.life, self.clean = life, F / np.maximum(self.S[self.kind, :end], 0.2)
         self.avg = {hl: _decayed(self.clean, life, hl) for hl in (FAST, SLOW)}
 
-    def gone(self, c, frac=0.0):
-        """Weight of the first 0, 1, ... 47 hours after `frac` of an hour into column c, for the two kinds of pool."""
-        x = c + frac + np.arange(W + 1)
+    def gone(self, c, frac=0.0, hours=np.arange(W + 1)):
+        """Weight of the first 0, 1, ... 47 hours (or `hours`) after `frac` of an hour into column c, for the two kinds
+        of pool."""
+        x = c + frac + hours
         i = x.astype(int)
         at = self.cumS[:, i] + (x - i) * self.S[:, np.minimum(i, self.S.shape[1] - 1)]
         return at - at[:, :1]
@@ -142,14 +143,16 @@ class Features:
             made = newer + (1 - frac) * made
         return made, n / np.maximum(d, 1e-9)
 
-    def due(self, c, seen=None):
+    def due(self, c, seen=None, frac=0.0):
         """For the page: the last 12 complete hours, the newest first. USD of fees expected in each, given how all the
-        pools together went [pool, hour], and in how many of them the pool made more [pool]."""
+        pools together went [pool, hour], and in how many of them the pool made more [pool]. Then what was expected of
+        the hour in progress in the part of it already gone, `frac` [pool]."""
         back = np.arange(c - 1, c - 1 - HOURS, -1)
         made, usual = self.F[:, back], self.hours(c)[1] * np.maximum(self.S[self.kind][:, back], 0.2)
         seen = np.ones(len(made), dtype=bool) if seen is None else seen
         usual = usual * np.exp(tides(made[seen], usual[seen]))
-        return usual, (made > usual).sum(1)
+        so_far, present = np.maximum(self.st.F[:, c], 0.0), self.averages(c)[0] * np.maximum(self.S[self.kind, c], 0.2) * frac
+        return usual, (made > usual).sum(1), present * np.exp(tides(so_far[seen], present[seen]))
 
 
 def _decayed(x, life, hl):
