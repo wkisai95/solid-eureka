@@ -74,10 +74,8 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
 
   Ogni pool della divisione dice l'APR che i tuoi voti avrebbero preso lì nelle ultime 24 ore, 48 ore e 7 giorni, e quanto
   ti ha reso l'ultima volta che ci sei stato. Toccandola escono 1, 6 e 12 ore, la stima, il grafico ora per ora con il
-  voto medio di Aero, i numeri di ogni ora e tutte le volte che l'hai votata negli ultimi 35 giorni. **Cambia** la
-  sostituisce con un'altra (le alternative sono in ordine di quanto farebbe tutta la divisione), ne fissa la quota o la
-  toglie; «Aggiungi una pool» ne mette una in più. Le altre quote si rifanno da sole. La divisione cambiata a mano resta
-  sul dispositivo finché non voti.
+  voto medio di Aero, i numeri di ogni ora e tutte le volte che l'hai votata negli ultimi 35 giorni. Con la ✕ una pool esce
+  e la divisione si ricalcola senza di lei; le scartate si rimettono da sotto l'elenco.
 - **LP**. Le tue posizioni di liquidità, concentrate e basic, su tutte le reti: profitto con e senza rewards, impermanent
   loss, prezzi dei token, dove sta il prezzo nel range. Aggiorna da sola le posizioni già trovate; ne cerca di nuove
   solo quando lo chiedi. I conti sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).
@@ -112,7 +110,6 @@ ricava dai propri conti. Su 8.555 permanenze i due conti differiscono di solito 
 | `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`: una correzione va fatta in tutti e due) |
 | `tests/test_allocate.py` | La divisione è davvero la migliore: la confronta con una ricerca completa su 250 mercati a caso |
 | `tests/parity.py` | La pagina e il motore danno la stessa divisione |
-| `tests/deal.py` | Le quote delle pool scelte a mano sono le migliori possibili: le confronta con tutte le divisioni di due e tre pool |
 | `tests/visits.py` | Quanto ha reso una pool le volte che l'hai votata: i conti della pagina tornano con quelli del motore |
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
@@ -127,7 +124,6 @@ Prima di cambiare la divisione, in Python o nella pagina:
 pip install -r requirements.txt
 python tests/test_allocate.py
 python tests/parity.py            # serve node
-python tests/deal.py
 python tests/hours.py CARTELLA    # i file del ramo data
 python tests/visits.py CARTELLA
 ```

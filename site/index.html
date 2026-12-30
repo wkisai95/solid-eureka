@@ -151,13 +151,8 @@ button.lamps > span:last-child { padding-right: 6px; font-weight: 600; }
 .past { padding-left: 68px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; align-items: center; cursor: pointer; }
 .trio { display: flex; gap: 16px; } .trio > span { display: grid; } .trio small { font-size: 12px; line-height: 1.3; color: var(--ink2); white-space: nowrap; } .trio b { font-size: 17px; line-height: 1.2; font-weight: 700; font-stretch: 84%; }
 .was { grid-column: 1 / -1; font-size: 13px; line-height: 1.4; color: var(--ink2); } .was b { color: var(--ink); }
-.btn.swap { padding: 6px 12px; min-height: 40px; font-size: 14px; }
+.btn.x { width: 44px; min-height: 40px; padding: 0; color: var(--ink2); font-size: 16px; line-height: 1; } @media (hover: hover) { .btn.x:hover { color: var(--down-ink); border-color: var(--down-ink); } }
 .pick .way { height: 7px; background: var(--hush); } .pick .way i { display: block; height: 100%; background: var(--mine); }
-.pick.add { justify-items: start; } .pick.add .more { width: 100%; }
-.byhand { display: grid; gap: 10px; justify-items: start; border-left: 6px solid var(--mine); padding: 2px 0 2px 12px; }
-.share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.step { display: flex; } .step .btn { width: 46px; padding: 0; font-size: 20px; line-height: 1; border-radius: 4px 0 0 4px; } .step .btn:last-child { border-radius: 0 4px 4px 0; }
-.step input { width: 58px; text-align: center; border-radius: 0; border-left: 0; border-right: 0; padding: 9px 4px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; } .step input::-webkit-inner-spin-button { display: none; }
 .more { padding: 4px 0 6px; display: grid; gap: 14px; min-width: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -236,8 +231,6 @@ details.each > summary { cursor: pointer; color: var(--others-ink); font-size: 1
 .range .rail i { position: absolute; top: 4px; bottom: 4px; left: 18%; right: 18%; background: var(--c); } .range .rail u { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: var(--ink); left: var(--x); box-shadow: 0 0 0 2px var(--concrete); }
 .range .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); padding: 0 18%; }
 .hits { display: grid; border: 1px solid var(--joint); border-radius: 4px; background: var(--slab); }
-.hits > div { padding: 9px 12px; border-top: 1px solid var(--joint); } .hits > button > .n { text-align: right; line-height: 1.3; white-space: nowrap; } .hits > button > .n small { display: block; font-size: 12px; color: var(--ink2); }
-.more .hits button { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; } .more .hits .trio { grid-column: 1 / -1; }
 .hits button { all: unset; box-sizing: border-box; cursor: pointer; padding: 10px 12px; display: grid; } .hits button + button { border-top: 1px solid var(--joint); } .hits button:focus-visible { outline: 2px solid var(--others); outline-offset: -2px; }
 
 footer { display: grid; gap: 8px; }
@@ -284,9 +277,9 @@ footer { display: grid; gap: 8px; }
           <div class="duel nums" id="duel"></div>
           <p class="small quiet" id="why"></p>
         </div>
-        <div class="byhand" id="byhand" aria-live="polite" hidden></div>
         <p class="small quiet" id="split-note" hidden></p>
         <div class="split nums" id="column"></div>
+        <details class="each" id="out-box" hidden><summary id="out-n"></summary><div class="who" id="out" style="padding-top:6px"></div></details>
         <p class="small quiet" id="nets"></p>
         <div class="acts">
           <button type="button" class="btn main" id="copy">Copia le percentuali</button>
@@ -311,7 +304,6 @@ footer { display: grid; gap: 8px; }
             </div>
             <fieldset><legend>Reti</legend><div class="who" id="nets-on"></div></fieldset>
             <label class="tick" style="justify-self:start"><input type="checkbox" id="blue"> Solo pool bluechip: ETH, BTC e stablecoin principali</label>
-            <div class="stack" style="gap:8px" id="out-box"><h3>Escluse da te</h3><div class="who" id="out"></div></div>
           </div></details>
         </div>
       </div>
@@ -640,25 +632,7 @@ const ALLOC = (() => {
     whole(p, o, size, bx, most).forEach((k, b) => { result[i[b]] = k; });
     return result;
   }
-  /* The shares of pools already chosen by hand, whole percent: the fixed ones stay as they are, what is left goes to the
-     others one point at a time, each where it earns most. Every vote added to a pool earns less than the one before, so
-     no other split of the same pools earns more. fixed: a percentage, or null; at least one pool must not be fixed. */
-  function deal(p, o, size, fixed, { least = 0.01, most = 0.4 } = {}) {
-    const k = new Array(p.length).fill(0), step = size / 100, free = [];
-    let left = 100;
-    fixed.forEach((v, i) => { if (v == null) free.push(i); else { k[i] = v; left -= v; } });
-    if (!free.length) return k;
-    const low = Math.min(Math.round(least * 100), Math.floor(left / free.length)), top = Math.max(Math.round(most * 100), Math.ceil(left / free.length));
-    for (const i of free) { k[i] = low; left -= low; }
-    const add = i => k[i] < top ? earned(p[i], o[i], (k[i] + 1) * step) - earned(p[i], o[i], k[i] * step) : -1, next = k.map((_, i) => fixed[i] == null ? add(i) : -1);
-    for (; left > 0; left--) {
-      let b = free[0];
-      for (const i of free) if (next[i] > next[b]) b = i;
-      k[b]++; next[b] = add(b);
-    }
-    return k;
-  }
-  return { allocate, earned, deal };
+  return { allocate, earned };
 })();
 /* ==== end allocate ==== */
 
@@ -738,46 +712,12 @@ function split(k) {
   const share = ALLOC.allocate(pools.map(p => ({ pay: p.p, others: others(p, mine), net: p.c })), size,
     { pools: k, least: O.least / 100, most: O.most / 100, netCost: O.cost });
   const rows = pools.map((p, i) => ({ p, pc: share[i], x: share[i] / 100 * size, o: others(p, mine) })).filter(r => r.pc > 0);
-  return priced(rows, size);
-}
-function priced(rows, size) {
   const c = fix(rows.length);
   for (const r of rows) r.usd = ALLOC.earned(r.p.p, r.o, r.x) * c;
   rows.sort((a, b) => b.pc - a.pc || b.usd - a.usd);
   return { rows, size, usd: rows.reduce((t, r) => t + r.usd, 0), last: Math.min(...rows.map(r => r.p.p * r.o / (r.o + r.x) ** 2)) };
 }
 
-/* ---- the split changed by hand: which pools, and the share of some of them. Kept on this device until the votes move ---- */
-let C = LS.json("alloc-mine"), picking = null, pickQ = "", pickN = 8;
-const keepHand = () => LS.set("alloc-mine", C);
-const around = () => ({ by: new Map(D.pools.map(p => [p.k, p])), mine: own(), size: mySize() });
-/* the best shares for these pools. pins: [[pool, percent], ...] fixed by hand, the last one set wins; one pool at least takes
-   what is left. Pools out of the limits leave */
-function hand(keys, pins, f = around()) {
-  const set = keys.map(k => f.by.get(k)).filter(p => p && !whyOut(p)), n = set.length, at = new Map();
-  const fixed = pins.filter(([k]) => set.some(p => p.k === k)).slice(-Math.max(n - 1, 0) || pins.length).reverse();
-  let room = 100 - (n - fixed.length);
-  fixed.forEach(([k, v], i) => { const y = Math.max(1, Math.min(v, room - (fixed.length - 1 - i))); at.set(k, y); room -= y; });
-  const o = set.map(p => others(p, f.mine)), pc = ALLOC.deal(set.map(p => p.p), o, f.size, set.map(p => at.get(p.k) ?? null), { least: O.least / 100, most: O.most / 100 });
-  return priced(set.map((p, i) => ({ p, pc: pc[i], x: pc[i] / 100 * f.size, o: o[i], fixed: at.has(p.k) })), f.size);
-}
-/* the split on the screen */
-function plan() {
-  const s = solve(O.pools), key = C && JSON.stringify([C.keys, C.pins]);
-  if (!C) return s;
-  if (kept.handFor !== key) { kept.hand = hand(C.keys, C.pins); kept.handFor = key; }
-  return kept.hand && kept.hand.rows.length ? kept.hand : s;
-}
-const byHand = () => !!C && plan() !== solve(O.pools);
-function edit(change, said) {
-  const before = C, c = { t: Date.now(), keys: plan().rows.map(r => r.p.k), pins: C ? C.pins : [] };
-  change(c);
-  c.pins = c.pins.filter(([k]) => c.keys.includes(k));
-  const best = solve(O.pools).rows.map(r => r.p.k);
-  C = !c.pins.length && c.keys.length === best.length && c.keys.every(k => best.includes(k)) ? null : c;
-  keepHand(); render();
-  if (said) toast(said(plan()), "Annulla", () => { C = before; keepHand(); render(); });
-}
 /* what the chosen positions should make in 47 hours staying where they are */
 function staying() {
   const mine = own(), by = {}, keys = Object.keys(mine);
@@ -822,9 +762,8 @@ function render() {
   if (!D) return;
   $("next").hidden = false;
   if (!D.track.ks.includes(O.pools)) O.pools = 8;
-  if (C && (Date.now() - C.t > 4 * 864e5 || chosen().some(p => p.last * 1000 > C.t))) { C = null; keepHand(); }             // voted: the next choice starts again
   sol = { [O.pools]: solve(O.pools) };
-  LS.set("alloc-last", { ap: Math.round(plan().size), k: plan().rows.map(r => r.p.k) });          // the Monitor marks these pools
+  LS.set("alloc-last", { ap: Math.round(sol[O.pools].size), k: sol[O.pools].rows.map(r => r.p.k) });          // the Monitor marks these pools
   drawRunways(); drawNext(); drawWatch(); drawLimits(); drawHow(); age();
   if (tab === "pool") drawList();
   if (tab === "conti") drawProof();
@@ -1022,11 +961,11 @@ function where(p, now) {
 }
 
 /* ---- the next 47 hours: stay or move, and the split ---- */
-function band() { return D.track.by_k.find(b => b.k === D.track.ks[nearest(plan().rows.length)]); }
+function band() { return D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]); }
 const MOVE_MIN = 0.15;
 
 function drawNext() {
-  const s = plan(), b = band(), avg = D.market.next * s.size, c = chosen(), now = Date.now() / 1000;
+  const s = sol[O.pools], b = band(), avg = D.market.next * s.size, c = chosen(), now = Date.now() / 1000;
   const placed = Object.keys(own()).length > 0, stay = c.length && placed ? staying() : null, a = apr(s.usd, s.size);
   const lo = b ? s.usd * b.p10 : null, hi = b ? s.usd * b.p90 : null, top = Math.max(hi || 0, s.usd, stay || 0, avg, 1);
   const bar = (label, v, color, range) => el("div", null, el("span", null, label), el("span", { class: "track" }, el("i", { style: `--c:${color};width:${(v / top * 100).toFixed(1)}%` }),
@@ -1056,81 +995,28 @@ function drawNext() {
   $("copy").disabled = $("follow").disabled = !s.rows.length;
 }
 
-/* ---- the split, pool by pool: what each paid lately to votes like yours, when you were there, and the way to change it ---- */
-const show = k => requestAnimationFrame(() => { const e = $("r-" + k); if (e) e.scrollIntoView({ block: "nearest" }); });
+/* ---- the split, pool by pool: what each paid lately to votes like yours, and when you were there. The ✕ leaves a pool out and
+   the split is worked out again without it ---- */
 function drawSplit(s) {
-  const best = sol[O.pools], mine = byHand(), d = s.usd - best.usd, tag = r => mine ? (r.fixed ? ". Quota fissata da te" : !best.rows.some(x => x.p.k === r.p.k) ? ". Scelta da te" : "") : "";
-  $("byhand").hidden = !mine;
-  if (mine) $("byhand").replaceChildren(el("p", null, el("b", null, "Divisione cambiata da te"), `: ${usd(s.usd)} attesi, ${Math.abs(d) < 0.5 ? "come quella consigliata" : `${nf(0).format(Math.abs(d))}\u00a0$ ${d < 0 ? "meno" : "più"} di quella consigliata`}.`),
-    el("button", { type: "button", class: "btn", onclick: () => { const before = C; C = open = picking = null; keepHand(); render(); toast("Divisione consigliata.", "Annulla", () => { C = before; keepHand(); render(); }); } }, "Torna a quella consigliata"));
   $("split-note").hidden = !s.rows.length;
-  $("split-note").textContent = `24 ore, 48 ore e 7 giorni: l'APR che avrebbero preso lì i voti che ci metteresti. In dollari, quanto dovrebbero incassare nelle prossime ${D.hours} ore.`;
-  redraw($("column"), [...s.rows.map(r => {
-    const k = r.p.k, id = "p-" + k, isOpen = open === k, isPick = picking === k, was = lastTime(k), flip = () => { open = isOpen ? null : k; picking = null; drawNext(); };
-    const row = el("div", { class: "pick", id: "r-" + k },
+  $("split-note").textContent = `24 ore, 48 ore e 7 giorni: l'APR che avrebbero preso lì i voti che ci metteresti. In dollari, quanto dovrebbero incassare nelle prossime ${D.hours} ore. La ✕ toglie una pool e rifà la divisione.`;
+  redraw($("column"), s.rows.map(r => {
+    const k = r.p.k, id = "p-" + k, isOpen = open === k, was = lastTime(k), flip = () => { open = isOpen ? null : k; drawNext(); };
+    const row = el("div", { class: "pick" },
       el("button", { type: "button", class: "face", "aria-expanded": String(isOpen), "aria-controls": id, onclick: flip },
-        el("span", { class: "pc" }, r.pc + "%"), el("span", { class: "nm" }, r.p.n, el("small", null, place(r.p) + tag(r))), el("span", { class: "usd" }, usd(r.usd))),
-      el("div", { class: "past", onclick: flip }, trio(k, r.x), el("button", { type: "button", class: "btn swap", "aria-expanded": String(isPick), "aria-controls": id + "-x", "aria-label": `${isPick ? "Chiudi" : "Cambia"} ${r.p.n}`,
-        onclick: ev => { ev.stopPropagation(); picking = isPick ? null : k; open = null; pickQ = ""; pickN = 8; drawNext(); } }, isPick ? "Chiudi" : "Cambia"), was && el("span", { class: "was" }, ...was)),
+        el("span", { class: "pc" }, r.pc + "%"), el("span", { class: "nm" }, r.p.n, el("small", null, place(r.p))), el("span", { class: "usd" }, usd(r.usd))),
+      el("div", { class: "past", onclick: flip }, trio(k, r.x), el("button", { type: "button", class: "btn x", title: `Non considerare ${r.p.n} (${r.p.c})`, "aria-label": `Non considerare ${r.p.n} (${r.p.c})`,
+        onclick: ev => { ev.stopPropagation(); exclude(r.p); } }, "✕"), was && el("span", { class: "was" }, ...was)),
       el("span", { class: "way", "aria-hidden": "true" }, el("i", { style: `width:${r.pc}%` })));
     if (isOpen) row.append(detail(r.p, id, r));
-    if (isPick) row.append(changer(r, id + "-x"));
     return row;
-  }), s.rows.length && s.rows.length < 20 && el("div", { class: "pick add" }, el("button", { type: "button", class: "btn", "aria-expanded": String(picking === "+"), "aria-controls": "p-add", onclick: () => { picking = picking === "+" ? null : "+"; open = null; pickQ = ""; pickN = 8; drawNext(); } }, picking === "+" ? "Chiudi" : "Aggiungi una pool"),
-    picking === "+" && changer(null, "p-add"))].filter(Boolean));
-}
-/* the pools that could take a place in the split, best first, with what the whole split would make; then those out of the limits */
-function candidates(r) {
-  const s = plan(), f = around(), keys = s.rows.map(x => x.p.k), pins = byHand() ? C.pins : [], part = f.size / 10;
-  const all = D.pools.filter(p => !keys.includes(p.k) && (!pickQ || match(p, pickQ))), can = all.filter(p => !whyOut(p));
-  return [can.sort((a, b) => b.p / (b.v + part) - a.p / (a.v + part)).slice(0, 150).map(p => {
-    const h = r ? hand(keys.map(k => k === r.p.k ? p.k : k), pins.map(([k, v]) => [k === r.p.k ? p.k : k, v]), f) : hand([...keys, p.k], pins, f);
-    return { p, gain: h.usd - s.usd, usd: h.usd, r: h.rows.find(x => x.p.k === p.k) };
-  }).sort((a, b) => b.gain - a.gain), pickQ ? all.filter(p => whyOut(p)) : []];
-}
-/* what to do with a pool of the split: another share, another pool in its place, or nothing in it */
-let asking = 0;
-function changer(r, id) {
-  const s = plan(), n = s.rows.length, k = r && r.p.k, box = el("div", { class: "more", id }), list = el("div", { class: "hits" }), more = el("button", { type: "button", class: "btn", style: "justify-self:start", onclick: () => { pickN += 12; fill(); } }, "Mostra altre");
-  if (r && n > 1) {
-    const pin = v => edit(c => { c.pins = [...c.pins.filter(([x]) => x !== k), [k, Math.max(1, Math.min(101 - n, Math.round(v)))]]; });
-    box.append(el("div", { class: "share" }, el("span", null, "Quota"),
-      el("div", { class: "step" }, el("button", { type: "button", class: "btn", "aria-label": "Meno", disabled: r.pc <= 1, onclick: () => pin(Math.ceil(r.pc / 5) * 5 - 5) }, "−"),
-        el("input", { type: "number", inputmode: "numeric", min: 1, max: 101 - n, value: r.pc, "aria-label": `Quota di ${r.p.n}, in percento`, onchange: ev => { const v = numIn(ev.target.value); if (isFinite(v)) pin(v); else drawNext(); } }),
-        el("button", { type: "button", class: "btn", "aria-label": "Più", disabled: r.pc >= 101 - n, onclick: () => pin(Math.floor(r.pc / 5) * 5 + 5) }, "+")),
-      r.fixed ? el("button", { type: "button", class: "link small", onclick: () => edit(c => { c.pins = c.pins.filter(([x]) => x !== k); }) }, "Lasciala al calcolo") : el("span", { class: "small quiet" }, "la decide il calcolo")));
-  }
-  const take = p => {
-    if (s.rows.filter(x => x.p.c === p.c && x !== r).length >= 20) { toast(`Su ${p.c} si possono votare al massimo 20 pool.`); return; }
-    picking = null; open = null;
-    edit(c => { if (!r) { c.keys.push(p.k); return; } c.keys[c.keys.indexOf(k)] = p.k; c.pins = c.pins.map(([x, v]) => [x === k ? p.k : x, v]); },
-      s => r ? `${p.n} al posto di ${r.p.n}: ${usd(s.usd)} in tutto.` : `${p.n} aggiunta: ${usd(s.usd)} in tutto.`);
-    show(p.k);
-  };
-  const fill = () => {
-    const [can, cannot] = candidates(r), nets = new Set(s.rows.filter(x => x !== r).map(x => x.p.c));
-    list.replaceChildren(...can.slice(0, pickN).map(c => el("button", { type: "button", onclick: () => take(c.p) },
-      el("span", { class: "nm" }, c.p.n, el("small", null, place(c.p) + (nets.size && !nets.has(c.p.c) ? ", una transazione in più" : ""))),
-      el("span", { class: "n" }, el("b", null, Math.abs(c.gain) < 0.5 ? "uguale" : signed(c.gain, x => nf(0).format(x) + "\u00a0$")), el("small", null, `quota ${c.r.pc}%`)),
-      trio(c.p.k, c.r.x, el("span", null, el("small", null, "attesa"), el("b", null, pctA(apr(c.r.usd, c.r.x))))), (was => was && el("span", { class: "was" }, ...was))(lastTime(c.p.k)))),
-      ...cannot.slice(0, 6).map(p => el("div", { class: "nm quiet" }, p.n, el("small", null, `${place(p)}: ${whyOut(p)}`))));
-    list.hidden = !can.length && !cannot.length;
-    note.textContent = list.hidden ? `Nessun'altra pool per «${pickQ}». Prova con un solo token.` : `A destra quanto cambierebbe l'incasso di tutta la divisione in ${D.hours} ore: le altre quote si adattano.`;
-    more.hidden = can.length <= pickN;
-  };
-  const note = el("p", { class: "small quiet" });
-  box.append(el("h3", null, r ? `Al posto di ${r.p.n}` : "Quale aggiungere"), el("input", { type: "search", value: pickQ, placeholder: "Cerca per token, rete o tipo", "aria-label": "Cerca una pool", autocomplete: "off", spellcheck: "false",
-    oninput: ev => { pickQ = ev.target.value.trim(); pickN = 8; clearTimeout(asking); asking = setTimeout(fill, 120); } }), note, list, more);
-  if (r && n > 1) box.append(el("button", { type: "button", class: "btn", style: "justify-self:start", onclick: () => { picking = null; edit(c => { c.keys = c.keys.filter(x => x !== k); }, s => `${r.p.n} tolta: ${usd(s.usd)} in tutto.`); } }, `Togli ${r.p.n} dalla divisione`));
-  fill();
-  return box;
+  }));
 }
 
 function drawHowMany() {
   const top = Math.max(...D.track.ks.map(k => sol[k].usd), 1);
-  redraw($("howmany"), D.track.ks.map(k => el("button", { type: "button", "aria-pressed": String(k === O.pools && !byHand()), "aria-label": `${k} pool, ${usd(sol[k].usd)}`,
-    onclick: () => { const before = byHand() && C, was = O.pools; O.pools = k; C = open = picking = null; save(); keepHand(); render();
-      if (before) toast("Divisione consigliata al posto della tua.", "Annulla", () => { O.pools = was; C = before; save(); keepHand(); render(); }); } },
+  redraw($("howmany"), D.track.ks.map(k => el("button", { type: "button", "aria-pressed": String(k === O.pools), "aria-label": `${k} pool, ${usd(sol[k].usd)}`,
+    onclick: () => { O.pools = k; open = null; save(); render(); } },
     el("span", { class: "bar" }, el("i", { style: `height:${Math.max(2, sol[k].usd / top * 78)}px` })), el("span", { class: "k" }, String(k)), el("span", { class: "v" }, sol[k].rows.length ? usd(sol[k].usd) : "–"))));
   const b = D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0], n = sol[O.pools].rows.length;
   $("hm-note").textContent = (n < O.pools && n ? `Ne bastano ${n}: altre non aggiungono abbastanza. ` : "") +
@@ -1201,7 +1087,7 @@ const hourly = (p, x, wide) => {
 };
 const hoursText = b => { const h = t => String(hourOf(t)).padStart(2, "0"), k = dayKey(b.t), now = Date.now() / 1000; return `${k === dayKey(now) ? "oggi" : k === dayKey(now - 86400) ? "ieri" : FW.format(new Date(b.t * 1000))}, ${h(b.t)}–${h(Math.ceil(b.end / H) * H)}`; };
 function figure(p, x, r) {
-  const box = el("div", { class: "tar panel" }), n = plan().rows.length || 1, o = others(p, own());
+  const box = el("div", { class: "tar panel" }), n = sol[O.pools].rows.length || 1, o = others(p, own());
   if (!HIST) return box.append(el("p", { class: "quiet" }, "Lo storico orario non è ancora arrivato: riprova tra un minuto.")), box;
   const w = SPANS.map(([n, t]) => ({ t, ...wouldRate(p.k, x, n) })), exp = apr(r ? r.usd : ALLOC.earned(p.p, o, x) * fix(n), x), top = Math.max(...w.map(a => Math.max(a.apr || 0, a.avg || 0)), exp || 0, 1e-9);
   const col = (t, a, avg, mine) => el("div", { class: mine ? "exp" : null }, el("b", null, pctA(a)), el("span", { class: "bar" }, el("i", { style: `height:${((a || 0) / top * 100).toFixed(1)}%` }), avg != null && el("u", { style: `bottom:${(avg / top * 100).toFixed(1)}%` })), el("small", null, t));
@@ -1248,7 +1134,7 @@ function barsChart(p, bars) {
 
 /* what is known of a pool */
 function detail(p, id, r) {
-  const box = el("div", { class: "more", id }), s = plan(), x = r ? r.x : Math.round(mySize() / 10), list = [], add = (k, v) => list.push([k, v]);
+  const box = el("div", { class: "more", id }), s = sol[O.pools], x = r ? r.x : Math.round(mySize() / 10), list = [], add = (k, v) => list.push([k, v]);
   box.append(figure(p, x, r));
   /* why what is expected is not what it made lately */
   if (HIST) {
@@ -1269,10 +1155,9 @@ function detail(p, id, r) {
   if (p.a != null) add("AERO alle LP per ogni $ di fee", nf(2, 2).format(p.a) + "\u00a0$" + (p.m ? ", al tetto" : ""));
   box.append(rows2({ class: "kv" }, list));
   const w = whyOut(p), acts = el("div", { class: "acts" });
-  if (!r && !w && s.rows.length && s.rows.length < 20) acts.append(el("button", { type: "button", class: "btn main", onclick: () => edit(c => { c.keys.push(p.k); }, s => `${p.n} nella divisione: ${usd(s.usd)} in tutto.`) }, "Metti nella divisione"));
-  if (!w) acts.append(el("button", { type: "button", class: "btn", onclick: () => exclude(p) }, "Escludi questa pool"));
+  if (!w && id !== "p-" + p.k) acts.append(el("button", { type: "button", class: "btn", onclick: () => exclude(p) }, "Escludi questa pool"));
   else if (O.keys.includes(p.k)) acts.append(el("button", { type: "button", class: "btn", onclick: () => include(p) }, "Riprendila"));
-  if (!r && !w && s.rows.length && !byHand()) {
+  if (!r && !w && s.rows.length) {
     const o = others(p, own()), edge = p.p * o / (o + 1) ** 2;
     box.append(el("p", { class: "small quiet" }, edge <= s.last ? "Non è nella divisione perché un voto qui rende meno dell'ultimo voto messo nelle altre." : "Non è nella divisione perché le pool scelte, tutte insieme, rendono di più entro i tuoi limiti."));
   } else if (w && !O.keys.includes(p.k)) box.append(el("p", { class: "small quiet" }, `Fuori dalla divisione: ${w}.`));
@@ -2602,7 +2487,7 @@ function drawWatch() {
 
 /* ---- every pool ---- */
 function drawList() {
-  const q = $("q").value.trim(), by = $("sort").value, s = plan(), inS = {}, part = mySize() / 10;
+  const q = $("q").value.trim(), by = $("sort").value, s = sol[O.pools], inS = {}, part = mySize() / 10;
   for (const r of s.rows) inS[r.p.k] = r.pc;
   const score = { exp: p => p.p / (p.v + part), now: p => p.f / (p.v + part), votes: p => p.v, in: p => p.dv[1], prot: p => p.q || 0, lp: p => p.a ?? -1 }[by];
   let rows = D.pools.filter(p => q ? match(p, q) : p.p >= 1);
@@ -2628,7 +2513,7 @@ function drawList() {
 /* ---- limits ---- */
 function exclude(p) {
   O.keys = [...new Set([...O.keys, p.k])]; save(); open = openRow = null; render();
-  toast(`${p.n} esclusa. Ho rifatto la divisione.`, "Annulla", () => include(p));
+  toast(`${p.n} (${p.c}) esclusa: la divisione è stata ricalcolata.`, "Annulla", () => include(p));
 }
 function include(p) { O.keys = O.keys.filter(k => k !== p.k); save(); render(); }
 function drawLimits() {
@@ -2645,7 +2530,9 @@ function drawLimits() {
   const items = [...O.keys.map(k => [by[k] ? `${by[k].n}, ${by[k].c}` : k.slice(0, 14) + "…", () => { O.keys = O.keys.filter(x => x !== k); }]),
     ...O.rules.map(r => [`tutte quelle con «${r}»`, () => { O.rules = O.rules.filter(x => x !== r); }])];
   $("out-box").hidden = !items.length;
-  $("out").replaceChildren(...items.map(([t, back]) => el("button", { type: "button", class: "chip", "aria-label": `Riprendi ${t}`, onclick: () => { back(); save(); render(); } }, t, el("b", { "aria-hidden": "true" }, "×"))));
+  $("out-n").textContent = `Scartate: ${items.length}`;
+  $("out").replaceChildren(...[...items.map(([t, back]) => el("button", { type: "button", class: "chip", "aria-label": `Rimetti ${t}`, onclick: () => { back(); save(); render(); } }, t, el("b", { "aria-hidden": "true" }, "✕"))),
+    items.length > 1 && el("button", { type: "button", class: "link small", onclick: () => { O.keys = []; O.rules = []; save(); render(); } }, "Rimetti tutte")].filter(Boolean));
 }
 
 function drawHow() {
@@ -2781,7 +2668,7 @@ function toast(text, action, fn) {
   const b = $("toast-b");
   b.hidden = !action; b.textContent = action || ""; b.onclick = () => { $("toast").hidden = true; fn && fn(); };
   $("toast").hidden = false;
-  toastT = setTimeout(() => { $("toast").hidden = true; }, 6000);
+  toastT = setTimeout(() => { $("toast").hidden = true; }, 8000);
 }
 
 /* ---- loading ---- */
@@ -2822,7 +2709,7 @@ $("addr-f").addEventListener("submit", async ev => {
   await loadMine(); render();
 });
 $("copy").addEventListener("click", async () => {
-  const s = plan(), by = {};
+  const s = sol[O.pools], by = {};
   for (const r of s.rows) (by[r.p.c] = by[r.p.c] || []).push(`${r.pc}% ${r.p.n}${kindOf(r.p) ? ` (${/^CL/.test(r.p.t) ? r.p.t : kindOf(r.p)})` : ""}`);
   const text = Object.entries(by).map(([n, l]) => n + "\n" + l.join("\n")).join("\n\n");
   let ok = false;
@@ -2833,7 +2720,7 @@ $("copy").addEventListener("click", async () => {
   toast(ok ? "Percentuali copiate." : "Il telefono non mi lascia copiare: tieni premuto sul testo.");
 });
 $("follow").addEventListener("click", () => {
-  const s = plan();
+  const s = sol[O.pools];
   WATCH.unshift({ id: Date.now(), t: D.generated, h: D.hours, size: Math.round(s.size), usd: s.usd, rows: s.rows.map(r => ({ k: r.p.k, n: r.p.n, c: r.p.c, x: Math.round(r.x), usd: r.usd })) });
   keepWatch(); loadWatch();
   toast(`Salvata qui sotto, in «Le divisioni che segui»: tra ${D.hours} ore vedi quanto avrebbe reso.`);
