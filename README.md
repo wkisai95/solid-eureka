@@ -64,8 +64,9 @@ prossimi due giorni.
 Quattro sezioni, dalla barra in basso. La grafica è una pista d'atterraggio vista dall'alto: vernice bianca sull'asfalto
 per quello che è successo, giallo per quello che è tuo, blu per tutti gli altri.
 
-- **sAERO**. A schermo l'APR effettivo di ogni posizione nelle ultime 24 ore, 48 ore e 7 giorni. Toccando il numero
-  della posizione escono i dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi,
+- **sAERO**. A schermo, una riga per stake: l'APR effettivo nelle ultime 24 ore, 48 ore e 7 giorni e il posto in
+  classifica nelle 24 ore e nei 7 giorni, tra gli stakes con almeno 10 mila sAERO. Toccando la riga escono la classifica
+  anche tra quelli sopra i 100 mila e i dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi,
   APR e voto medio di Aero, ogni ora pool per pool (quanto ha pagato la pool, a quanti voti, la tua parte), quanto ha
   reso ogni scelta degli ultimi 7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, la
   divisione dei voti, quante pool usare, i tuoi limiti. Consiglia di spostare solo se il guadagno atteso è almeno del
@@ -101,6 +102,12 @@ allora, senza i tuoi, e quelli che ci metteresti. Le volte che l'hai già votata
 35 giorni di voti di tutte le posizioni e gli incassi orari di ogni pool; quelle dell'ultima settimana la pagina le
 ricava dai propri conti. Su 8.555 permanenze i due conti differiscono di solito dello 0,9% (`tests/visits.py`).
 
+La classifica ordina gli stakes per quanto ha reso ogni voto allocato, sulle stesse 24 e 168 ore dell'APR: la calcola il
+motore (`stays.py`, funzione `ranking`) con ore e giorni del monitor, e con lo storico orario per il giorno in cui
+comincia la settimana. Contare i giorni di calendario, come fa la pagina Monitor, sposta anche centinaia di posti. Chi ha
+reso lo stesso ha lo stesso posto; chi vota da meno di metà del periodo non c'è. Il 30 dicembre 2026, su 3.900 stakes, i
+posti erano a 6 (24 ore) e 12 (7 giorni) di distanza tipica da quelli degli APR della pagina (`tests/places.py`).
+
 ## I file
 
 | File | Contenuto |
@@ -110,13 +117,14 @@ ricava dai propri conti. Su 8.555 permanenze i due conti differiscono di solito 
 | `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`: una correzione va fatta in tutti e due) |
 | `tests/test_allocate.py` | La divisione è davvero la migliore: la confronta con una ricerca completa su 250 mercati a caso |
 | `tests/parity.py` | La pagina e il motore danno la stessa divisione |
+| `tests/places.py` | I posti in classifica tornano con gli APR della pagina |
 | `tests/visits.py` | Quanto ha reso una pool le volte che l'hai votata: i conti della pagina tornano con quelli del motore |
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
 
 Sul ramo `data`, a ogni giro: `alloc.json` (quello che legge la pagina), `alloclog.json` (le previsioni degli ultimi
 giorni, per confrontare una posizione con quello che ci si aspettava), `stays/` (quanto ha reso a ogni
-posizione ogni pool che ha votato, 35 giorni), `engine.npz` (lo storico del motore, 75 giorni) ed `engine.log`. Se il motore si ferma con un errore, il monitor pubblica lo stesso e la pagina avvisa che i dati sono fermi.
+posizione ogni pool che ha votato, 35 giorni, e i posti in classifica), `engine.npz` (lo storico del motore, 75 giorni) ed `engine.log`. Se il motore si ferma con un errore, il monitor pubblica lo stesso e la pagina avvisa che i dati sono fermi.
 
 Prima di cambiare la divisione, in Python o nella pagina:
 
@@ -126,6 +134,7 @@ python tests/test_allocate.py
 python tests/parity.py            # serve node
 python tests/hours.py CARTELLA    # i file del ramo data
 python tests/visits.py CARTELLA
+python tests/places.py CARTELLA
 ```
 
 Il repository è pubblico: indirizzi, numeri delle posizioni e token stanno solo sul dispositivo o nei secret, mai nei

@@ -86,23 +86,20 @@ a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items
 .nav button[aria-current] { background: var(--mine); color: var(--on-mine); font-weight: 600; }
 .nav button:focus-visible { outline: 3px solid var(--others); outline-offset: -4px; }
 
-/* the end of a runway: the position's number and its three stripes */
-.runways { display: grid; gap: 34px; }
-.runway { display: grid; gap: 14px; }
-.mark { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 8px; justify-self: center; padding: 0 18px; border-radius: 6px; }
+/* a position on one line: its number, then for each period a small stripe, the APR and the place in the ranking */
+.runways { display: grid; }
+.runway { display: grid; gap: 14px; padding: 13px 0 12px; border-top: 1px solid var(--seam); } .runways h2 { margin-bottom: 11px; } .runways > p { border-top: 1px solid var(--seam); padding-top: 10px; }
+.mark { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 78px repeat(3, minmax(0, 1fr)); gap: 0 12px; border-radius: 4px; }
 .mark:focus-visible { outline: 3px solid var(--others); outline-offset: 4px; }
-.mark .line { width: 8px; height: 34px; background: var(--paint); }
-.mark b { font-size: 118px; line-height: .82; font-weight: 800; font-stretch: 62%; letter-spacing: .01em; padding: 6px 0 8px; font-variant-numeric: lining-nums; }
-.sign { display: inline-flex; align-items: center; gap: 7px; background: var(--mine); color: var(--on-mine); font-weight: 600; font-size: 14px; line-height: 1; padding: 7px 10px 7px 12px; border-radius: 3px; }
+.mark .no { display: grid; align-content: start; justify-items: start; gap: 9px; } .mark .no b { font-size: 34px; line-height: 1; font-weight: 800; font-stretch: 64%; font-variant-numeric: lining-nums; } .mark .no.long b { font-size: 26px; line-height: 34px; } .mark .no small { font-size: 13px; color: var(--worn); margin-top: 8px; }
+.sign { display: grid; place-items: center; width: 34px; height: 22px; background: var(--mine); color: var(--on-mine); border-radius: 3px; }
 .sign svg { width: 13px; height: 13px; transition: transform .2s; }
 [aria-expanded="true"] .sign svg { transform: rotate(180deg); }
-.stripes { --tall: 150px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 4px; }
-.stripe { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; min-height: calc(var(--tall) + 54px); }
-.stripe i { width: 100%; height: max(3px, calc(var(--h) * var(--tall))); background: repeating-linear-gradient(90deg, var(--paint) 0 17.5%, transparent 17.5% 27.5%); flex: none; }
-.stripe b { font-size: 43px; line-height: 1; font-weight: 800; font-stretch: 62%; padding: 0 0 8px; }
-.spans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; text-align: center; font-size: 15px; color: var(--paint); margin-top: -4px; }
-.runway.next-one .mark b { font-size: 74px; } .runway.next-one .mark .line { height: 18px; }
-.runway.next-one .stripes { --tall: 96px; } .runway.next-one .stripe b { font-size: 36px; } .runway.next-one .stripe { min-height: calc(var(--tall) + 44px); }
+.win { display: grid; grid-template-rows: 26px auto; align-content: start; min-width: 0; line-height: 1.25; } .win .idle { grid-column: 1 / -1; }
+.win i { align-self: end; width: 100%; max-width: 74px; height: max(2px, calc(var(--h) * 26px)); background: repeating-linear-gradient(90deg, var(--paint) 0 17.5%, transparent 17.5% 27.5%); }
+.win > b { font-size: 23px; line-height: 1; font-weight: 800; font-stretch: 66%; padding: 6px 0 3px; } .win small { font-size: 13px; color: var(--worn); white-space: nowrap; }
+.win .at { display: grid; margin-top: 7px; } .win .at b { font-size: 16px; line-height: 1.2; font-weight: 700; font-stretch: 84%; } .win .at small { font-size: 12px; }
+.mark .idle { grid-column: 2 / -1; align-self: center; color: var(--worn); }
 .pos { border-top: 1px solid var(--joint); padding-top: 12px; display: grid; gap: 8px; }
 .whose { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
 
@@ -243,12 +240,11 @@ footer { display: grid; gap: 8px; }
   .nav button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 9px; font-size: 15px; } .nav svg { width: 20px; height: 20px; }
   .toast { bottom: 20px; }
   .runways { width: 100%; max-width: 560px; margin: 0 auto; }
-  .stripes { --tall: 190px; }
   .two { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 34px 48px; align-items: start; }
   .lamps i { width: 14px; }
   .narrow { max-width: 760px; }
 }
-@media (max-width: 360px) { .mark b { font-size: 100px; } .stripe b { font-size: 38px; } .howmany { gap: 4px; } .howmany .v { font-size: 11px; } .lamps, button.lamps { grid-template-columns: 47px repeat(24, minmax(0, 1fr)) 42px; } button.lamps { font-size: 12.5px; } button.lamps > span:first-child { padding-left: 5px; } }
+@media (max-width: 360px) { .mark { grid-template-columns: 68px repeat(3, minmax(0, 1fr)); gap: 0 10px; } .howmany { gap: 4px; } .howmany .v { font-size: 11px; } .lamps, button.lamps { grid-template-columns: 47px repeat(24, minmax(0, 1fr)) 42px; } button.lamps { font-size: 12.5px; } button.lamps > span:first-child { padding-left: 5px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -865,21 +861,23 @@ function drawRunways() {
   if (!addr) return say("Quanto rendono davvero i tuoi sAERO", "Scrivi l'indirizzo del wallet: compare l'APR effettivo di ogni posizione. L'indirizzo resta su questo dispositivo.");
   if (!has) return meErr ? say("Non riesco a leggere i tuoi sAERO", meErr) : say("Leggo i tuoi sAERO…");
   if (!ME.pos.length) return say("Questo wallet non ha sAERO", "Prova con un altro indirizzo.");
-  redraw(box, [el("h2", { style: "font-size:17px;font-stretch:94%;font-weight:600" }, ME.pos.length > 1 ? "APR effettivo delle tue posizioni" : "APR effettivo dei tuoi sAERO"), ...ME.pos.map(runway)]);
+  redraw(box, [el("h2", { style: "font-size:17px;font-stretch:94%;font-weight:600" }, ME.pos.length > 1 ? "APR effettivo dei tuoi stakes" : "APR effettivo dei tuoi sAERO"), ...ME.pos.map(runway),
+    ME.pos.some(p => p.rank && p.placed) && el("p", { class: "small quiet" }, "Il posto è tra gli stakes con almeno 10 mila sAERO, per quanto ha reso ogni voto." + (ME.pos.some(p => p.placed && p.placed < 10000) ? " Per uno più piccolo è il posto che avrebbe." : ""))].filter(Boolean));
 }
-function runway(p, i) {
-  const w = WINS.map(([n, label]) => ({ label, ...inLast(p, n) })), idle = !p.placed && !w.some(x => x.apr > 0), top = Math.max(...w.map(x => x.apr || 0), 1e-9), isOpen = openPos === p.id, id = "h-" + p.id;
-  const box = el("article", { class: "runway" + (i ? " next-one" : "") },
-    el("button", { type: "button", class: "mark", "aria-expanded": String(isOpen), "aria-controls": id, "aria-label": `Posizione ${p.id}, ${isOpen ? "chiudi" : "apri"} i dettagli ora per ora`,
+const standing = (p, g, w) => { const n = p.rank && p.rank.at[g][w]; return n == null ? null : int(n) + "ª"; };
+function runway(p) {
+  const w = WINS.map(([n, label]) => ({ n, label, ...inLast(p, n) })), idle = !p.placed && !w.some(x => x.apr > 0), top = Math.max(...w.map(x => x.apr || 0), 1e-9), isOpen = openPos === p.id, id = "h-" + p.id;
+  const cell = x => { const k = p.rank ? p.rank.hours.indexOf(x.n) : -1, at = k < 0 ? null : standing(p, 0, k);
+    return el("span", { class: "win", style: `--h:${((x.apr || 0) / top).toFixed(4)}` }, el("i"), el("b", null, pct1(x.apr)), el("small", null, x.label), at && el("span", { class: "at" }, el("b", null, at), el("small", null, `su ${int(p.rank.groups[0][k][0])}`))); };
+  const box = el("article", { class: "runway" },
+    el("button", { type: "button", class: "mark", "aria-expanded": String(isOpen), "aria-controls": id,
+      "aria-label": `Stake ${p.id}. ` + (idle ? "Non vota nessuna pool. " : w.map(x => { const k = p.rank ? p.rank.hours.indexOf(x.n) : -1, at = k < 0 ? null : standing(p, 0, k); return `${x.label}: APR ${pct1(x.apr)}${at ? `, ${at} in classifica` : ""}. `; }).join("")) + (isOpen ? "Chiudi i dettagli" : "Apri i dettagli ora per ora"),
       onclick: () => { openPos = isOpen ? null : p.id; dayOpen = hourOpen = null; drawRunways(); } },
-      el("span", { class: "line", "aria-hidden": "true" }), el("b", null, String(p.id)), el("span", { class: "sign" }, isOpen ? "Chiudi" : "Ora per ora", chevron())),
-    idle && el("p", { class: "quiet", style: "text-align:center" }, "Non vota nessuna pool: non sta rendendo."),
-    !idle && el("div", { class: "stripes", role: "img", "aria-label": "APR effettivo: " + w.map(x => `${x.label} ${pct1(x.apr)}`).join(", ") }, ...w.map(x => el("div", { class: "stripe", style: `--h:${((x.apr || 0) / top).toFixed(4)}` }, el("b", null, pct1(x.apr)), el("i")))),
-    !idle && el("div", { class: "spans" }, ...w.map(x => el("span", null, x.label))));
+      el("span", { class: "no" + (String(p.id).length > 4 ? " long" : "") }, el("b", null, String(p.id)), el("span", { class: "sign" }, chevron()), !idle && p.rank && el("small", null, "Classifica")),
+      ...(idle ? [el("span", { class: "idle" }, "Non vota nessuna pool: non sta rendendo.")] : w.map(cell))));
   if (isOpen) box.append(details(p, id));
   return box;
 }
-
 /* everything that is known of a position, down to the hour */
 const partsText = (list, cut = 4) => {
   const by = new Map();
@@ -892,6 +890,19 @@ const inside = h => el("div", { class: "inside" }, el("table", null, el("thead",
   el("tbody", null, ...h.parts.slice().sort((a, b) => b[2] - a[2]).map(([, a, u, paid, votes, f]) => el("tr", null, el("td", null, a.n, f < 0.99 && el("div", { class: "quiet" }, `per ${Math.max(1, Math.round(f * (h.end - h.t) / 60))} minuti`)),
     el("td", null, usd(paid)), el("td", null, votes >= 1e6 ? nf(1).format(votes / 1e6) + " mln" : votes ? int(votes) : "–"), el("td", null, votes ? pct(a.v / Math.max(votes, a.v) * 100, a.v / votes < 0.0995 ? 1 : 0) : "–"), el("td", null, el("b", null, usd(u))))))),
   h.moved > 0 && el("p", { class: "small quiet", style: "padding-top:6px" }, "In quest'ora i voti si sono spostati e le fee non arrivano uguali ogni minuto: quello che è andato a te è misurato dal monitor a ogni giro."));
+/* where a position stands: its place, how many it beats, and what the one half way and the last of the first tenth make */
+function ranking(p) {
+  const R = p.rank, v = x => D.aero_usd > 0 ? pct1(x / D.aero_usd * 100) : "–";
+  if (!R) return null;
+  const line = (t, f) => el("tr", null, el("td", null, t), ...R.hours.map((_, w) => el("td", null, f(w))));
+  return el("div", { class: "stack", style: "gap:6px" }, el("h3", null, "In classifica"), el("div", { class: "scroll" }, el("table", null,
+    el("thead", null, el("tr", null, el("th", { scope: "col" }), ...R.hours.map(n => el("th", { scope: "col" }, WINS.find(x => x[0] === n)[1])))),
+    ...R.least.map((least, g) => el("tbody", null, el("tr", null, el("th", { scope: "colgroup", colspan: 1 + R.hours.length, style: "text-align:left;padding-top:10px" }, `Stakes sopra ${int(least / 1000)} mila sAERO` + (p.placed < least ? ": è il posto che avresti" : ""))),
+      line("Posto", w => el("b", null, standing(p, g, w) ? `${standing(p, g, w)} su ${int(R.groups[g][w][0])}` : "–")),
+      line("Ne batte", w => R.at[g][w] == null ? "–" : pct(Math.max(0, R.groups[g][w][0] - R.at[g][w]) / R.groups[g][w][0] * 100)),
+      line("APR di chi sta a metà", w => v(R.groups[g][w][1])), line("Il primo 10% parte da", w => v(R.groups[g][w][2])))))),
+    el("p", { class: "small quiet" }, "Conta quanto ha reso ogni voto allocato. Chi vota da meno di metà del periodo non c'è."));
+}
 function details(p, id) {
   const box = el("div", { class: "hours", id }), now = Date.now() / 1000;
   if (!p.hours) return box.append(el("p", { class: "quiet" }, "Lo storico orario non è ancora arrivato: riprova tra un minuto."), where(p, now)), box;
@@ -936,6 +947,8 @@ function details(p, id) {
   const w = WINS.map(([n, label]) => [label, inLast(p, n)]);
   box.append(el("div", { class: "stack", style: "gap:6px" }, el("h3", null, "Contro il voto medio di Aero"), el("div", { class: "scroll" }, el("table", null, el("thead", null, el("tr", null, ...["", "Incassato", "Tu", "Voto medio"].map(x => el("th", { scope: "col" }, x)))),
     el("tbody", null, ...w.map(([label, x]) => el("tr", null, el("td", null, label), el("td", null, usd(x.usd)), el("td", null, el("b", null, pct1(x.apr))), el("td", null, pct1(x.avg)))))))));
+  const at = ranking(p);
+  if (at) box.append(at);
   box.append(where(p, now));
   return box;
 }
@@ -2618,6 +2631,8 @@ async function loadMine() {
       /* files of before 30/12/2026 have no past allocations: then the hours are those since the last move */
       q.hours = HIST && (s.l || q.last < HIST.t0) ? hoursOf(q) : null;
       q.stays = staysOf(q, STAYS[Math.floor(p.id / step)]);
+      const e = STAYS[Math.floor(p.id / step)];
+      q.rank = e && e.rank && e.k[p.id] ? { ...e.rank, at: e.k[p.id] } : null;
       q.paid = Object.fromEntries(((r && r[7]) || []).map(([i, v]) => [s.keys[i], v]));
       return q;
     }).filter(p => p.ap > 0 || p.placed > 0).sort((a, b) => b.ap - a.ap);
