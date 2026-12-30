@@ -68,8 +68,8 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   classifica nelle 24 ore e nei 7 giorni, tra gli stakes con almeno 10 mila sAERO. Toccando la riga escono la classifica
   anche tra quelli sopra i 100 mila e i dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi,
   APR e voto medio di Aero, ogni ora pool per pool (quanto ha pagato la pool, a quanti voti, la tua parte), quanto ha
-  reso ogni scelta degli ultimi 7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, la
-  divisione dei voti, quante pool usare, le opzioni. Consiglia di spostare solo se il guadagno atteso è almeno del
+  reso ogni scelta degli ultimi 7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, le
+  opzioni, la divisione dei voti, quante pool usare. Consiglia di spostare solo se il guadagno atteso è almeno del
   15%, perché spostando resti bloccato altre 47 ore. «Segui senza votare» salva la divisione di adesso e dopo 47 ore
   dice quanto avrebbe reso.
 

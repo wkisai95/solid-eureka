@@ -277,17 +277,6 @@ footer { display: grid; gap: 8px; }
           <div class="duel nums" id="duel"></div>
           <p class="small quiet" id="why"></p>
         </div>
-        <p class="small quiet" id="split-note" hidden></p>
-        <div class="split nums" id="column"></div>
-        <details class="each" id="out-box" hidden><summary id="out-n"></summary><div class="who" id="out" style="padding-top:6px"></div></details>
-        <p class="small quiet" id="nets"></p>
-        <div class="acts">
-          <button type="button" class="btn main" id="copy">Copia le percentuali</button>
-          <button type="button" class="btn" id="follow">Segui senza votare</button>
-          <a class="btn" href="https://app.aero.xyz" target="_blank" rel="noopener">Apri Aero</a>
-        </div>
-      </div>
-      <div class="stack far">
         <div>
           <details class="fold" id="limits"><summary>Opzioni</summary><div>
             <label class="field"><span>Calcola sull'APR</span><select id="win"><option value="0">Previsione nuova</option><option value="48">delle ultime 48 ore</option><option value="24">delle ultime 24 ore</option><option value="12">delle ultime 12 ore</option><option value="6">delle ultime 6 ore</option><option value="1">dell'ultima ora</option></select><span class="small quiet" id="win-n"></span></label>
@@ -311,6 +300,17 @@ footer { display: grid; gap: 8px; }
             <label class="tick" style="justify-self:start"><input type="checkbox" id="blue"> Solo pool bluechip: ETH, BTC e stablecoin principali</label>
           </div></details>
         </div>
+        <p class="small quiet" id="split-note" hidden></p>
+        <div class="split nums" id="column"></div>
+        <details class="each" id="out-box" hidden><summary id="out-n"></summary><div class="who" id="out" style="padding-top:6px"></div></details>
+        <p class="small quiet" id="nets"></p>
+        <div class="acts">
+          <button type="button" class="btn main" id="copy">Copia le percentuali</button>
+          <button type="button" class="btn" id="follow">Segui senza votare</button>
+          <a class="btn" href="https://app.aero.xyz" target="_blank" rel="noopener">Apri Aero</a>
+        </div>
+      </div>
+      <div class="stack far">
         <div class="tar panel">
           <h3 id="hm-t">Quante pool usare al massimo</h3>
           <div class="howmany nums" id="howmany" role="group" aria-labelledby="hm-t"></div>
