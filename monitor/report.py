@@ -378,7 +378,7 @@ def _peers(book, alloc, last, rates, total, now, h0):
     return out
 
 
-def positions_export(state, params, now, gone=None):
+def positions_export(state, params, now, gone=None, past=None):
     """Every position on every chain with its cooldown end and what it has earned, so the page can show the
     viewer's own positions.
 
@@ -388,13 +388,16 @@ def positions_export(state, params, now, gone=None):
     the next 47 hours (others.py, averaged over the hours), what its votes weigh now in the pools' rewards managers
     per allocated sAERO (1 for a permanent stake, less as a stake nears its end; None until read)], ...]},
     "r": {id: earnings.summary with pool indexes, plus [last allocation change, USD since then, export time] when
-    that change was in the last 4 days}}}).
+    that change was in the last 4 days},
+    "l": {id: [[chainId, time, [[pool index, sAERO], ...]], ...]} the allocations of the last 8 days, only for the
+    positions that moved in them (others.past_allocations): with poolhist.json the page works out hour by hour what a
+    position earned, and where}}).
     """
     cooldown = params["cooldown"]
     shards = {}
 
     def shard(tid):
-        return shards.setdefault(int(tid) // SHARD, {"names": [], "keys": [], "idx": {}, "p": {}, "r": {}})
+        return shards.setdefault(int(tid) // SHARD, {"names": [], "keys": [], "idx": {}, "p": {}, "r": {}, "l": {}})
 
     def pool_index(sh, g):
         if g not in sh["idx"]:
@@ -437,6 +440,9 @@ def positions_export(state, params, now, gone=None):
         if got is not None:
             r.append([last[tid], round(got, 4), now])
         sh["r"][tid] = r
+    for tid, rows in (past or {}).items():
+        sh = shard(tid)
+        sh["l"][tid] = [[cid, ts, [[pool_index(sh, g), round(a)] for g, a in al.items()]] for cid, ts, al in rows]
     index = {"v": 4, "generated": now, "cooldown_h": round(cooldown / HOUR, 2), "shard": SHARD,
              "shards": sorted(shards), "earnings_from": (state.get("earnings") or {}).get("from"),
              # USD per second earned by one allocated sAERO, by window in hours (168: 7 days)
@@ -445,5 +451,5 @@ def positions_export(state, params, now, gone=None):
              # in hundredths of the market ("m", best first), and the group's average; see _peers
              "peers": peers,
              "chains": {cid: C.chain_short(cid) for cid in sorted({int(c) for c in state["chains"]})}}
-    return index, {k: {"generated": now, "names": v["names"], "keys": v["keys"], "p": v["p"], "r": v["r"]}
-                   for k, v in shards.items()}
+    return index, {k: {"generated": now, "names": v["names"], "keys": v["keys"], "p": v["p"], "r": v["r"],
+                        "l": v["l"]} for k, v in shards.items()}

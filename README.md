@@ -1,7 +1,8 @@
 # Allocatore sAERO
 
-Dice come dividere i voti di sAERO tra le pool di Aero per incassare di più nelle prossime 47 ore, cioè per tutto il
-tempo in cui un'allocazione resta bloccata, e tiene il conto di quanto ci prende.
+Dice quanto rendono davvero i tuoi sAERO, ora per ora, e come dividere i voti tra le pool di Aero per incassare di più
+nelle prossime 47 ore, cioè per tutto il tempo in cui un'allocazione resta bloccata. Tiene il conto di quanto ci prende,
+e segue le tue pool LP.
 
 - Pagina: <https://wkisai95.github.io/solid-eureka/> (la stessa che apre l'app Android)
 - Dati nuovi ogni 15 minuti circa, da tutte le reti di Aero: Base, OP, Ethereum, Arbitrum, Ink, Robinhood, Arc, Elysium
@@ -60,19 +61,35 @@ prossimi due giorni.
 
 ## La pagina
 
-- **Quanto** ti aspetti di incassare, con l'intervallo in cui di solito finisce, e la divisione dei voti. Ogni pool si
-  apre: resa di adesso e attesa, ultimi 7 giorni, «Escludi questa pool».
-- **Quante pool usare al massimo**: più pool costano qualche minuto in più e deludono meno spesso.
-- **I tuoi voti**: con l'indirizzo del wallet legge le posizioni e dice se conviene spostarle o restare. Consiglia di
-  spostare solo se il guadagno atteso è almeno del 15%: spostando resti bloccato altre 47 ore. L'indirizzo resta sul
-  dispositivo.
-- **Segui senza votare**: salva la divisione di adesso e dopo 47 ore ti dice quanto avrebbe reso.
-- **Tutte le pool**: ricerca per token, rete o tipo («bluechip», «azioni» e «protocollo» trovano quei gruppi), ordine a
-  scelta, e un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del
-  protocollo e gli AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
-- **I tuoi limiti**: minimo e massimo per pool, reti, pool escluse, solo bluechip. Al primo avvio riprende dal Radar i
-  voti, le esclusioni, le reti spente e «solo bluechip»; non riprende il minimo per pool, che con valori alti (34%)
-  costringeva a poche pool.
+Quattro sezioni, dalla barra in basso. La grafica è una pista d'atterraggio vista dall'alto: vernice bianca sull'asfalto
+per quello che è successo, giallo per quello che è tuo, blu per tutti gli altri.
+
+- **sAERO**. A schermo l'APR effettivo di ogni posizione nelle ultime 24 ore, 48 ore e 7 giorni. Toccando il numero
+  della posizione escono i dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi,
+  APR e voto medio di Aero, ogni ora pool per pool (quanto ha pagato la pool, a quanti voti, la tua parte), quanto ha
+  reso ogni scelta degli ultimi 7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, la
+  divisione dei voti, quante pool usare, i tuoi limiti. Consiglia di spostare solo se il guadagno atteso è almeno del
+  15%, perché spostando resti bloccato altre 47 ore. «Segui senza votare» salva la divisione di adesso e dopo 47 ore
+  dice quanto avrebbe reso.
+- **LP**. Le tue posizioni di liquidità, concentrate e basic, su tutte le reti: profitto con e senza rewards, impermanent
+  loss, prezzi dei token, dove sta il prezzo nel range. Aggiorna da sola le posizioni già trovate; ne cerca di nuove
+  solo quando lo chiedi. I conti sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).
+- **Pool**. Ricerca per token, rete o tipo («bluechip», «azioni» e «protocollo» trovano quei gruppi), ordine a scelta, e
+  un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del protocollo e gli
+  AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
+- **Verifica**. Quanto ci prende il calcolo, giorno per giorno, e come funziona.
+
+Al primo avvio riprende dal Radar i voti, le esclusioni, le reti spente e «solo bluechip»; non riprende il minimo per
+pool, che con valori alti (34%) costringeva a poche pool. Gli indirizzi restano sul dispositivo.
+
+### Come misura l'APR effettivo
+
+Per ogni ora degli ultimi 8 giorni: quello che ogni pool ha pagato ai suoi voti (fee misurate sul gauge e incentivi,
+`poolhist.json`) per la parte di quei voti che era della posizione, dovunque fosse allora (`l` in `pos/N.json`: le
+allocazioni degli ultimi 8 giorni). I totali di ogni giorno sono quelli che il monitor segna a ogni giro. Il risultato si
+divide per il valore degli AERO in stake al prezzo di adesso. Il 30 dicembre 2026, sulle 3.880 posizioni con almeno
+10.000 voti, la differenza dal libro del monitor sulle ultime 24 ore era dello 0,1% (tipica) e sotto lo 0,3% per nove su
+dieci (`tests/hours.py`).
 
 ## I file
 
@@ -80,9 +97,10 @@ prossimi due giorni.
 |---|---|
 | `engine/` | Il calcolo. `python -m engine.run --out out` dopo un giro del monitor |
 | `engine/seed.npz` | Storico orario dal 7 novembre 2026 e prove passate: serve solo al primo avvio, o se `engine.npz` si perde |
-| `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript |
+| `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`: una correzione va fatta in tutti e due) |
 | `tests/test_allocate.py` | La divisione è davvero la migliore: la confronta con una ricerca completa su 250 mercati a caso |
 | `tests/parity.py` | La pagina e il motore danno la stessa divisione |
+| `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
 
 Sul ramo `data`, a ogni giro: `alloc.json` (quello che legge la pagina), `alloclog.json` (le previsioni degli ultimi
@@ -95,6 +113,7 @@ Prima di cambiare la divisione, in Python o nella pagina:
 pip install -r requirements.txt
 python tests/test_allocate.py
 python tests/parity.py            # serve node
+python tests/hours.py CARTELLA    # i file del ramo data
 ```
 
 Il repository è pubblico: indirizzi, numeri delle posizioni e token stanno solo sul dispositivo o nei secret, mai nei

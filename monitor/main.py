@@ -504,7 +504,12 @@ def run(args):
         save_json(out / "lp.json", LP.export(state, cfg, now, params["aero"], public_report.get("aero_usd"), log))
     except Exception:
         log(f"lp.json not written: {traceback.format_exc()[-400:]}")
-    pos_index, pos_shards = R.positions_export(state, params, now, O.expected_gone(state))
+    try:
+        past = O.past_allocations(state, now)
+    except Exception:                       # the page then shows the hours of the current allocation only
+        past = {}
+        log(f"past allocations not written: {traceback.format_exc()[-300:]}")
+    pos_index, pos_shards = R.positions_export(state, params, now, O.expected_gone(state), past)
     pos_dir = out / "pos"
     pos_dir.mkdir(exist_ok=True)
     for old in pos_dir.glob("*.json"):

@@ -1,15 +1,15 @@
 {
   "name": "Allocatore sAERO",
   "short_name": "Allocatore",
-  "description": "Come dividere i tuoi sAERO tra le pool di Aero nelle prossime 47 ore, con quanto ci prende la stima.",
+  "description": "Quanto rendono davvero i tuoi sAERO, come dividere i voti nelle prossime 47 ore e i conti delle tue pool LP.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "lang": "it",
-  "background_color": "#0c1728",
-  "theme_color": "#14284a",
+  "background_color": "#2b3035",
+  "theme_color": "#2b3035",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

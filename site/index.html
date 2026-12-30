@@ -9,205 +9,265 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Allocatore sAERO">
-<meta name="theme-color" content="#14284a">
+<meta name="theme-color" content="#2b3035">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@50..125,100..900&display=swap">
 <style>
-/* An aeronautical chart: navy ink on cold paper, magenta for what is ours, blue for the rest of the market.
-   One family, B612, drawn for cockpit displays: its figures all have the same width. */
+/* A runway seen from above. Every figure is paint on asphalt, in the light theme and in the dark one; words stand on
+   concrete. White paint is what happened, the yellow line is yours, blue lights are everybody else.
+   One family, Saira, whose narrow figures are drawn like the numbers painted at the end of a runway. */
 :root {
-  --paper: #f3f6fa; --sheet: #ffffff; --ink: #14284a; --ink2: #51637c; --rule: #d3dce7; --hush: #e6ecf3;
-  --mag: #b3126f; --mag-soft: #f8e0ed; --blue: #2b67ae; --good: #1f7a4d; --bad: #b4372b; --warn: #8a5600;
-  --on-mag: #ffffff;
+  --concrete: #e5e6e2; --slab: #f7f7f3; --ink: #1e2225; --ink2: #575f65; --joint: #c9ccc6; --hush: #d9dbd5;
+  --tar: #2b3035; --tar2: #383f45; --paint: #f5f5f0; --worn: #b9c0c5; --seam: #4a525a; --dim: #59626a;
+  --mine: #fbc311; --on-mine: #1e2225; --mine-ink: #775700; --others: #5b9fe3; --others-ink: #1d64b3;
+  --up: #2fb59b; --down: #ef6b52; --up-ink: #0b7554; --down-ink: #b03322; --warn-ink: #8a5600;
+  --pad: 16px; --nav: 62px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #0c1728; --sheet: #122036; --ink: #e6edf7; --ink2: #9fb1c8; --rule: #273954; --hush: #1a2b45;
-    --mag: #e0559e; --mag-soft: #3b2140; --blue: #5e9be0; --good: #5cc48c; --bad: #f0796b; --warn: #e0a84a;
-    --on-mag: #16060f;
+    --concrete: #1b1f22; --slab: #24292d; --ink: #f0f0eb; --ink2: #a9b1b7; --joint: #394046; --hush: #323940;
+    --mine-ink: #fbc311; --others-ink: #7fb6ec; --up-ink: #45c9ae; --down-ink: #f58672; --warn-ink: #ffc46b;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --paper: #0c1728; --sheet: #122036; --ink: #e6edf7; --ink2: #9fb1c8; --rule: #273954; --hush: #1a2b45;
-  --mag: #e0559e; --mag-soft: #3b2140; --blue: #5e9be0; --good: #5cc48c; --bad: #f0796b; --warn: #e0a84a;
-  --on-mag: #16060f;
+  --concrete: #1b1f22; --slab: #24292d; --ink: #f0f0eb; --ink2: #a9b1b7; --joint: #394046; --hush: #323940;
+  --mine-ink: #fbc311; --others-ink: #7fb6ec; --up-ink: #45c9ae; --down-ink: #f58672; --warn-ink: #ffc46b;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 "B612", "Segoe UI", system-ui, sans-serif;
-  padding: max(14px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px));
+  margin: 0; background: var(--concrete); color: var(--ink); font: 400 15px/1.5 Saira, "Segoe UI", system-ui, sans-serif; font-stretch: 94%;
+  padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom, 0px) + 28px);
 }
-.page { max-width: 1060px; margin: 0 auto; }
-h1, h2, h3, p { margin: 0; }
-h1 { font-size: 17px; line-height: 1.3; }
-h2 { font-size: 20px; line-height: 1.3; text-wrap: balance; }
-h3 { font-size: 15px; line-height: 1.4; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1 { font-size: 16px; font-weight: 600; line-height: 1.3; }
+h2 { font-size: 23px; font-weight: 700; font-stretch: 80%; line-height: 1.2; text-wrap: balance; }
+h3 { font-size: 16px; font-weight: 600; line-height: 1.35; }
 .quiet { color: var(--ink2); }
 .small { font-size: 13px; line-height: 1.5; }
-.good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
-a { color: var(--blue); }
-button, input, select { font: inherit; color: inherit; }
+.good { color: var(--up-ink); } .bad { color: var(--down-ink); } .warn { color: var(--warn-ink); }
+.nums, table, .kv dd { font-variant-numeric: tabular-nums; }
+a { color: var(--others-ink); }
+button, input, select { font: inherit; font-stretch: inherit; color: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.btn { background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 9px 14px; min-height: 42px; }
-.btn.main { background: var(--mag); border-color: var(--mag); color: var(--on-mag); font-weight: 700; }
+:focus-visible { outline: 2px solid var(--others); outline-offset: 2px; }
+.btn { background: var(--slab); border: 1px solid var(--joint); border-radius: 4px; padding: 9px 14px; min-height: 44px; }
+.btn.main { background: var(--mine); border-color: var(--mine); color: var(--on-mine); font-weight: 600; }
 .btn:disabled { opacity: .55; cursor: default; }
 a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
-.link { background: none; border: 0; padding: 4px 0; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--others-ink); text-decoration: underline; text-underline-offset: 3px; }
 
-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
-header .age { text-align: right; }
-main { display: grid; gap: 40px; padding-top: 22px; }
-section { display: grid; gap: 14px; min-width: 0; }
-.banner { border-left: 4px solid var(--warn); background: var(--sheet); padding: 10px 14px; }
+/* asphalt: where the figures are. It keeps its colours in both themes */
+.tar { background: var(--tar); color: var(--paint); --ink: var(--paint); --ink2: var(--worn); --joint: var(--seam); --hush: var(--tar2); --slab: var(--tar2);
+  --others-ink: #7fb6ec; --mine-ink: var(--mine); --up-ink: #45c9ae; --down-ink: #f58672; --warn-ink: #ffc46b; }
+.top { padding: max(12px, env(safe-area-inset-top, 0px)) 0 10px; }
+.top > div { max-width: 1080px; margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.top .age { text-align: right; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); }
+.hero { padding: 6px 0 24px; }
+.tab { display: grid; gap: 30px; }
+.tab > .wrap { width: 100%; }
+.stack { display: grid; gap: 14px; min-width: 0; }
+.stack.far { gap: 34px; }
+.two { display: grid; gap: 30px; }
+.panel { border-radius: 6px; padding: 16px; display: grid; gap: 14px; min-width: 0; }
+.banner { background: var(--mine); color: var(--on-mine); padding: 10px 0; }
 
-/* what to do now */
-.now { display: grid; gap: 22px; }
-.sum { display: grid; gap: 6px; }
-.sum .big { font-size: 58px; line-height: 1.02; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; }
-.verdict { border-left: 4px solid var(--blue); padding: 2px 0 2px 14px; display: grid; gap: 2px; }
-.verdict.go { border-color: var(--good); }
-.who { display: flex; flex-wrap: wrap; gap: 8px; }
-.tick { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--rule); background: var(--sheet); border-radius: 6px; padding: 7px 11px; min-height: 40px; cursor: pointer; }
-.tick input { width: 17px; height: 17px; accent-color: var(--mag); margin: 0; }
+/* the bar at the bottom: yellow is where you are, as on a sign */
+.nav { position: fixed; inset: auto 0 0 0; z-index: 4; border-top: 1px solid var(--seam); padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.nav > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 560px; margin: 0 auto; height: var(--nav); }
+.nav button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; align-content: center; justify-items: center; gap: 3px; color: var(--worn); font-size: 13px; line-height: 1.2; }
+.nav svg { width: 24px; height: 24px; display: block; }
+.nav button[aria-current] { background: var(--mine); color: var(--on-mine); font-weight: 600; }
+.nav button:focus-visible { outline: 3px solid var(--others); outline-offset: -4px; }
 
-/* the column of votes: every row is as tall as its share, the strip on the left adds up to 100% */
-.column { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
-.pick { display: grid; grid-template-columns: 14px 1fr; min-height: calc(50px + var(--share) * 2.3px); background: none; }
-.pick + .pick { border-top: 2px solid var(--sheet); }
-.pick > i { background: var(--mag); grid-row: 1 / span 2; }
-.pick > button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 0 10px; align-content: start; padding: 11px 14px 10px 12px; width: 100%; }
-.pick + .pick > button { box-shadow: inset 0 1px 0 var(--rule); }
-.pick > button:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; }
-.pick .pc { font-size: 22px; font-weight: 700; line-height: 1.25; }
-.pick .nm { font-weight: 700; overflow-wrap: anywhere; line-height: 1.35; padding-top: 3px; }
-.pick .nm small { display: block; font-weight: 400; font-size: 13px; color: var(--ink2); }
-.pick .usd { text-align: right; padding-top: 3px; }
-.more { grid-column: 2; padding: 0 14px 14px 12px; display: grid; gap: 12px; }
+/* the end of a runway: the position's number and its three stripes */
+.runways { display: grid; gap: 34px; }
+.runway { display: grid; gap: 14px; }
+.mark { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 8px; justify-self: center; padding: 0 18px; border-radius: 6px; }
+.mark:focus-visible { outline: 3px solid var(--others); outline-offset: 4px; }
+.mark .line { width: 8px; height: 34px; background: var(--paint); }
+.mark b { font-size: 118px; line-height: .82; font-weight: 800; font-stretch: 62%; letter-spacing: .01em; padding: 6px 0 8px; font-variant-numeric: lining-nums; }
+.sign { display: inline-flex; align-items: center; gap: 7px; background: var(--mine); color: var(--on-mine); font-weight: 600; font-size: 14px; line-height: 1; padding: 7px 10px 7px 12px; border-radius: 3px; }
+.sign svg { width: 13px; height: 13px; transition: transform .2s; }
+[aria-expanded="true"] .sign svg { transform: rotate(180deg); }
+.stripes { --tall: 150px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 4px; }
+.stripe { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; min-height: calc(var(--tall) + 54px); }
+.stripe i { width: 100%; height: max(3px, calc(var(--h) * var(--tall))); background: repeating-linear-gradient(90deg, var(--paint) 0 17.5%, transparent 17.5% 27.5%); flex: none; }
+.stripe b { font-size: 43px; line-height: 1; font-weight: 800; font-stretch: 62%; padding: 0 0 8px; }
+.spans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; text-align: center; font-size: 15px; color: var(--paint); margin-top: -4px; }
+.runway.next-one .mark b { font-size: 74px; } .runway.next-one .mark .line { height: 18px; }
+.runway.next-one .stripes { --tall: 96px; } .runway.next-one .stripe b { font-size: 36px; } .runway.next-one .stripe { min-height: calc(var(--tall) + 44px); }
+.pos { border-top: 1px solid var(--joint); padding-top: 12px; display: grid; gap: 8px; }
+.whose { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
+
+/* hour by hour: the lights of the last seven days */
+.hours { display: grid; gap: 26px; border-top: 1px solid var(--seam); padding-top: 20px; }
+.lights { display: grid; }
+.lamps { display: grid; grid-template-columns: 52px repeat(24, minmax(0, 1fr)) 50px; align-items: center; }
+.lamps > span { white-space: nowrap; } .lamps > span:last-child { text-align: right; }
+button.lamps { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 52px repeat(24, minmax(0, 1fr)) 50px; align-items: center; min-height: 31px; border-radius: 4px; font-size: 13px; }
+button.lamps:focus-visible { outline: 2px solid var(--others); }
+button.lamps[aria-pressed="true"] { background: var(--tar2); box-shadow: inset 3px 0 0 var(--mine); }
+button.lamps > span:first-child { padding-left: 8px; }
+button.lamps > span:last-child { padding-right: 6px; font-weight: 600; }
+.lamps i { justify-self: center; width: 11px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in oklab, var(--mine) var(--a), var(--dim)); transform: scale(var(--s)); }
+.lamps i.no { background: none; }
+.lamps em { font-style: normal; font-size: 12px; color: var(--worn); grid-column: span 6; }
+.key { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--worn); flex-wrap: wrap; }
+.key i { width: 11px; height: 11px; border-radius: 50%; background: color-mix(in oklab, var(--mine) var(--a), var(--dim)); transform: scale(var(--s)); }
+.hour { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 50px minmax(0, 1fr) 54px 62px; gap: 1px 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--seam); font-size: 14px; font-variant-numeric: tabular-nums; }
+.hour:focus-visible { outline: 2px solid var(--others); } .hour[aria-expanded="true"] { background: var(--tar2); box-shadow: inset 3px 0 0 var(--mine); padding-left: 8px; padding-right: 6px; }
+.hour > b { text-align: right; } .hour > span:nth-child(4) { text-align: right; }
+.inside { background: var(--tar2); padding: 0 6px 8px 8px; box-shadow: inset 3px 0 0 var(--mine); } .inside table { font-size: 13px; } .inside th, .inside td { padding: 5px 0 5px 9px; }
+.hour small { grid-column: 2 / -1; font-size: 13px; color: var(--worn); line-height: 1.4; }
+.hbar { position: relative; height: 12px; background: var(--tar2); }
+.hbar i { position: absolute; inset: 0 auto 0 0; background: var(--paint); }
+.hbar u { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: var(--others); }
+
+/* stay or move */
+.duel { display: grid; gap: 9px; }
+.duel > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) 62px; gap: 10px; align-items: center; font-size: 14px; }
+.duel b { text-align: right; font-size: 17px; }
+.track { position: relative; height: 22px; }
+.track i { position: absolute; inset: 0 auto 0 0; background: var(--c); }
+.track s { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--paint); box-shadow: 0 0 0 1.5px var(--tar); }
+.track s::before, .track s::after { content: ""; position: absolute; top: -6px; width: 2px; height: 14px; background: var(--paint); box-shadow: 0 0 0 1.5px var(--tar); } .track s::after { right: 0; }
+
+/* the split: every line is as long as its share */
+.split { display: grid; }
+.pick { border-top: 1px solid var(--joint); }
+.pick:last-child { border-bottom: 1px solid var(--joint); }
+.pick > button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 7px 10px; padding: 11px 0 12px; align-items: center; }
+.pick > button:focus-visible { outline: 2px solid var(--others); }
+.pick .pc { font-size: 29px; line-height: 1; font-weight: 700; font-stretch: 70%; }
+.nm { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .nm small { display: block; font-weight: 400; font-size: 13px; color: var(--ink2); }
+.pick .usd { font-size: 17px; font-weight: 600; }
+.pick .way { grid-column: 1 / -1; height: 7px; background: var(--hush); } .pick .way i { display: block; height: 100%; background: var(--mine); }
+.more { padding: 2px 0 18px; display: grid; gap: 13px; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* how many pools */
 .howmany { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; }
-.howmany button { all: unset; cursor: pointer; display: grid; gap: 5px; text-align: center; padding: 6px 0; border-radius: 6px; min-width: 0; }
-.howmany button:focus-visible { outline: 2px solid var(--blue); }
-.howmany .bar { height: 84px; display: flex; align-items: end; justify-content: center; }
-.howmany .bar i { width: min(24px, 70%); background: var(--blue); opacity: .45; border-radius: 4px 4px 0 0; }
-.howmany [aria-pressed="true"] .bar i { background: var(--mag); opacity: 1; }
-.howmany .k { font-weight: 700; border-top: 1px solid var(--rule); padding-top: 5px; }
-.howmany [aria-pressed="true"] .k { border-color: var(--mag); color: var(--mag); }
-.howmany .v { font-size: 12px; color: var(--ink2); }
+.howmany button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 4px; text-align: center; min-width: 0; }
+.howmany button:focus-visible { outline: 2px solid var(--others); outline-offset: 2px; }
+.howmany .bar { height: 78px; display: flex; align-items: end; }
+.howmany .bar i { width: 100%; background: var(--worn); }
+.howmany [aria-pressed="true"] .bar i { background: var(--mine); }
+.howmany .k { font-weight: 700; font-size: 16px; line-height: 1.2; } .howmany [aria-pressed="true"] .k { color: var(--mine); }
+.howmany .v { font-size: 12px; color: var(--worn); line-height: 1.3; }
 
-/* what a vote makes: lately, in the last days, next */
-.rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 9px 0; }
-.rates div { display: grid; align-content: start; }
-.rates b { font-size: 18px; line-height: 1.3; }
-.rates span { color: var(--ink2); line-height: 1.35; }
-
-/* figures in rows */
-.kv { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; font-size: 14px; max-width: 560px; }
-.kv dt { color: var(--ink2); } .kv dd { margin: 0; text-align: right; }
-dl { margin: 0; }
+.rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rates div { display: grid; } .rates b { font-size: 25px; line-height: 1.15; font-stretch: 72%; font-weight: 700; } .rates span { color: var(--ink2); font-size: 13px; line-height: 1.35; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; font-size: 14px; max-width: 560px; } .kv dt { color: var(--ink2); } .kv dd { text-align: right; }
+.kv dt.sub, .kv dd.sub { font-size: 13px; color: var(--ink2); margin-top: -4px; } .kv .sum { color: var(--ink); font-weight: 600; border-top: 1px solid var(--joint); padding-top: 6px; margin-top: 2px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th { font-weight: 400; color: var(--ink2); text-align: right; padding: 6px 0 6px 12px; vertical-align: bottom; line-height: 1.35; }
-td { text-align: right; padding: 9px 0 9px 12px; border-top: 1px solid var(--rule); vertical-align: top; }
-th:first-child, td:first-child { text-align: left; padding-left: 0; }
-td:first-child { overflow-wrap: anywhere; }
+td { text-align: right; white-space: nowrap; padding: 9px 0 9px 12px; border-top: 1px solid var(--joint); vertical-align: top; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; } td:first-child { white-space: normal; overflow-wrap: anywhere; }
 .scroll { overflow-x: auto; }
 
-.pos { border-top: 1px solid var(--rule); padding-top: 14px; display: grid; gap: 10px; }
-.pos:first-of-type { border-top: 0; padding-top: 0; }
-.pos-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
-details.each > summary { cursor: pointer; color: var(--blue); font-size: 14px; padding: 4px 0; }
+form.addr { display: flex; flex-wrap: wrap; gap: 10px; } form.addr input { flex: 1 1 230px; min-width: 0; }
+input[type=text], input[type=search], input[type=number], select { background: var(--slab); border: 1px solid var(--joint); border-radius: 4px; padding: 9px 11px; min-height: 44px; font-size: 16px; }
+input::placeholder { color: var(--ink2); opacity: 1; }
+.fields { display: grid; gap: 16px 24px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.field { display: grid; gap: 5px; align-content: start; } .field input { width: 100%; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; } legend { padding: 0 0 6px; }
+.who { display: flex; flex-wrap: wrap; gap: 8px; }
+.tick { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--joint); background: var(--slab); border-radius: 4px; padding: 7px 11px; min-height: 42px; cursor: pointer; }
+.tick input { width: 18px; height: 18px; accent-color: var(--mine); margin: 0; flex: none; }
+.chip { display: inline-flex; align-items: center; gap: 8px; background: var(--hush); border: 0; border-radius: 4px; padding: 6px 10px; font-size: 13px; min-height: 36px; }
 
-form.addr { display: flex; flex-wrap: wrap; gap: 10px; }
-form.addr input { flex: 1 1 250px; min-width: 0; }
-input[type=text], input[type=search], input[type=number], select { background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 9px 11px; min-height: 42px; font-size: 16px; }
-.fields { display: grid; gap: 16px 24px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-.field { display: grid; gap: 5px; align-content: start; }
-.field input, .field select { width: 100%; }
-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
-legend { padding: 0 0 6px; }
-
-details.fold { border-top: 1px solid var(--rule); }
-details.fold > summary { cursor: pointer; padding: 14px 0; list-style: none; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+details.fold { border-top: 1px solid var(--joint); } details.fold:last-of-type { border-bottom: 1px solid var(--joint); }
+details.fold > summary { cursor: pointer; padding: 14px 0; list-style: none; display: flex; justify-content: space-between; gap: 12px; align-items: center; font-weight: 600; font-size: 17px; }
 details.fold > summary::-webkit-details-marker { display: none; }
-details.fold > summary::after { content: "+"; font-size: 20px; line-height: 1; color: var(--ink2); }
-details.fold[open] > summary::after { content: "−"; }
+details.fold > summary::after { content: ""; width: 9px; height: 9px; border: solid var(--ink2); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); flex: none; margin-right: 4px; transition: transform .2s; }
+details.fold[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
 details.fold > div { padding: 2px 0 20px; display: grid; gap: 16px; }
-.folds { border-bottom: 1px solid var(--rule); }
+details.each > summary { cursor: pointer; color: var(--others-ink); font-size: 14px; padding: 4px 0; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink2); }
-.legend span { display: inline-flex; align-items: center; gap: 7px; }
-.legend i { display: inline-block; }
-.k-bar { width: 10px; height: 12px; background: var(--mag); border-radius: 2px 2px 0 0; }
-.k-tick { width: 14px; height: 3px; background: var(--ink); }
-.k-line { width: 16px; height: 2px; background: var(--blue); }
-.chart { position: relative; }
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.tip { position: absolute; z-index: 2; pointer-events: none; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.5; box-shadow: 0 3px 12px rgb(20 40 74 / .16); white-space: nowrap; }
-.tip b { font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink2); } .legend span { display: inline-flex; align-items: center; gap: 7px; } .legend i { display: inline-block; }
+.k-bar { width: 10px; height: 13px; background: var(--mine); } .k-tick { width: 14px; height: 3px; background: var(--paint); } .k-line { width: 16px; height: 3px; background: var(--others); }
+.chart { position: relative; } .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tip { position: absolute; z-index: 2; pointer-events: none; background: var(--paint); color: #1e2225; border-radius: 4px; padding: 7px 10px; font-size: 13px; line-height: 1.45; white-space: nowrap; box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
 
 .list { display: grid; }
-.pool { border-top: 1px solid var(--rule); }
+.pool { border-top: 1px solid var(--joint); }
 .pool > button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 16px; padding: 11px 0; align-items: start; }
-.pool > button:focus-visible { outline: 2px solid var(--blue); }
-.pool .nm { font-weight: 700; overflow-wrap: anywhere; line-height: 1.4; }
-.pool .nm small { display: block; font-weight: 400; font-size: 13px; color: var(--ink2); }
-.pool .n { text-align: right; min-width: 62px; line-height: 1.4; }
-.pool .n small { display: block; font-size: 12px; color: var(--ink2); }
-.pool .in { color: var(--mag); }
+.pool > button:focus-visible { outline: 2px solid var(--others); }
+.pool .n { text-align: right; min-width: 58px; line-height: 1.3; } .pool .n b { font-weight: 700; } .pool .n small { display: block; font-size: 12px; color: var(--ink2); }
+.pool .in { color: var(--on-mine); background: var(--mine); border-radius: 2px; padding: 0 5px; font-size: 13px; line-height: 18px; display: inline-block; margin-left: 6px; }
 .pool.off .nm { font-weight: 400; color: var(--ink2); }
-.pool .more { padding: 2px 0 18px; }
-.bar { display: flex; flex-wrap: wrap; gap: 10px; }
-.bar input { flex: 1 1 190px; min-width: 0; }
-.out { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 8px; background: var(--hush); border: 0; border-radius: 6px; padding: 6px 10px; font-size: 13px; min-height: 34px; }
+.bar-in { display: flex; flex-wrap: wrap; gap: 10px; } .bar-in input { flex: 1 1 190px; min-width: 0; }
 
-footer { margin-top: 24px; display: grid; gap: 8px; }
-.toast { position: fixed; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 460px; background: var(--ink); color: var(--paper); border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; z-index: 5; }
+/* liquidity */
+.sum { display: grid; gap: 2px; } .sum .big { font-size: 70px; line-height: .95; font-weight: 800; font-stretch: 62%; padding: 4px 0; } .sum p { line-height: 1.45; }
+.zero { display: grid; gap: 10px; }
+.zero > div { display: grid; grid-template-columns: 116px minmax(0, 1fr) 74px; gap: 10px; align-items: center; font-size: 14px; } .zero b { text-align: right; }
+.zero .axis { position: relative; height: 20px; } .zero .axis::before { content: ""; position: absolute; left: var(--z); top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--worn); }
+.zero .axis i { position: absolute; top: 0; bottom: 0; left: var(--l); width: var(--w); background: var(--c); }
+.lp { border-top: 1px solid var(--joint); } .lp:last-child { border-bottom: 1px solid var(--joint); }
+.lp > button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 13px 0; }
+.lp > button:focus-visible { outline: 2px solid var(--others); }
+.lp .won { text-align: right; font-weight: 700; font-size: 18px; line-height: 1.25; } .lp .won small { display: block; font-weight: 400; font-size: 13px; }
+.state::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+.range { grid-column: 1 / -1; display: grid; gap: 3px; padding-top: 24px; position: relative; }
+.range > b { position: absolute; top: 2px; left: var(--x); font-size: 13px; font-weight: 600; line-height: 1.4; transform: translateX(var(--t)); white-space: nowrap; }
+.range .rail { position: relative; height: 16px; } .range .rail::before { content: ""; position: absolute; inset: 7px 0; background: var(--joint); }
+.range .rail i { position: absolute; top: 4px; bottom: 4px; left: 18%; right: 18%; background: var(--c); } .range .rail u { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: var(--ink); left: var(--x); box-shadow: 0 0 0 2px var(--concrete); }
+.range .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); padding: 0 18%; }
+.hits { display: grid; border: 1px solid var(--joint); border-radius: 4px; background: var(--slab); }
+.hits button { all: unset; box-sizing: border-box; cursor: pointer; padding: 10px 12px; display: grid; } .hits button + button { border-top: 1px solid var(--joint); } .hits button:focus-visible { outline: 2px solid var(--others); outline-offset: -2px; }
+
+footer { display: grid; gap: 8px; }
+.toast { position: fixed; left: 16px; right: 16px; bottom: calc(var(--nav) + env(safe-area-inset-bottom, 0px) + 12px); margin: 0 auto; max-width: 460px; background: var(--paint); color: #1e2225; border-radius: 4px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; z-index: 5; box-shadow: 0 3px 16px rgb(0 0 0 / .35); }
 .toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
-@media (min-width: 860px) {
-  .now { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 22px 44px; align-items: start; }
-  .side { display: grid; gap: 26px; position: sticky; top: 18px; }
-  .sum .big { font-size: 72px; }
-  main { gap: 52px; }
+@media (min-width: 900px) {
+  :root { --nav: 58px; --pad: 24px; }
+  body { padding-bottom: 60px; display: flex; flex-direction: column; } .top { order: 0; } .banner { order: 1; } .nav { order: 2; } main { order: 3; }
+  .nav { position: static; border-top: 0; border-bottom: 1px solid var(--seam); } .nav > div { max-width: 1080px; padding: 0 var(--pad); grid-template-columns: repeat(4, 150px); }
+  .nav button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 9px; font-size: 15px; } .nav svg { width: 20px; height: 20px; }
+  .toast { bottom: 20px; }
+  .runways { width: 100%; max-width: 560px; margin: 0 auto; }
+  .stripes { --tall: 190px; }
+  .two { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 34px 48px; align-items: start; }
+  .lamps i { width: 14px; }
+  .narrow { max-width: 760px; }
 }
-@media (max-width: 859px) { .side { display: contents; } .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } }
-@media (max-width: 380px) { .howmany { gap: 3px; } .howmany .v { font-size: 11px; } }
+@media (max-width: 360px) { .mark b { font-size: 100px; } .stripe b { font-size: 38px; } .howmany { gap: 4px; } .howmany .v { font-size: 11px; } .lamps, button.lamps { grid-template-columns: 47px repeat(24, minmax(0, 1fr)) 42px; } button.lamps { font-size: 12.5px; } button.lamps > span:first-child { padding-left: 5px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="page">
-  <header>
-    <h1>Allocatore sAERO</h1>
-    <div class="age small quiet"><span id="age">Carico i dati…</span><br><button type="button" class="link small" id="again" hidden>Raccogli dati nuovi</button></div>
-  </header>
+<header class="top tar"><div>
+  <h1>Allocatore sAERO</h1>
+  <div class="age small"><span id="age" class="quiet">Carico i dati…</span> <button type="button" class="link small" id="again" hidden>Raccogli dati nuovi</button></div>
+</div></header>
+<div id="old" class="banner small" hidden><div class="wrap" id="old-t"></div></div>
 
-  <main id="main" hidden>
-    <div id="old" class="banner small" hidden></div>
-    <section class="now" aria-label="Allocazione consigliata">
-      <div class="side">
-        <div class="sum o1">
-          <p id="for" class="quiet"></p>
-          <p class="big" id="total"></p>
-          <p id="usual"></p>
-          <p id="versus" class="quiet"></p>
+<main id="main">
+  <section class="tab" id="t-saero" aria-label="sAERO">
+    <div class="tar hero"><div class="wrap stack">
+      <div class="runways" id="runways"></div>
+      <div class="whose small quiet"><span id="whose"></span><button type="button" class="link small" id="change" hidden>Cambia wallet</button></div>
+      <form class="addr" id="addr-f" hidden>
+        <input type="text" id="addr" aria-label="Indirizzo del wallet" placeholder="Indirizzo del wallet, 0x…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="btn main" type="submit">Mostra</button>
+      </form>
+    </div></div>
+    <div class="wrap two" id="next" hidden>
+      <div class="stack">
+        <h2>Prossime 47 ore</h2>
+        <div class="tar panel">
+          <h3 id="say"></h3>
+          <div class="duel nums" id="duel"></div>
+          <p class="small quiet" id="why"></p>
         </div>
-        <div class="o1" id="verdict-box"></div>
-        <div class="o3" style="display:grid;gap:10px">
-          <h3 id="hm-t">Quante pool usare al massimo</h3>
-          <div class="howmany" id="howmany" role="group" aria-labelledby="hm-t"></div>
-          <p class="small quiet" id="hm-note"></p>
-        </div>
-      </div>
-      <div class="o2" style="display:grid;gap:12px">
-        <div class="column" id="column"></div>
+        <div class="split nums" id="column"></div>
         <p class="small quiet" id="nets"></p>
         <div class="acts">
           <button type="button" class="btn main" id="copy">Copia le percentuali</button>
@@ -215,34 +275,65 @@ footer { margin-top: 24px; display: grid; gap: 8px; }
           <a class="btn" href="https://app.aero.xyz" target="_blank" rel="noopener">Apri Aero</a>
         </div>
       </div>
-    </section>
-
-    <section id="mine">
-      <h2>I tuoi voti</h2>
-      <form class="addr" id="addr-f">
-        <input type="text" id="addr" aria-label="Indirizzo del wallet" placeholder="Indirizzo del wallet, 0x…" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="btn" type="submit">Mostra</button>
-      </form>
-      <p class="small quiet" id="mine-note"></p>
-      <div id="mine-list" style="display:grid;gap:16px"></div>
-    </section>
-
-    <section id="proof">
-      <h2>Quanto ci prende</h2>
-      <p id="proof-text"></p>
-      <div class="scroll"><table id="proof-t"></table></div>
-      <div style="display:grid;gap:10px">
-        <h3 id="proof-ct"></h3>
-        <div class="legend"><span><i class="k-bar"></i>incassato</span><span><i class="k-tick"></i>stimato</span><span><i class="k-line"></i>voto medio di Aero</span></div>
-        <div class="chart" id="proof-c"></div>
-        <p class="small quiet" id="proof-n"></p>
+      <div class="stack far">
+        <div class="tar panel">
+          <h3 id="hm-t">Quante pool usare al massimo</h3>
+          <div class="howmany nums" id="howmany" role="group" aria-labelledby="hm-t"></div>
+          <p class="small quiet" id="hm-note"></p>
+        </div>
+        <div class="stack" id="watch-box" hidden><h2>Le divisioni che segui</h2><div id="watch" class="stack"></div></div>
+        <div>
+          <details class="fold" id="limits"><summary>I tuoi limiti</summary><div>
+            <div class="fields">
+              <label class="field" id="size-f"><span>Voti da dividere</span><input type="text" id="size" inputmode="decimal"><span class="small quiet" id="size-n"></span></label>
+              <label class="field"><span>Minimo per pool, %</span><input type="number" id="least" min="1" max="50" step="1" inputmode="numeric"></label>
+              <label class="field"><span>Massimo per pool, %</span><input type="number" id="most" min="5" max="100" step="1" inputmode="numeric"></label>
+              <label class="field"><span>Aggiungi una rete solo se vale almeno, $</span><input type="number" id="cost" min="0" max="50" step="0.5" inputmode="decimal"><span class="small quiet">Ogni rete è una transazione in più.</span></label>
+            </div>
+            <fieldset><legend>Reti</legend><div class="who" id="nets-on"></div></fieldset>
+            <label class="tick" style="justify-self:start"><input type="checkbox" id="blue"> Solo pool bluechip: ETH, BTC e stablecoin principali</label>
+            <div class="stack" style="gap:8px" id="out-box"><h3>Escluse da te</h3><div class="who" id="out"></div></div>
+          </div></details>
+        </div>
       </div>
-      <div style="display:grid;gap:14px" id="watch-box" hidden><h3>Le divisioni che segui</h3><div id="watch" style="display:grid;gap:16px"></div></div>
-    </section>
+    </div>
+  </section>
 
-    <section id="all">
+  <section class="tab" id="t-lp" aria-label="Le tue pool LP" hidden>
+    <div class="tar hero"><div class="wrap stack" id="lp-hero"></div></div>
+    <div class="wrap stack">
+      <p class="small quiet" id="lp-state" aria-live="polite" hidden></p>
+      <div id="lp-diag" class="small"></div>
+      <div id="lp-list" class="nums"></div>
+      <div id="lp-notes" class="stack small quiet" style="gap:6px"></div>
+      <div class="acts" id="lp-acts" hidden>
+        <button type="button" class="btn main" id="lp-again">Aggiorna</button>
+        <button type="button" class="btn" id="lp-search">Cerca nuove posizioni</button>
+      </div>
+      <div>
+        <details class="fold" id="lp-one"><summary>Cerca in una pool precisa</summary><div class="lp-pick">
+          <input type="search" id="lp-pool" autocomplete="off" spellcheck="false" placeholder="Scrivi i token, per esempio AERO/USDC" aria-label="Pool in cui cercare la tua posizione">
+          <div class="hits" id="lp-pool-list" hidden></div>
+        </div></details>
+        <details class="fold" id="lp-who"><summary>Wallet con la liquidità</summary><div>
+          <form class="addr" id="lp-form">
+            <input type="text" id="lp-addr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x…, anche più di uno" aria-label="Indirizzi dei wallet con la liquidità">
+            <button type="submit" class="btn">Mostra</button>
+          </form>
+          <p class="small quiet">Resta su questo dispositivo. La pagina legge le tue posizioni dai nodi pubblici delle reti e dagli explorer, mai dal monitor.</p>
+        </div></details>
+        <details class="fold"><summary>Come fa i conti</summary><div class="small">
+          <p>Ogni deposito conta al prezzo del suo momento. Un reward che rimetti nella stessa pool entro 48 ore è un nuovo deposito: da lì in poi segue il prezzo della pool. L'impermanent loss confronta il valore di adesso con quello dei token che hai messo, se li avessi tenuti.</p>
+          <p>Aggiorna da sola le posizioni che ha già trovato. Ne cerca di nuove, nelle pool concentrate e nelle basic, solo quando premi «Cerca nuove posizioni».</p>
+        </div></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="t-pool" aria-label="Tutte le pool" hidden>
+    <div class="wrap stack narrow" style="padding-top:20px">
       <h2>Tutte le pool</h2>
-      <div class="bar">
+      <div class="bar-in">
         <input type="search" id="q" aria-label="Cerca una pool" placeholder="Token, rete o tipo">
         <select id="sort" aria-label="Ordina per">
           <option value="exp">Resa attesa</option>
@@ -255,33 +346,39 @@ footer { margin-top: 24px; display: grid; gap: 8px; }
       </div>
       <p class="small quiet" id="all-note"></p>
       <button type="button" class="btn" id="q-rule" style="justify-self:start" hidden></button>
-      <div class="list" id="list"></div>
+      <div class="list nums" id="list"></div>
       <button type="button" class="btn" id="morepools" hidden>Mostra altre pool</button>
-    </section>
+    </div>
+  </section>
 
-    <section>
-      <div class="folds">
-        <details class="fold" id="limits"><summary><h2>I tuoi limiti</h2></summary><div>
-          <div class="fields">
-            <label class="field" id="size-f"><span>Voti da dividere</span><input type="text" id="size" inputmode="decimal"><span class="small quiet" id="size-n"></span></label>
-            <label class="field"><span>Minimo per pool, %</span><input type="number" id="least" min="1" max="50" step="1" inputmode="numeric"></label>
-            <label class="field"><span>Massimo per pool, %</span><input type="number" id="most" min="5" max="100" step="1" inputmode="numeric"></label>
-            <label class="field"><span>Aggiungi una rete solo se vale almeno, $</span><input type="number" id="cost" min="0" max="50" step="0.5" inputmode="decimal"><span class="small quiet">Ogni rete è una transazione in più.</span></label>
-          </div>
-          <fieldset><legend>Reti</legend><div class="who" id="nets-on"></div></fieldset>
-          <label class="tick" style="justify-self:start"><input type="checkbox" id="blue"> Solo pool bluechip: ETH, BTC e stablecoin principali</label>
-          <div style="display:grid;gap:8px" id="out-box"><h3>Escluse da te</h3><div class="out" id="out"></div></div>
-        </div></details>
-        <details class="fold"><summary><h2>Come calcola</h2></summary><div id="how"></div></details>
+  <section class="tab" id="t-conti" aria-label="Quanto ci prende" hidden>
+    <div class="wrap stack narrow" id="proof" style="padding-top:20px">
+      <h2>Quanto ci prende</h2>
+      <p id="proof-text"></p>
+      <div class="scroll"><table id="proof-t"></table></div>
+      <div class="tar panel">
+        <h3 id="proof-ct"></h3>
+        <div class="legend"><span><i class="k-bar"></i>incassato</span><span><i class="k-tick"></i>stimato</span><span><i class="k-line"></i>voto medio di Aero</span></div>
+        <div class="chart" id="proof-c"></div>
       </div>
-    </section>
-  </main>
+      <p class="small quiet" id="proof-n"></p>
+    </div>
+    <div class="wrap narrow stack far">
+      <div class="stack"><h2>Come calcola</h2><div id="how" class="stack"></div></div>
+      <footer class="small quiet">
+        <span>Gli altri dati raccolti, con le tabelle complete: <button type="button" class="link small" id="to-monitor">apri il Monitor</button></span>
+        <span>Stime dai dati pubblici della chain. Non è una consulenza finanziaria.</span>
+      </footer>
+    </div>
+  </section>
+</main>
 
-  <footer class="small quiet">
-    <span>Posizioni di liquidità, resa ora per ora e tutto il resto: <button type="button" class="link small" id="to-monitor">apri il Monitor</button></span>
-    <span>Stime dai dati pubblici della chain. Non è una consulenza finanziaria.</span>
-  </footer>
-</div>
+<nav class="nav tar" aria-label="Sezioni"><div>
+  <button type="button" data-tab="saero" aria-current="page"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9h4v12H3zM10 3h4v18h-4zM17 7h4v14h-4z"/></svg>sAERO</button>
+  <button type="button" data-tab="lp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="8.6" cy="12" r="6.4"/><circle cx="15.4" cy="12" r="6.4"/></svg>LP</button>
+  <button type="button" data-tab="pool"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 4h4v4H3zM10 4.7h11v2.6H10zM3 10h4v4H3zM10 10.7h11v2.6H10zM3 16h4v4H3zM10 16.7h11v2.6H10z"/></svg>Pool</button>
+  <button type="button" data-tab="conti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M3.5 12.5l5.6 5.7L20.5 6"/></svg>Verifica</button>
+</div></nav>
 <div class="toast" id="toast" role="status" hidden><span id="toast-t"></span><button type="button" id="toast-b" hidden></button></div>
 
 <script>
@@ -538,7 +635,8 @@ if (!O) {
 O = { ...DEF, ...O };
 const save = () => LS.set("alloc-v1", O);
 
-let D = null, SHARDS = {}, POSI = null, FLOG = null, ME = null, meErr = "", sol = {}, open = null, openRow = null, shown = 25, timers = [];
+let D = null, SHARDS = {}, POSI = null, FLOG = null, ME = null, meErr = "", sol = {}, open = null, openRow = null, shown = 25;
+const timers = [];
 
 /* ---- data: the files of the last commit of the `data` branch, which never change; the site's copy as a fallback ---- */
 let sha = null, shaAt = 0, loaded = null;
@@ -571,7 +669,7 @@ const match = (p, q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean)
 const whyOut = p => p.x ? "non si può votare" : O.keys.includes(p.k) ? "esclusa da te" : O.rules.some(r => match(p, r)) ? `esclusa dalla ricerca «${O.rules.find(r => match(p, r))}»`
   : O.off.includes(p.c) ? "rete spenta" : O.blue && !p.b ? "non è bluechip" : "";
 const kindOf = p => /^CL/.test(p.t || "") ? "concentrata" : p.t === "stable" ? "basic stabile" : p.t === "volatile" ? "basic volatile" : "";
-const where = p => [p.c, kindOf(p) ? `${kindOf(p)}${/^CL/.test(p.t) ? " " + p.t.slice(2) : ""}` : ""].filter(Boolean).join(", ");
+const place = p => [p.c, kindOf(p) ? `${kindOf(p)}${/^CL/.test(p.t) ? " " + p.t.slice(2) : ""}` : ""].filter(Boolean).join(", ");
 
 /* the positions being moved: their votes leave the pools they are in */
 const chosen = () => ME && ME.pos ? ME.pos.filter(p => !O.skip.includes(p.id)) : [];
@@ -616,6 +714,24 @@ function staying() {
   return keys.reduce((t, k) => t + (by[k] ? by[k].p * mine[k] / Math.max(held(by[k]), mine[k]) * c : 0), 0);
 }
 
+/* ---- sections ---- */
+let tab = "saero";
+const tops = {};
+function go(t) {
+  if (t === tab) { scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  tops[tab] = scrollY; tab = t;
+  for (const b of document.querySelectorAll(".nav button")) {
+    const on = b.dataset.tab === t;
+    $("t-" + b.dataset.tab).hidden = !on;
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+  if (D && t === "conti") drawProof();
+  if (D && t === "pool") drawList();
+  if (t === "lp") lpMaybe();
+  scrollTo(0, tops[t] || 0);
+}
+for (const b of document.querySelectorAll(".nav button")) b.addEventListener("click", () => go(b.dataset.tab));
+
 /* ---- drawing ---- */
 /* a list drawn again leaves the keyboard where it was */
 function redraw(box, kids) {
@@ -625,13 +741,20 @@ function redraw(box, kids) {
   const b = at < 0 ? null : (id && all().find(x => x.getAttribute("aria-controls") === id)) || all()[at];
   if (b) b.focus({ preventScroll: true });
 }
+const SVG = "http://www.w3.org/2000/svg";
+function sv(tag, a, ...kids) { const e = document.createElementNS(SVG, tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; }
+const chevron = () => sv("svg", { viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", "stroke-width": 2.4, "aria-hidden": "true" }, sv("path", { d: "M1.5 3.5L6 8.5l4.5-5" }));
+const rows2 = (props, list) => { const kv = el("dl", props); for (const [k, v, c] of list) kv.append(el("dt", { class: c }, k), el("dd", { class: c }, v)); return kv; };
+
 function render() {
   if (!D) return;
-  $("main").hidden = false;
+  $("next").hidden = false;
   if (!D.track.ks.includes(O.pools)) O.pools = 8;
   sol = { [O.pools]: solve(O.pools) };
   LS.set("alloc-last", { ap: Math.round(sol[O.pools].size), k: sol[O.pools].rows.map(r => r.p.k) });          // the Monitor marks these pools
-  drawNow(); drawMine(); drawProof(); drawWatch(); drawList(); drawLimits(); drawHow(); age();
+  drawRunways(); drawNext(); drawWatch(); drawLimits(); drawHow(); age();
+  if (tab === "pool") drawList();
+  if (tab === "conti") drawProof();
   alternatives();
 }
 /* the split for every other number of pools, one at a time, so that a slow phone never stops answering */
@@ -651,48 +774,213 @@ function alternatives() {
   step();
 }
 
-function band() { return D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]); }
+/* ---- your sAERO: what they really earned ---- */
+const WINS = [[24, "24 ore"], [48, "48 ore"], [168, "7 giorni"]], YEAR = 365 * 24 * H;
+let openPos = null, dayOpen = null, hourOpen = null, editing = false, reading = false;
+const FD = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }), FH = fmt({ hour: "2-digit", hourCycle: "h23" }), FW = fmt({ weekday: "short", day: "numeric" });
+const dayKey = t => FD.format(new Date(t * 1000)), hourOf = t => +FH.format(new Date(t * 1000)) % 24;
+const yearly = (dollars, secs, aero) => D && D.aero_usd > 0 && aero > 0 && secs > 600 ? dollars / secs * YEAR / (aero * D.aero_usd) * 100 : null;
+const pctA = a => a == null ? "–" : pct(a, a < 9.95 ? 1 : 0), pct1 = a => a == null ? "–" : pct(a, a < 99.95 ? 1 : 0);
+const since = t => { const k = dayKey(t), now = Date.now() / 1000; return (k === dayKey(now) ? "oggi" : k === dayKey(now - 86400) ? "ieri" : FW.format(new Date(t * 1000))) + " alle " + clock(t); };
 
-function drawNow() {
-  const s = sol[O.pools], b = band(), avg = D.market.next * s.size, c = chosen();
-  $("for").textContent = `Con ${int(s.size)} voti, nelle prossime ${D.hours} ore`;
-  $("total").textContent = s.rows.length ? usd(s.usd) : "0 $";
-  const u = $("usual");
-  u.replaceChildren();
-  const a = apr(s.usd, s.size), m = apr(avg, s.size);
-  $("versus").textContent = s.rows.length ? `Il voto medio di Aero farebbe ${usd(avg)}${m ? `, il ${pct(m)}` : ""}.` : "";
-  if (s.rows.length) u.append((a ? `Il ${pct(a)} l'anno. ` : "") + (b ? `Di solito finisce tra ${int(s.usd * b.p10)} e ${usd(s.usd * b.p90)}.` : ""));
-  else u.append("Con questi limiti non resta nessuna pool da votare: allargali in «I tuoi limiti».");
-
-  const v = $("verdict-box");
-  v.replaceChildren();
-  if (c.length && s.rows.length) {
-    const now = Date.now() / 1000, locked = c.filter(p => p.ends > now), stay = staying(), gain = s.usd - stay, rel = stay > 0 ? gain / stay : Infinity;
-    const box = el("div", { class: "verdict" }), names = l => l.map(p => "#" + p.id).join(", ");
-    const placed = Object.keys(own()).length > 0;
-    if (locked.length) {
-      const end = Math.max(...locked.map(p => p.ends));
-      box.append(el("b", null, `${names(locked)} ${locked.length > 1 ? "bloccate" : "bloccata"} fino a ${when(end)}`),
-        el("span", null, `Dove ${c.length > 1 ? "sono" : "è"} adesso ${c.length > 1 ? "dovrebbero" : "dovrebbe"} fare ${usd(stay)} in ${D.hours} ore. Qui sotto c'è la divisione che farei con i dati di ora: riguardala quando ${locked.length > 1 ? "si liberano" : "si libera"}.`));
-    } else if (!placed) {
-      box.classList.add("go");
-      box.append(el("b", null, "I voti sono fermi: allocali"), el("span", null, "Adesso non stanno rendendo niente."));
-    } else if (rel >= MOVE_MIN) {
-      box.classList.add("go");
-      box.append(el("b", null, `Conviene spostare: ${signed(gain, usd)} in ${D.hours} ore`), el("span", null, `Dove sei adesso farebbero ${usd(stay)}, qui ${usd(s.usd)} (${signed(rel * 100, x => pct(x))}).`));
-    } else {
-      box.append(el("b", null, "Meglio restare dove sei"),
-        el("span", null, gain > 0 ? `Spostando guadagneresti solo ${usd(gain)} in più (${signed(rel * 100, x => pct(x))}) e resteresti bloccato altre ${D.cooldown_h} ore. Sotto il ${pct(MOVE_MIN * 100)} conviene aspettare un'occasione migliore.`
-          : `Dove sei adesso dovresti fare ${usd(stay)}, più che spostando.`));
-    }
-    v.append(box);
+/* where a position's votes were in the last 8 days, one stretch per allocation and chain. rows: its allocations of now,
+   past: those before, both as in the shard s; wf: what a vote weighs when the pay is shared */
+function segments(rows, past, s, wf) {
+  const by = new Map(), one = al => al.map(([i, v]) => ({ k: s.keys[i], n: s.names[i], v: v * wf }));
+  for (const [cid, t, al] of past || []) (by.get(cid) || by.set(cid, []).get(cid)).push({ from: t, at: one(al) });
+  for (const c of rows) if (!by.has(c[0])) by.set(c[0], [{ from: c[6] || 0, at: one(c[5]) }]);
+  return [...by.values()].flatMap(l => l.map((x, i) => ({ ...x, to: i + 1 < l.length ? l[i + 1].from : Infinity }))).filter(x => x.at.length).sort((a, b) => a.from - b.from);
+}
+/* Hour by hour, pool by pool: what every pool paid its voters in that hour (poolhist.json) times the share of its votes
+   that were this position's, wherever they were then. The monitor's own book, kept at every run, has each day's
+   exact total (UTC): the hours of a day are set to add up to it, starting from the one in which the votes moved. */
+function hoursOf(p) {
+  const out = [];
+  for (let i = 0; i < HIST.n; i++) {
+    const t = HIST.t0 + i * H, end = Math.min(t + H, HIST.generated);
+    if (end <= t) break;
+    const h = { t, end, usd: 0, parts: [], moved: 0 };
+    p.segs.forEach((s, n) => {
+      const f = Math.max(0, Math.min(s.to, end) - Math.max(t, s.from)) / (end - t);
+      if (!f) return;
+      if (s.from > t) h.moved = s.from;
+      for (const a of s.at) {
+        const q = HIST.p[a.k], j = q ? i - q[0] : -1, paid = q && j >= 0 && j < q[1].length ? q[1][j] || 0 : 0, votes = paid ? q[2][j] || 0 : 0;
+        const u = votes ? paid * f * a.v / Math.max(votes, a.v) : 0;
+        h.parts.push([n, a, u, paid, votes, f]); h.usd += u;
+      }
+    });
+    out.push(h);
   }
+  const scale = (h, u) => { const c = h.usd > 0 ? u / h.usd : 0; for (const x of h.parts) x[2] *= c; h.usd = h.usd > 0 ? u : 0; };
+  for (const [day, total] of (p.r && p.r[6]) || []) {
+    const hs = out.filter(h => h.t >= day && h.t < day + 24 * H);
+    if (day < HIST.t0 || !hs.length) continue;
+    const sum = () => hs.reduce((t, h) => t + h.usd, 0), moves = hs.filter(h => h.moved && h.usd > 0);
+    for (const h of moves) scale(h, Math.max(h.usd * 0.1, h.usd + (total - sum()) / moves.length));
+    const s = sum();
+    if (s > 0 && total > 0) { const c = Math.min(1.6, Math.max(0.6, total / s)); for (const h of hs) scale(h, h.usd * c); }
+  }
+  return out;
+}
+/* what one vote made on average, hour by hour, in all of Aero */
+let MKT = null;
+function market() {
+  if (MKT && MKT.for === HIST.generated) return MKT;
+  const paid = new Array(HIST.n).fill(0), votes = new Array(HIST.n).fill(0);
+  for (const k in HIST.p) { const [a, r, v] = HIST.p[k]; for (let j = 0; j < v.length; j++) if (a + j < HIST.n) { paid[a + j] += r[j] || 0; votes[a + j] += v[j] || 0; } }
+  return MKT = { for: HIST.generated, per: paid.map((x, i) => votes[i] ? x / votes[i] : 0) };
+}
+/* the last n hours of a position: dollars, seconds they were made in, yearly rate; and the average vote's */
+function inLast(p, n) {
+  const r = p.r;
+  if (!p.hours) {
+    const w = r && n === 24 ? [r[2], r[3]] : r && n === 168 ? [r[4], r[5]] : null;
+    return w && w[1] > 0 ? { usd: w[0], apr: yearly(w[0], w[1], p.aero), avg: null } : { usd: null, apr: null, avg: null };
+  }
+  const now = HIST.generated, a = Math.max(now - n * H, p.born), M = market().per;
+  let usd = 0, m = 0;
+  p.hours.forEach((h, i) => { const f = Math.max(0, h.end - Math.max(h.t, a)) / (h.end - h.t); usd += h.usd * f; m += M[i] * f; });
+  return { usd, apr: yearly(usd, now - a, p.aero), avg: yearly(m, now - a, 1) };
+}
+
+function drawRunways() {
+  const box = $("runways"), addr = LS.get("radar-addr") || "", has = ME && ME.pos;
+  $("addr-f").hidden = !!addr && !editing;
+  $("change").hidden = !addr || editing;
+  $("whose").textContent = addr && !editing ? `Wallet ${addr.slice(0, 6)}…${addr.slice(-4)}, letto solo da questo dispositivo` : "";
+  const say = (t, s) => box.replaceChildren(el("div", { class: "stack", style: "gap:6px" }, el("h2", null, t), s && el("p", { class: "quiet" }, s)));
+  if (!addr) return say("Quanto rendono davvero i tuoi sAERO", "Scrivi l'indirizzo del wallet: compare l'APR effettivo di ogni posizione. L'indirizzo resta su questo dispositivo.");
+  if (!has) return meErr ? say("Non riesco a leggere i tuoi sAERO", meErr) : say("Leggo i tuoi sAERO…");
+  if (!ME.pos.length) return say("Questo wallet non ha sAERO", "Prova con un altro indirizzo.");
+  redraw(box, [el("h2", { style: "font-size:17px;font-stretch:94%;font-weight:600" }, ME.pos.length > 1 ? "APR effettivo delle tue posizioni" : "APR effettivo dei tuoi sAERO"), ...ME.pos.map(runway)]);
+}
+function runway(p, i) {
+  const w = WINS.map(([n, label]) => ({ label, ...inLast(p, n) })), idle = !p.placed && !w.some(x => x.apr > 0), top = Math.max(...w.map(x => x.apr || 0), 1e-9), isOpen = openPos === p.id, id = "h-" + p.id;
+  const box = el("article", { class: "runway" + (i ? " next-one" : "") },
+    el("button", { type: "button", class: "mark", "aria-expanded": String(isOpen), "aria-controls": id, "aria-label": `Posizione ${p.id}, ${isOpen ? "chiudi" : "apri"} i dettagli ora per ora`,
+      onclick: () => { openPos = isOpen ? null : p.id; dayOpen = hourOpen = null; drawRunways(); } },
+      el("span", { class: "line", "aria-hidden": "true" }), el("b", null, String(p.id)), el("span", { class: "sign" }, isOpen ? "Chiudi" : "Ora per ora", chevron())),
+    idle && el("p", { class: "quiet", style: "text-align:center" }, "Non vota nessuna pool: non sta rendendo."),
+    !idle && el("div", { class: "stripes", role: "img", "aria-label": "APR effettivo: " + w.map(x => `${x.label} ${pct1(x.apr)}`).join(", ") }, ...w.map(x => el("div", { class: "stripe", style: `--h:${((x.apr || 0) / top).toFixed(4)}` }, el("b", null, pct1(x.apr)), el("i")))),
+    !idle && el("div", { class: "spans" }, ...w.map(x => el("span", null, x.label))));
+  if (isOpen) box.append(details(p, id));
+  return box;
+}
+
+/* everything that is known of a position, down to the hour */
+const partsText = (list, cut = 4) => {
+  const by = new Map();
+  for (const [, a, u] of list) by.set(a.k, [a.n, (by.get(a.k) || [0, 0])[1] + u]);
+  const all = [...by.values()].sort((a, b) => b[1] - a[1]), rest = all.slice(cut);
+  return all.length < 2 ? all.map(x => x[0]).join("") : all.slice(0, cut).map(x => `${x[0]} ${usd(x[1])}`).join(", ") + (rest.length ? ` e altre ${rest.length} ${usd(rest.reduce((t, x) => t + x[1], 0))}` : "");
+};
+/* one hour, pool by pool: what the pool paid, to how many votes, and the part that was yours */
+const inside = h => el("div", { class: "inside" }, el("table", null, el("thead", null, el("tr", null, ...["Pool", "Ha pagato", "Voti", "Tua parte", "A te"].map(x => el("th", { scope: "col" }, x)))),
+  el("tbody", null, ...h.parts.slice().sort((a, b) => b[2] - a[2]).map(([, a, u, paid, votes, f]) => el("tr", null, el("td", null, a.n, f < 0.99 && el("div", { class: "quiet" }, `per ${Math.max(1, Math.round(f * (h.end - h.t) / 60))} minuti`)),
+    el("td", null, usd(paid)), el("td", null, votes >= 1e6 ? nf(1).format(votes / 1e6) + " mln" : votes ? int(votes) : "–"), el("td", null, votes ? pct(a.v / Math.max(votes, a.v) * 100, a.v / votes < 0.0995 ? 1 : 0) : "–"), el("td", null, el("b", null, usd(u))))))),
+  h.moved > 0 && el("p", { class: "small quiet", style: "padding-top:6px" }, "In quest'ora i voti si sono spostati e le fee non arrivano uguali ogni minuto: quello che è andato a te è misurato dal monitor a ogni giro."));
+function details(p, id) {
+  const box = el("div", { class: "hours", id }), now = Date.now() / 1000;
+  if (!p.hours) return box.append(el("p", { class: "quiet" }, "Lo storico orario non è ancora arrivato: riprova tra un minuto."), where(p, now)), box;
+  const M = market().per, apr = h => yearly(h.usd, h.end - h.t, p.aero) || 0, from = Math.max(HIST.generated - 168 * H, p.born - H);
+  const avg = new Map(p.hours.map((h, i) => [h.t, yearly(M[i], h.end - h.t, 1) || 0]));
+  const hs = p.hours.filter(h => h.end > from), days = [];
+  for (const h of hs) { const k = dayKey(h.t); let d = days[days.length - 1]; if (!d || d.k !== k) days.push(d = { k, t: h.t, at: [], list: [] }); d.at[hourOf(h.t)] = h; d.list.push(h); }
+  days.reverse();
+  const sorted = hs.map(apr).sort((a, b) => a - b), full = Math.max(sorted[Math.floor(sorted.length * 0.95)] || 0, 1e-9);
+  const lamp = v => { const s = Math.min(1, v / full); return `--a:${Math.round(s * 100)}%;--s:${(0.34 + 0.66 * Math.sqrt(s)).toFixed(2)}`; };
+  const total = list => { const u = list.reduce((t, h) => t + h.usd, 0); return [u, yearly(u, list.reduce((t, h) => t + h.end - h.t, 0), p.aero)]; };
+  const name = d => d.k === dayKey(now) ? "oggi" : d.k === dayKey(now - 86400) ? "ieri" : FW.format(new Date(d.t * 1000));
+
+  /* seven days of lights */
+  box.append(el("div", { class: "stack", style: "gap:10px" }, el("h3", null, "Ultimi 7 giorni, ora per ora"),
+    el("div", { class: "lights" }, el("div", { class: "lamps", "aria-hidden": "true" }, el("span"), ...["0", "6", "12", "18"].map(x => el("em", null, x)), el("span")),
+      ...days.map(d => { const [u, a] = total(d.list), on = dayOpen === d.k;
+        return el("button", { type: "button", class: "lamps", "aria-pressed": String(on), "aria-label": `${dayOf(d.t)}: APR ${pctA(a)}, ${usd(u)}`, onclick: () => { dayOpen = on ? null : d.k; hourOpen = null; drawRunways(); } },
+          el("span", null, name(d)), ...Array.from({ length: 24 }, (_, i) => d.at[i] ? el("i", { style: lamp(apr(d.at[i])) }) : el("i", { class: "no" })), el("span", null, pctA(a))); })),
+    el("div", { class: "key" }, "Una luce è un'ora:", el("i", { style: lamp(0) }), "0%", el("i", { style: lamp(full / 2) }), pct(full / 2), el("i", { style: lamp(full) }), `${pct(full)} o più. Tocca un giorno per le sue ore.`)));
+
+  /* the hours, one by one */
+  const day = days.find(d => d.k === dayOpen), list = (day ? day.list : hs.slice(-25)).slice().reverse(), [u, a] = day ? total(day.list) : [inLast(p, 24).usd, inLast(p, 24).apr];
+  const top = Math.max(...list.map(apr), 1e-9), two = h => String(h).padStart(2, "0");
+  box.append(el("div", { class: "stack", style: "gap:8px" }, el("h3", null, `${day ? dayOf(day.t)[0].toUpperCase() + dayOf(day.t).slice(1) : "Ultime 24 ore"}: ${usd(u)}, APR ${pctA(a)}`),
+    el("div", { class: "key" }, el("span", { style: "display:inline-block;width:3px;height:14px;background:var(--others)" }), "il voto medio di Aero nella stessa ora"),
+    el("div", null, ...list.flatMap(h => [el("button", { type: "button", class: "hour", "aria-expanded": String(hourOpen === h.t), onclick: () => { hourOpen = hourOpen === h.t ? null : h.t; drawRunways(); } }, el("span", null, `${two(hourOf(h.t))}–${two(hourOf(h.t + H))}`),
+      el("span", { class: "hbar" }, el("i", { style: `width:${(apr(h) / top * 100).toFixed(1)}%` }), avg.get(h.t) <= top && el("u", { style: `left:${(avg.get(h.t) / top * 100).toFixed(1)}%` })),
+      el("b", null, pctA(apr(h))), el("span", null, usd(h.usd)),
+      el("small", null, h.parts.length ? partsText(h.parts) : "nessun voto allocato", h.moved ? `. Spostati alle ${clock(h.moved)}` : "", h.end - h.t < H - 60 ? ". Ora in corso" : "")), hourOpen === h.t && h.parts.length && inside(h)].filter(Boolean)))));
+
+  /* where the votes were, and what each choice paid */
+  const seen = p.segs.map((s, n) => ({ s, n })).filter(({ s }) => s.to > from).reverse().map(({ s, n }) => {
+    const a0 = Math.max(s.from, from), b0 = Math.min(s.to, HIST.generated);
+    const u = hs.reduce((t, h) => t + h.parts.reduce((x, q) => x + (q[0] === n ? q[2] : 0), 0) * (h.t < from ? Math.max(0, h.end - from) / (h.end - h.t) : 1), 0);
+    return el("tr", null, el("td", null, el("b", null, s.at.map(x => s.at.length > 1 ? `${x.n} ${pct(x.v / s.at.reduce((t, y) => t + y.v, 0) * 100)}` : x.n).join(", ")), el("div", { class: "small quiet" }, s.from < from ? `già lì sette giorni fa` : `da ${since(s.from)}`)),
+      el("td", null, `${nf(0).format((b0 - a0) / H)} ore`), el("td", null, usd(u)), el("td", null, el("b", null, pctA(yearly(u, b0 - a0, s.at.reduce((t, x) => t + x.v, 0) / (p.wf || 1) * (p.aero / Math.max(p.raw, 1)))))));
+  });
+  if (seen.length) box.append(el("div", { class: "stack", style: "gap:6px" }, el("h3", null, "Quanto ha reso ogni scelta"),
+    el("div", { class: "scroll" }, el("table", null, el("thead", null, el("tr", null, ...["", "Per", "Incassato", "APR"].map(x => el("th", { scope: "col" }, x)))), el("tbody", null, ...seen)))));
+
+  const w = WINS.map(([n, label]) => [label, inLast(p, n)]);
+  box.append(el("div", { class: "stack", style: "gap:6px" }, el("h3", null, "Contro il voto medio di Aero"), el("div", { class: "scroll" }, el("table", null, el("thead", null, el("tr", null, ...["", "Incassato", "Tu", "Voto medio"].map(x => el("th", { scope: "col" }, x)))),
+    el("tbody", null, ...w.map(([label, x]) => el("tr", null, el("td", null, label), el("td", null, usd(x.usd)), el("td", null, el("b", null, pct1(x.apr))), el("td", null, pct1(x.avg)))))))));
+  box.append(where(p, now));
+  return box;
+}
+/* where the votes are now, when they are free, and what is expected of them */
+function where(p, now) {
+  const by = {}, free = p.ends <= now;
+  for (const q of D.pools) by[q.k] = q;
+  const c = fix(p.at.length), next = p.at.reduce((t, a) => t + (by[a.k] ? by[a.k].p * a.v / Math.max(held(by[a.k]), a.v) * c : 0), 0);
+  const list = [["Voti", int(p.ap)],
+    [p.placed ? (free ? "Si può spostare" : "Bloccata fino a") : "Non rende", p.placed ? (free ? "adesso" : when(p.ends)) : "finché non la allochi"]];
+  if (p.at.length) list.push([`Attesa nelle prossime ${D.hours} ore`, usd(next)]);
+  if (p.since && p.since[2] - p.since[0] > 1800) {
+    const e = expectedSince(p, p.since[2]);
+    list.push(["Dall'ultimo spostamento", usd(p.since[1])]);
+    if (e != null) list.push(["Stima per lo stesso tempo", usd(e)]);
+  }
+  if (p.wf < 0.995) list.push(["Lo stake ha una scadenza: i voti pesano", pct(p.wf * 100)]);
+  if (p.ap - p.placed > p.ap * 0.02 && p.placed) list.push(["Voti non allocati, che non rendono", int(p.ap - p.placed)]);
+  const box = el("div", { class: "stack", style: "gap:8px" }, el("h3", null, "Adesso"), el("p", null, p.at.length ? "Vota " + p.at.map(a => p.at.length > 1 ? `${a.n} ${pct(a.v / p.placed * 100)}` : a.n).join(", ") + "." : "Non vota nessuna pool."), rows2({ class: "kv" }, list));
+  if (ME.pos.length > 1) box.append(el("label", { class: "tick", style: "justify-self:start" }, el("input", { type: "checkbox", checked: !O.skip.includes(p.id),
+    onchange: ev => { O.skip = ev.target.checked ? O.skip.filter(x => x !== p.id) : [...O.skip, p.id]; save(); open = null; render(); } }), "Conta questi voti nella divisione qui sotto"));
+  return box;
+}
+
+/* ---- the next 47 hours: stay or move, and the split ---- */
+function band() { return D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]); }
+const MOVE_MIN = 0.15;
+
+function drawNext() {
+  const s = sol[O.pools], b = band(), avg = D.market.next * s.size, c = chosen(), now = Date.now() / 1000;
+  const placed = Object.keys(own()).length > 0, stay = c.length && placed ? staying() : null, a = apr(s.usd, s.size);
+  const lo = b ? s.usd * b.p10 : null, hi = b ? s.usd * b.p90 : null, top = Math.max(hi || 0, s.usd, stay || 0, avg, 1);
+  const bar = (label, v, color, range) => el("div", null, el("span", null, label), el("span", { class: "track" }, el("i", { style: `--c:${color};width:${(v / top * 100).toFixed(1)}%` }),
+    range && el("s", { style: `left:${(lo / top * 100).toFixed(1)}%;width:${((hi - lo) / top * 100).toFixed(1)}%` })), el("b", null, usd(v)));
+  $("duel").replaceChildren(...[stay != null && bar("Restando", stay, "var(--paint)"), s.rows.length && bar(stay != null ? "Spostando" : "Votando così", s.usd, "var(--mine)", !!b), bar("Voto medio", avg, "var(--others)")].filter(Boolean));
+  let say = "", why = "";
+  const range = `${stay != null ? "Spostando" : "Così"} ${a ? `renderebbe il ${pct(a)} l'anno` : "farebbe " + usd(s.usd)}${b ? `; di solito finisce tra ${int(lo)} e ${usd(hi)}, la riga sottile` : ""}.`;
+  if (!s.rows.length) { say = "Con questi limiti non resta nessuna pool"; why = "Allargali in «I tuoi limiti»."; }
+  else if (!c.length) { say = `Con ${int(s.size)} voti`; why = range; }
+  else {
+    const locked = c.filter(p => p.ends > now), gain = s.usd - (stay || 0), rel = stay > 0 ? gain / stay : Infinity, names = l => l.map(p => "#" + p.id).join(", ");
+    if (!placed) { say = "I voti sono fermi: allocali"; why = "Adesso non stanno rendendo niente. " + range; }
+    else if (locked.length) {
+      say = `${names(locked)} ${locked.length > 1 ? "bloccate" : "bloccata"} fino a ${when(Math.max(...locked.map(p => p.ends)))}`;
+      why = `${rel >= MOVE_MIN ? `Spostando farebbe ${signed(gain, usd)} (${signed(rel * 100, x => pct(x))})` : gain > 0 ? `Con i dati di ora spostare darebbe solo ${usd(gain)} in più: meglio restare` : "Con i dati di ora è meglio restare"}. Riguardala quando ${locked.length > 1 ? "si liberano" : "si libera"}. ${range}`;
+    } else if (rel >= MOVE_MIN) { say = `Conviene spostare: ${signed(gain, usd)}`; why = `È il ${pct(rel * 100)} in più di restare. ${range}`; }
+    else {
+      say = "Meglio restare dove sei";
+      why = (gain > 0 ? `Spostando guadagneresti solo ${usd(gain)} in più (${signed(rel * 100, x => pct(x))}) e resteresti bloccato altre ${D.cooldown_h} ore: sotto il ${pct(MOVE_MIN * 100)} conviene aspettare. ` : "") + range;
+    }
+  }
+  $("say").textContent = say; $("why").textContent = why;
 
   redraw($("column"), s.rows.map(r => {
     const id = "p-" + r.p.k, isOpen = open === r.p.k;
-    const row = el("div", { class: "pick", style: `--share:${r.pc}` }, el("i", { "aria-hidden": "true" }));
-    row.append(el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { open = isOpen ? null : r.p.k; drawNow(); } },
-      el("span", { class: "pc" }, r.pc + "%"), el("span", { class: "nm" }, r.p.n, el("small", null, where(r.p))), el("span", { class: "usd" }, usd(r.usd))));
+    const row = el("div", { class: "pick" }, el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { open = isOpen ? null : r.p.k; drawNext(); } },
+      el("span", { class: "pc" }, r.pc + "%"), el("span", { class: "nm" }, r.p.n, el("small", null, place(r.p))), el("span", { class: "usd" }, usd(r.usd)), el("span", { class: "way", "aria-hidden": "true" }, el("i", { style: `width:${r.pc}%` }))));
     if (isOpen) row.append(detail(r.p, id, r));
     return row;
   }));
@@ -700,87 +988,70 @@ function drawNow() {
   $("nets").textContent = nets.length > 1 ? "Una transazione per rete: " + nets.map(([n, p]) => `${n} ${p}%`).join(", ") + "." : nets.length ? `Tutto su ${nets[0][0]}: basta una transazione.` : "";
   $("copy").disabled = $("follow").disabled = !s.rows.length;
 }
-const MOVE_MIN = 0.15;
 
 function drawHowMany() {
-  const box = $("howmany"), top = Math.max(...D.track.ks.map(k => sol[k].usd), 1);
-  redraw(box, D.track.ks.map(k => el("button", { type: "button", "aria-pressed": String(k === O.pools), "aria-label": `${k} pool, ${usd(sol[k].usd)}`,
+  const top = Math.max(...D.track.ks.map(k => sol[k].usd), 1);
+  redraw($("howmany"), D.track.ks.map(k => el("button", { type: "button", "aria-pressed": String(k === O.pools), "aria-label": `${k} pool, ${usd(sol[k].usd)}`,
     onclick: () => { O.pools = k; open = null; save(); render(); } },
     el("span", { class: "bar" }, el("i", { style: `height:${Math.max(2, sol[k].usd / top * 78)}px` })), el("span", { class: "k" }, String(k)), el("span", { class: "v" }, sol[k].rows.length ? usd(sol[k].usd) : "–"))));
-  const b = D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0];
-  const n = sol[O.pools].rows.length;
+  const b = D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0], n = sol[O.pools].rows.length;
   $("hm-note").textContent = (n < O.pools && n ? `Ne bastano ${n}: altre non aggiungono abbastanza. ` : "") +
     (b && one ? `Con ${O.pools === 1 ? "una pool sola" : "al massimo " + O.pools + " pool"} negli ultimi 30 giorni avrebbe reso meno del voto medio il ${pct(b.under * 100)} delle volte${O.pools === 1 ? "" : `, con una sola il ${pct(one.under * 100)}`}.` : "");
 }
 
 /* what is known of a pool */
 function detail(p, id, r) {
-  const m = D.market.next, per = x => x / Math.max(p.v, 1) / m, box = el("div", { class: "more small", id });
-  const now = per(p.f), slow = per(p.l), exp = per(p.p), high = (now + slow) / 2 > 1.5;
-  const kv = el("dl", { class: "kv" }), add = (k, v) => kv.append(el("dt", null, k), el("dd", null, v));
-  box.append(el("p", { class: "quiet" }, "Quanto rende un voto qui, in un anno"));
-  box.append(el("div", { class: "rates" }, ...[[p.f, "ultime ore"], [p.l, "ultimi giorni"], [p.p, `attesa, ${D.hours} ore`]].map(([d, t]) => el("div", null, el("b", null, rate(d, p.v)), el("span", null, t)))));
-  if (high && exp < now * 0.9) box.append(el("p", null, `Adesso è ${times(now)} la media di Aero. Quando una pool rende così tanto, in due giorni quasi tutto l'eccesso sparisce: il picco finisce e arrivano altri voti.`));
-  else if (exp > now * 1.1) box.append(el("p", null, "Adesso rende meno del suo solito: in genere una pool così risale un po'."));
-  if (r) {
-    add("Voti da mettere", int(r.x));
-    add("La tua parte della pool", pct(r.x / (r.o + r.x) * 100, 1));
-  }
+  const m = D.market.next, per = x => x / Math.max(p.v, 1) / m, box = el("div", { class: "more", id });
+  const now = per(p.f), slow = per(p.l), exp = per(p.p), high = (now + slow) / 2 > 1.5, list = [], add = (k, v) => list.push([k, v]);
+  box.append(el("div", { class: "stack", style: "gap:4px" }, el("p", { class: "small quiet" }, "Quanto rende un voto qui, in un anno"),
+    el("div", { class: "rates" }, ...[[p.f, "ultime ore"], [p.l, "ultimi giorni"], [p.p, `attesa, ${D.hours} ore`]].map(([d, t]) => el("div", null, el("b", null, rate(d, p.v)), el("span", null, t))))));
+  if (high && exp < now * 0.9) box.append(el("p", { class: "small" }, `Adesso è ${times(now)} la media di Aero. Quando una pool rende così tanto, in due giorni quasi tutto l'eccesso sparisce: il picco finisce e arrivano altri voti.`));
+  else if (exp > now * 1.1) box.append(el("p", { class: "small" }, "Adesso rende meno del suo solito: in genere una pool così risale un po'."));
+  if (r) { add("Voti da mettere", int(r.x)); add("La tua parte della pool", pct(r.x / (r.o + r.x) * 100, 1)); }
   add("Voti nella pool", votesText(held(p)));
   add("Entrati o usciti in 24 ore", p.dv[1] ? signed(p.dv[1], votesText) : "nessuno");
-  add(`Incassi attesi, tutta la pool`, usd(p.p));
+  add("Incassi attesi, tutta la pool", usd(p.p));
   if (p.i > p.p * 0.02) add("di cui incentivi in programma", usd(p.i));
   if (p.e != null) add("Errore tipico delle ultime stime", "±" + pct(p.e * 100));
   if (p.q) add("Voti del protocollo", pct(p.q * 100));
   if (p.a != null) add("AERO alle LP per ogni $ di fee", nf(2, 2).format(p.a) + "\u00a0$" + (p.m ? ", al tetto" : ""));
-  box.append(kv, spark(p));
-  const w = whyOut(p);
-  const acts = el("div", { class: "acts" });
+  box.append(rows2({ class: "kv" }, list), spark(p));
+  const w = whyOut(p), acts = el("div", { class: "acts" });
   if (!w) acts.append(el("button", { type: "button", class: "btn", onclick: () => exclude(p) }, "Escludi questa pool"));
   else if (O.keys.includes(p.k)) acts.append(el("button", { type: "button", class: "btn", onclick: () => include(p) }, "Riprendila"));
   if (!r && !w && sol[O.pools].rows.length) {
     const s = sol[O.pools], edge = p.p * others(p, own()) / (others(p, own()) + 1) ** 2;
-    if (!s.rows.some(x => x.p.k === p.k)) box.append(el("p", { class: "quiet" }, edge <= s.last ? `Non è nell'allocazione perché un voto qui rende meno dell'ultimo voto messo nelle altre.` : "Non è nell'allocazione perché le pool scelte, tutte insieme, rendono di più entro i tuoi limiti."));
-  } else if (w && !O.keys.includes(p.k)) box.append(el("p", { class: "quiet" }, `Fuori dall'allocazione: ${w}.`));
+    if (!s.rows.some(x => x.p.k === p.k)) box.append(el("p", { class: "small quiet" }, edge <= s.last ? "Non è nella divisione perché un voto qui rende meno dell'ultimo voto messo nelle altre." : "Non è nella divisione perché le pool scelte, tutte insieme, rendono di più entro i tuoi limiti."));
+  } else if (w && !O.keys.includes(p.k)) box.append(el("p", { class: "small quiet" }, `Fuori dalla divisione: ${w}.`));
   if (acts.childNodes.length) box.append(acts);
   return box;
 }
-
-const SVG = "http://www.w3.org/2000/svg";
-function sv(tag, a, ...kids) { const e = document.createElementNS(SVG, tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; }
 
 /* a pool's last 7 days, against the market's average */
 function spark(p) {
   const wrap = el("div", { class: "chart" }), W = 320, HH = 86, pad = 16, n = p.h.length, m = D.market.week / D.hours * 1e9;
   const max = Math.max(m * 1.3, ...p.h), y = v => HH - pad - v / max * (HH - pad - 6), bw = W / n;
   const g = sv("svg", { viewBox: `0 0 ${W} ${HH}`, role: "img", "aria-label": `Resa di un voto in ${p.n} negli ultimi 7 giorni, a blocchi di 6 ore, contro il voto medio di Aero` });
-  p.h.forEach((v, i) => {
-    const h = Math.max(0, HH - pad - y(v)), x = i * bw + 1;
-    if (h > 0.4) g.append(sv("path", { d: `M${x},${HH - pad}V${y(v) + Math.min(2.5, h)}q0,-${Math.min(2.5, h)} ${Math.min(2.5, h)},-${Math.min(2.5, h)}H${x + bw - 2 - Math.min(2.5, h)}q${Math.min(2.5, h)},0 ${Math.min(2.5, h)},${Math.min(2.5, h)}V${HH - pad}Z`, fill: "var(--mag)", opacity: ".8" }));
-  });
-  g.append(sv("line", { x1: 0, x2: W, y1: HH - pad, y2: HH - pad, stroke: "var(--rule)" }),
-    sv("line", { x1: 0, x2: W, y1: y(m), y2: y(m), stroke: "var(--ink2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
-  const t = (x, a, s) => { const e = sv("text", { x, y: HH - 3, "text-anchor": a, "font-size": 10.5, fill: "var(--ink2)" }); e.textContent = s; return e; };
+  p.h.forEach((v, i) => { const h = Math.max(0, HH - pad - y(v)); if (h > 0.4) g.append(sv("rect", { x: i * bw + 1, y: y(v), width: bw - 2, height: h, fill: "var(--ink)", opacity: ".78" })); });
+  g.append(sv("line", { x1: 0, x2: W, y1: HH - pad, y2: HH - pad, stroke: "var(--joint)" }), sv("line", { x1: 0, x2: W, y1: y(m), y2: y(m), stroke: "var(--others)", "stroke-width": 2.5 }));
+  const t = (x, a, s) => { const e = sv("text", { x, y: HH - 3, "text-anchor": a, "font-size": 11, fill: "var(--ink2)" }); e.textContent = s; return e; };
   g.append(t(0, "start", "7 giorni fa"), t(W, "end", "adesso"));
-  wrap.append(el("p", { class: "quiet", style: "margin-bottom:4px" }, "Quanto ha reso un voto qui, ogni 6 ore. Tratteggiato, il voto medio di Aero."), g);
-  hover(wrap, g, W, n, i => [`${shortDay(D.generated - (n - i) * 6 * H)}, dalle ${clock(Math.floor(D.generated / H) * H - (n - i) * 6 * H)}`, [["", times(p.h[i] / m) + " il voto medio"]]]);
+  wrap.append(el("p", { class: "small quiet", style: "margin-bottom:4px" }, "Quanto ha reso un voto qui, ogni 6 ore. La riga blu è il voto medio di Aero."), g);
+  hover(wrap, g, n, i => [`${shortDay(D.generated - (n - i) * 6 * H)}, dalle ${clock(Math.floor(D.generated / H) * H - (n - i) * 6 * H)}`, [times(p.h[i] / m) + " il voto medio"]]);
   return wrap;
 }
-
-function hover(wrap, svg, W, n, text) {
+function hover(wrap, svg, n, text) {
   const tip = el("div", { class: "tip", hidden: true });
   wrap.append(tip);
   const move = ev => {
-    const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - b.left) / b.width * n)));
-    const [head, rows] = text(i);
-    tip.replaceChildren(el("div", { class: "quiet" }, head), ...rows.map(([k, v]) => el("div", null, el("b", null, v), k ? " " + k : "")));
+    const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - b.left) / b.width * n))), [title, lines] = text(i);
+    tip.replaceChildren(el("div", null, title), ...lines.map(v => el("b", { style: "display:block" }, v)));
     tip.hidden = false;
     const w = wrap.getBoundingClientRect(), x = (i + 0.5) / n * b.width;
     tip.style.left = Math.max(0, Math.min(w.width - tip.offsetWidth, x - tip.offsetWidth / 2)) + "px";
     tip.style.top = (b.top - w.top - tip.offsetHeight - 4) + "px";
   };
-  svg.addEventListener("pointermove", move);
-  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move);
   svg.addEventListener("pointerleave", () => { tip.hidden = true; });
 }
 
@@ -789,14 +1060,13 @@ function drawProof() {
   const T = D.track, i = T.ks.indexOf(O.pools), b = T.by_k.find(x => x.k === O.pools);
   $("proof").hidden = !b;
   if (!b) return;
-  const size = int(D.size), lf = T.live_from;
-  $("proof-text").textContent = `Ogni 3 ore scrive quanto si aspetta, e quando le ${D.hours} ore sono passate lo confronta con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${size} voti.`;
-  const head = el("tr", null, el("th", { scope: "col" }, ""), ...["Stimato", "Incassato", "Meno del voto medio"].map(x => el("th", { scope: "col" }, x)));
+  const lf = T.live_from;
+  $("proof-text").textContent = `Ogni 3 ore scrive quanto si aspetta, e quando le ${D.hours} ore sono passate lo confronta con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${int(D.size)} voti.`;
   const row = (n, e, g, u) => el("tr", null, el("td", null, n), el("td", null, e), el("td", null, el("b", null, g)), el("td", null, u));
   const rows = [row(`Questo calcolo, fino a ${O.pools} pool`, usd(b.est), usd(b.got), pct(b.under * 100) + " delle volte")];
   if (T.old) rows.push(row("Il radar di prima", usd(T.old.est), usd(T.old.got), pct(T.old.under * 100) + " delle volte"));
   rows.push(row("Il voto medio di Aero", "", usd(b.mkt), ""));
-  $("proof-t").replaceChildren(el("thead", null, head), el("tbody", null, ...rows));
+  $("proof-t").replaceChildren(el("thead", null, el("tr", null, ...["", "Stimato", "Incassato", "Meno del voto medio"].map(x => el("th", { scope: "col" }, x)))), el("tbody", null, ...rows));
   $("proof-ct").textContent = `Giorno per giorno, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}`;
   chart($("proof-c"), T.days.slice(-34), i);
   $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte sullo storico, ogni giorno con i soli dati dei giorni prima; da allora sono stime vere (${T.live === 1 ? "una già chiusa" : T.live ? T.live + " già chiuse" : `la prima si chiude ${when(T.due || lf + 51 * H)}`}). ` : "") +
@@ -805,28 +1075,26 @@ function drawProof() {
 function chart(box, days, i) {
   box.replaceChildren();
   if (!days.length) return;
-  const W = Math.max(330, Math.round(box.clientWidth || 340)), HH = 190, L = 40, B = 20, n = days.length;
+  const W = Math.max(300, Math.round(box.clientWidth || 340)), HH = 190, L = 38, B = 20, n = days.length;
   const max = Math.max(...days.map(d => Math.max(d[3][i], d[4][i], d[2]))), step = [25, 50, 100, 200, 250, 500, 1000, 2000].find(s => max / s <= 4) || 5000, top = Math.ceil(max / step) * step;
   const y = v => HH - B - v / top * (HH - B - 8), bw = (W - L) / n, g = sv("svg", { viewBox: `0 0 ${W} ${HH}`, role: "img", "aria-label": "Dollari incassati e stimati giorno per giorno, contro il voto medio di Aero" });
-  const txt = (x, yy, a, s) => { const e = sv("text", { x, y: yy, "text-anchor": a, "font-size": 11, fill: "var(--ink2)" }); e.textContent = s; g.append(e); };
-  for (let v = 0; v <= top; v += step) { g.append(sv("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--rule)" })); txt(L - 6, y(v) + 4, "end", int(v)); }
+  const txt = (x, yy, a, s) => { const e = sv("text", { x, y: yy, "text-anchor": a, "font-size": 12, fill: "var(--worn)" }); e.textContent = s; g.append(e); };
+  for (let v = 0; v <= top; v += step) { g.append(sv("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--seam)" })); txt(L - 6, y(v) + 4, "end", int(v)); }
   let line = "";
   days.forEach((d, j) => {
-    const x = L + j * bw, w = Math.min(24, bw - 2), x0 = x + (bw - w) / 2, h = HH - B - y(d[4][i]), r = Math.min(3, w / 2, h);
-    if (h > 0) g.append(sv("path", { d: `M${x0},${HH - B}V${y(d[4][i]) + r}q0,-${r} ${r},-${r}H${x0 + w - r}q${r},0 ${r},${r}V${HH - B}Z`, fill: "var(--mag)" }));
-    g.append(sv("rect", { x: x + 0.5, y: y(d[3][i]) - 2.5, width: bw - 1, height: 5, fill: "var(--sheet)", opacity: 0.75 }), sv("rect", { x: x + 0.5, y: y(d[3][i]) - 1.5, width: bw - 1, height: 3, fill: "var(--ink)" }));
+    const x = L + j * bw, w = Math.min(26, bw - 2), h = HH - B - y(d[4][i]);
+    if (h > 0) g.append(sv("rect", { x: x + (bw - w) / 2, y: y(d[4][i]), width: w, height: h, fill: "var(--mine)" }));
+    g.append(sv("rect", { x: x + 0.5, y: y(d[3][i]) - 3.5, width: bw - 1, height: 7, fill: "var(--tar)" }), sv("rect", { x: x + 0.5, y: y(d[3][i]) - 1.5, width: bw - 1, height: 3, fill: "var(--paint)" }));
     line += `${j ? "L" : "M"}${(x + bw / 2).toFixed(1)},${y(d[2]).toFixed(1)}`;
     if (j % 7 === 0) txt(x + bw / 2, HH - 4, j ? "middle" : "start", shortDay(d[0] + 43200));
   });
-  g.append(sv("path", { d: line, fill: "none", stroke: "var(--paper)", "stroke-width": 4.5, "stroke-linejoin": "round" }), sv("path", { d: line, fill: "none", stroke: "var(--blue)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  g.append(sv("path", { d: line, fill: "none", stroke: "var(--tar)", "stroke-width": 6, "stroke-linejoin": "round" }), sv("path", { d: line, fill: "none", stroke: "var(--others)", "stroke-width": 2.5, "stroke-linejoin": "round" }));
   box.append(g);
-  const area = sv("rect", { x: L, y: 0, width: W - L, height: HH, fill: "transparent" });
-  g.append(area);
-  const tip = el("div", { class: "tip", hidden: true });
-  box.append(tip);
+  const area = sv("rect", { x: L, y: 0, width: W - L, height: HH, fill: "transparent" }), tip = el("div", { class: "tip", hidden: true });
+  g.append(area); box.append(tip);
   const move = ev => {
     const b = g.getBoundingClientRect(), k = b.width / W, j = Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - b.left) / k - L) / bw))), d = days[j];
-    tip.replaceChildren(el("div", { class: "quiet" }, `${dayOf(d[0] + 43200)}${d[1] ? "" : ", prova sullo storico"}`), el("div", null, el("b", null, usd(d[4][i])), " incassato"), el("div", null, el("b", null, usd(d[3][i])), " stimato"), el("div", null, el("b", null, usd(d[2])), " voto medio"));
+    tip.replaceChildren(el("div", null, `${dayOf(d[0] + 43200)}${d[1] ? "" : ", prova sullo storico"}`), el("div", null, el("b", null, usd(d[4][i])), " incassato"), el("div", null, el("b", null, usd(d[3][i])), " stimato"), el("div", null, el("b", null, usd(d[2])), " voto medio"));
     tip.hidden = false;
     tip.style.left = Math.max(0, Math.min(b.width - tip.offsetWidth, (L + (j + 0.5) * bw) * k - tip.offsetWidth / 2)) + "px";
     tip.style.top = "0px";
@@ -835,161 +1103,1220 @@ function chart(box, days, i) {
   g.addEventListener("pointerleave", () => { tip.hidden = true; });
 }
 
-/* ---- every pool ---- */
-function drawList() {
-  const q = $("q").value.trim(), by = $("sort").value, s = sol[O.pools], inS = {}, part = mySize() / 10;
-  for (const r of s.rows) inS[r.p.k] = r.pc;
-  const score = { exp: p => p.p / (p.v + part), now: p => p.f / (p.v + part), votes: p => p.v, in: p => p.dv[1], prot: p => p.q || 0, lp: p => p.a ?? -1 }[by];
-  let rows = D.pools.filter(p => q ? match(p, q) : p.p >= 1);
-  rows.sort((a, b) => score(b) - score(a));
-  const tot = rows.length;
-  rows = rows.slice(0, shown);
-  $("all-note").textContent = tot ? `Quanto rende un voto, in un anno: «adesso» al ritmo delle ultime ore, «attesa» nelle prossime ${D.hours}. Il voto medio di Aero: ${mean()}.` : `Nessuna pool per «${q}». Prova con un solo token.`;
-  redraw($("list"), rows.map(p => {
-    const out = whyOut(p), isOpen = openRow === p.k, id = "l-" + p.k;
-    const row = el("div", { class: "pool" + (out ? " off" : "") });
-    row.append(el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { openRow = isOpen ? null : p.k; drawList(); } },
-      el("span", { class: "nm" }, p.n, inS[p.k] ? el("span", { class: "in" }, ` ${inS[p.k]}%`) : null, el("small", null, `${where(p)}, ${votesText(p.v)}${p.v >= 1e6 ? " di" : ""} voti${out ? ", " + out : ""}`)),
-      el("span", { class: "n" }, rate(p.f, p.v), el("small", null, "adesso")), el("span", { class: "n" }, el("b", null, rate(p.p, p.v)), el("small", null, "attesa"))));
-    if (isOpen) row.append(detail(p, id, s.rows.find(r => r.p.k === p.k)));
-    return row;
-  }));
-  $("morepools").hidden = tot <= shown;
-  const has = O.rules.some(r => r.toLowerCase() === q.toLowerCase());
-  $("q-rule").hidden = !q || !tot || has;
-  $("q-rule").textContent = tot === 1 ? `Escludi quella con «${q}»` : `Escludi tutte le ${tot} con «${q}»`;
-}
-$("q-rule").addEventListener("click", () => {
-  const q = $("q").value.trim(), back = () => { O.rules = O.rules.filter(r => r !== q); save(); render(); };
-  O.rules = [...O.rules, q]; save(); render();
-  toast(`Escluse le pool con «${q}», anche quelle che arriveranno.`, "Annulla", back);
-});
-
-/* ---- limits ---- */
-function exclude(p) {
-  O.keys = [...new Set([...O.keys, p.k])]; save(); open = openRow = null; render();
-  toast(`${p.n} esclusa. Ho rifatto la divisione.`, "Annulla", () => include(p));
-}
-function include(p) { O.keys = O.keys.filter(k => k !== p.k); save(); render(); }
-function drawLimits() {
-  const c = chosen();
-  $("size").value = int(mySize()); $("size").disabled = c.length > 0;
-  $("size-n").textContent = c.length ? "Dalle posizioni scelte in «I tuoi voti»." : "";
-  for (const k of ["least", "most", "cost"]) if (document.activeElement !== $(k)) $(k).value = O[k];
-  $("blue").checked = O.blue;
-  const all = [...new Set(D.pools.map(p => p.c))], sum = n => D.pools.filter(p => p.c === n).reduce((t, p) => t + p.v, 0);
-  redraw($("nets-on"), all.sort((a, b) => sum(b) - sum(a)).map(n => el("label", { class: "tick" },
-    el("input", { type: "checkbox", checked: !O.off.includes(n), onchange: ev => { O.off = ev.target.checked ? O.off.filter(x => x !== n) : [...O.off, n]; save(); render(); } }), n)));
-  const by = {};
-  for (const p of D.pools) by[p.k] = p;
-  const items = [...O.keys.map(k => [by[k] ? `${by[k].n}, ${by[k].c}` : k.slice(0, 14) + "…", () => { O.keys = O.keys.filter(x => x !== k); }]),
-    ...O.rules.map(r => [`tutte quelle con «${r}»`, () => { O.rules = O.rules.filter(x => x !== r); }])];
-  $("out-box").hidden = !items.length;
-  $("out").replaceChildren(...items.map(([t, back]) => el("button", { type: "button", class: "chip", "aria-label": `Riprendi ${t}`, onclick: () => { back(); save(); render(); } }, t, el("b", { "aria-hidden": "true" }, "×"))));
-}
-
-function drawHow() {
-  const M = D.model, st = pct(M.weekend_stocks * 100), ot = pct(M.weekend_others * 100);
-  $("how").replaceChildren(...[
-    `Di ogni pool guarda quanto ha reso ogni voto rispetto al voto medio di Aero, con due memorie: una corta, che pesa soprattutto le ultime ${M.fast} ore, e una lunga, soprattutto gli ultimi ${Math.round(M.slow / 24)} giorni.`,
-    `Da ${int(M.rows || 0)} situazioni già viste, ricalcolate a ogni giro, ha imparato quanto di quella resa rimane nelle ${D.hours} ore dopo. Chi rende poco risale un po'. Sopra una volta e mezza la media quasi tutto l'eccesso sparisce: il picco di fee finisce e arrivano altri voti. È qui che il radar di prima sbagliava, perché prendeva i picchi per buoni.`,
-    `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
-    "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
-    `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
-    "Nel dettaglio di una pool ci sono anche i voti del protocollo (gli Autopilot interni di Aero) e gli AERO che vanno alle sue LP. Non entrano nel calcolo: chi vota prende fee e incentivi, non quegli AERO, e nelle prove di fine dicembre le pool dove vota il protocollo non hanno reso di più. La ricerca «protocollo» le trova tutte."
-  ].map(t => el("p", { style: "max-width:68ch" }, t)));
-}
-
-/* ---- your votes ---- */
-const SAERO = "0xbf7977e1521e9a3032bf7243ee4712f311f13915", RPCS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://base.drpc.org", "https://1rpc.io/base"];
-const hex = h => h.replace(/^0x/, "").toLowerCase().padStart(64, "0"), word = (h, i) => BigInt("0x" + ((h || "0x").slice(2 + 64 * i, 66 + 64 * i) || "0")), e18 = b => Number(b / 10n ** 12n) / 1e6;
-async function calls(datas) {
-  let last = null;
-  for (const url of RPCS) try {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datas.map((d, id) => ({ jsonrpc: "2.0", id, method: "eth_call", params: [{ to: SAERO, data: d }, "latest"] }))) });
-    const j = await r.json(), out = [];
-    if (!Array.isArray(j)) throw new Error("risposta non valida");
-    for (const x of j) { if (x.error) throw new Error(x.error.message); out[x.id] = x.result; }
-    if (out.length !== datas.length || out.some(x => x == null)) throw new Error("risposta incompleta");
+/* ==== liquidity ====  the accounts of the concentrated and basic pools: the same code as monitor.html */
+/* ABI words, Multicall3, the amounts of a concentrated position and the ledger of a pool: no network here */
+const LPX = (() => {
+  const strip = h => (h || "0x").replace(/^0x/i, "").toLowerCase();
+  const w = x => (typeof x === "bigint" ? x : BigInt(x)).toString(16).padStart(64, "0");
+  const wa = a => strip(a).padStart(64, "0");
+  const at = (h, i) => BigInt("0x" + (strip(h).slice(64 * i, 64 * i + 64) || "0"));
+  const addrAt = (h, i) => "0x" + strip(h).slice(64 * i + 24, 64 * i + 64);
+  const i24 = v => { let x = BigInt(v) & 0xffffffn; if (x >= 0x800000n) x -= 0x1000000n; return Number(x); };
+  const MAX128 = (1n << 128n) - 1n;
+  const S = {
+    balanceOf: "0x70a08231", ownerByIndex: "0x2f745c59", positions: "0x99fbab88", stakedValues: "0x4b937763",
+    earned: "0xd942be03", deferred: "0xba135be9", slot0: "0x3850c7bd", collect: "0xfc6f7865", factory: "0xc45a0155",
+    getPool: "0x28af8d0b", decimals: "0x313ce567", symbol: "0x95d89b41", aggregate3: "0x82ad56cb",
+    totalSupply: "0x18160ddd", metadata: "0x392f37e9", pendingFees: "0x25d2a3f3", earnedOf: "0x008cc262"
+  };
+  const T = {     // event topics
+    inc: "0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f",
+    dec: "0x26f6a048ee9138f2c0ce266f322cb99228e8d619ae2bff30c67f8dcf9d2377b4",
+    col: "0x40d0efd1a53d60ecbf40971b9daf7dc90178c3aadc7aab1765632738fa8b8f01",
+    transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+    emc: "0x7b6bd720815adbeaaaed4fc759e1a535705901f33709fbb33e62ee9a89427bb1",
+    emd: "0x2ad7173ab987287bf4caa28f7c0e5c78f70563cd51632f7a3f2dc3d25c284efb",
+    pen: "0x84d24bc2eee194c09c5b44197d9c64101dca6178c60ee7544cd3b7016360be87",
+    mint: "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
+  };
+  const TB = {    // basic pools (their LP token) and their gauges
+    mint: "0x2f00e3cdd69a77be7ed215ec7b2a36784dd158f921fca79ac29deffa353fe6ee",
+    burn: "0x5d624aa9c148153ab3446c1b154f660ee7701e549fe9b62dab7171b1c80e6fa2",
+    claim: "0xcd5e4f020ddad29434c2200a9edf2f8d7ec30f0d787f03b528ab7279aab0acbe",
+    deposit: "0x5548c837ab068cf56a2c2479df0882a4922fd203edb7517321831d95078c5f62",
+    withdraw: "0x9b1bfa7fa9ee420a16e124f794c35ac9f90472acc99140eb2f6447c714cad8eb",
+    emc: "0x41a8f9b73fc5b26eed668484bc6e1ca460c33a1be2aaf9cc8d6ae0f6dd67a968",
+    emd: "0xead39a4a29423838a90e49f715bbf1c1ba6ee62d63729737877da62b73296c04",
+    pen: "0xc616a278f5704200929af459e54d789fbfbe518d0f5582a85dcc3f41384ac3fb"
+  };
+  const call = {
+    balanceOf: a => S.balanceOf + wa(a),
+    ownerOf: id => "0x6352211e" + w(id),
+    ownerByIndex: (a, i) => S.ownerByIndex + wa(a) + w(i),
+    positions: id => S.positions + w(id),
+    stakedValues: a => S.stakedValues + wa(a),
+    earned: (a, ids) => S.earned + wa(a) + w(64) + w(ids.length) + ids.map(w).join(""),
+    deferred: a => S.deferred + wa(a),
+    collect: (id, a) => S.collect + w(id) + wa(a) + w(MAX128) + w(MAX128),
+    getPool: (t0, t1, ts) => S.getPool + wa(t0) + wa(t1) + w(BigInt.asUintN(256, BigInt(ts))),
+    pendingFees: a => S.pendingFees + wa(a),
+    earnedOf: a => S.earnedOf + wa(a),
+    topic: x => "0x" + (typeof x === "string" && /^0x/i.test(x) && x.length === 42 ? wa(x) : w(x))
+  };
+  // Multicall3.aggregate3((address target, bool allowFailure, bytes callData)[]), every call allowed to fail
+  function agg3(calls) {
+    const parts = calls.map(c => {
+      const d = strip(c.data), len = d.length / 2;
+      return wa(c.to) + w(1) + w(96) + w(len) + d.padEnd(Math.ceil(len / 32) * 64, "0");
+    });
+    let off = 32 * parts.length, head = "";
+    for (const p of parts) { head += w(off); off += p.length / 2; }
+    return S.aggregate3 + w(32) + w(parts.length) + head + parts.join("");
+  }
+  // its answer, (bool success, bytes returnData)[] -> [[ok, "0x…"], …]
+  function agg3Out(h) {
+    const s = strip(h), word = i => Number(BigInt("0x" + (s.slice(64 * i, 64 * i + 64) || "0")));
+    const base = word(0) / 32, n = word(base), out = [];
+    for (let k = 0; k < n; k++) {
+      const t = base + 1 + word(base + 1 + k) / 32, b = t + word(t + 1) / 32, len = word(b);
+      out.push([word(t) !== 0, "0x" + s.slice(64 * (b + 1), 64 * (b + 1) + 2 * len)]);
+    }
     return out;
-  } catch (e) { last = e; }
-  throw last;
+  }
+  function uintArr(h) {
+    if (!h || strip(h).length < 128) return [];
+    const o = Number(at(h, 0)) / 32, n = Number(at(h, o));
+    return Array.from({ length: Math.min(n, 1000) }, (_, i) => at(h, o + 1 + i));
+  }
+  function str(h) {      // a string answer, or the bytes32 some old tokens return
+    const s = strip(h);
+    if (!s) return "";
+    let bytes;
+    if (s.length === 64) bytes = s;
+    else { const o = Number(at(h, 0)) / 32, n = Number(at(h, o)); bytes = s.slice(64 * (o + 1), 64 * (o + 1) + 2 * n); }
+    let out = "";
+    for (let i = 0; i + 1 < bytes.length; i += 2) { const c = parseInt(bytes.slice(i, i + 2), 16); if (c) out += String.fromCharCode(c); }
+    return out.replace(/[^\x20-\x7e]/g, "").slice(0, 24);
+  }
+  // positions(tokenId) of the position manager
+  function position(h) {
+    if (!h || strip(h).length < 64 * 12) return null;
+    return { t0: addrAt(h, 2), t1: addrAt(h, 3), ts: i24(at(h, 4)), tl: i24(at(h, 5)), tu: i24(at(h, 6)),
+      L: Number(at(h, 7)), Lb: at(h, 7), owed0: at(h, 10), owed1: at(h, 11) };
+  }
+  // a log of the explorer -> what the page keeps of it: kind, time, block, log index, raw amounts as text
+  const topicAddr = t => "0x" + strip(t).slice(24);
+  function event(l) {
+    const k = Object.keys(T).find(x => T[x] === l.tp[0]);
+    const base = { k, t: l.t, b: l.b, i: l.i };
+    if (k === "inc" || k === "dec") return { ...base, x: l.x, l: at(l.d, 0).toString(), r0: at(l.d, 1).toString(), r1: at(l.d, 2).toString() };
+    if (k === "col") return { ...base, r0: at(l.d, 1).toString(), r1: at(l.d, 2).toString() };
+    if (k === "emc" || k === "emd" || k === "pen") return { ...base, acct: topicAddr(l.tp[1]), ra: at(l.d, 0).toString() };
+    return null;
+  }
+
+  // concentrated liquidity: the sqrt price at a tick, what a position holds at a price, the price a deposit had
+  const sqrtAt = t => Math.pow(1.0001, t / 2);
+  function amounts(L, sp, tl, tu) {        // raw units; sp: sqrt(price of token0 in token1, raw units)
+    const a = sqrtAt(tl), b = sqrtAt(tu);
+    if (!(L > 0)) return [0, 0];
+    if (sp <= a) return [L * (b - a) / (a * b), 0];
+    if (sp >= b) return [0, L * (b - a)];
+    return [L * (b - sp) / (sp * b), L * (sp - a)];
+  }
+  function impliedSqrt(a0, a1, tl, tu) {   // raw amounts of one deposit or withdrawal -> the sqrt price of that moment
+    const a = sqrtAt(tl), b = sqrtAt(tu);
+    if (!(a0 > 0) && !(a1 > 0)) return null;
+    if (!(a0 > 0)) return b;              // only token1: the price was at the top of the range or above
+    if (!(a1 > 0)) return a;
+    const r = a1 / a0, k = r - a * b;
+    return (-k + Math.sqrt(k * k + 4 * b * b * r)) / (2 * b);
+  }
+  // price of token0 in token1 (whole tokens) from a sqrt price in raw units
+  const rel = (sp, d0, d1) => sp * sp * Math.pow(10, d0 - d1);
+
+  // A dollar price at a moment from hourly candles {hour start: [open, close]}: inside the hour from open to close;
+  // a missing hour takes the close before it (up to 12 hours) or the open after it (up to 3 hours).
+  function candleAt(map, t) {
+    if (!map) return null;
+    const h = t - t % 3600, c = map.get(h);
+    if (c) return c[0] + (c[1] - c[0]) * ((t - h) / 3600);
+    for (let k = 1; k <= 12; k++) { const p = map.get(h - 3600 * k); if (p) return p[1]; if (k <= 3) { const n = map.get(h + 3600 * k); if (n) return n[0]; } }
+    return null;
+  }
+
+  // The ledger of one pool: every event of the positions an address has or had in it, in order, with the dollar
+  // prices of their moment; then what they hold now.
+  // A deposit (inc) counts at the prices of its moment. Up to what came out of the same pool in the 48 hours before
+  // it, it is not new money: first the principal taken out of a position (moved: a range reset), then rewards
+  // (reinvested). Everything else is own money. Reinvested and moved deposits are deposits all the same: from then
+  // on they follow the pool's price, and the profit counts them that way.
+  // Collected amounts beyond the principal withdrawn are fees. Emissions count when they are paid or deferred
+  // (EmissionsClaimed, EmissionsDeferred), at the price of AERO at that moment.
+  // now: {p0, p1, pa, v0, v1 (tokens in the liquidity), coll: {id: [token0, token1] collectable}, pend (AERO)}
+  function ledger(events, now, win = 48 * 3600) {
+    const R = { dep: 0, dep0: 0, dep1: 0, own: 0, rei: 0, moved: 0, wd: 0, wd0: 0, wd1: 0, fee: 0, fee0: 0, fee1: 0,
+      em: 0, emAmt: 0, pen: 0, first: 0, last: 0, deposits: 0 };
+    const owed = {}, movedQ = [], rewQ = [];
+    const take = (q, t, want) => {
+      let got = 0;
+      while (q.length && want - got > 1e-9) {
+        const f = q[0];
+        if (f.t < t - win) { q.shift(); continue; }
+        const u = Math.min(f.left, want - got);
+        f.left -= u; got += u;
+        if (f.left <= 1e-9) q.shift();
+      }
+      return got;
+    };
+    const list = events.slice().sort((a, b) => a.b - b.b || a.i - b.i);
+    for (const e of list) {
+      if (!R.first || e.t < R.first) R.first = e.t;
+      R.last = Math.max(R.last, e.t);
+      if (e.k === "inc") {
+        const u = e.a0 * e.p0 + e.a1 * e.p1;
+        R.dep += u; R.dep0 += e.a0; R.dep1 += e.a1; R.deposits++;
+        const mv = take(movedQ, e.t, u), rw = take(rewQ, e.t, u - mv);
+        R.moved += mv; R.rei += rw; R.own += u - mv - rw;
+        e.u = u; e.mv = mv; e.rw = rw;
+      } else if (e.k === "dec") {
+        const u = e.a0 * e.p0 + e.a1 * e.p1;
+        R.wd += u; R.wd0 += e.a0; R.wd1 += e.a1;
+        if (!e.direct) { const o = owed[e.id] || (owed[e.id] = [0, 0]); o[0] += e.a0; o[1] += e.a1; }
+        if (u > 0) movedQ.push({ t: e.t, left: u });
+        e.u = u;
+      } else if (e.k === "col") {
+        const o = owed[e.id] || (owed[e.id] = [0, 0]);
+        const q0 = Math.min(e.a0, o[0]), q1 = Math.min(e.a1, o[1]);
+        o[0] -= q0; o[1] -= q1;
+        const f0 = e.a0 - q0, f1 = e.a1 - q1, u = f0 * e.p0 + f1 * e.p1;
+        R.fee += u; R.fee0 += f0; R.fee1 += f1;
+        if (u > 0) rewQ.push({ t: e.t, left: u });
+        e.u = u;
+      } else if (e.k === "fee") {          // fees paid out directly (a basic pool's Claim)
+        const u = e.a0 * e.p0 + e.a1 * e.p1;
+        R.fee += u; R.fee0 += e.a0; R.fee1 += e.a1;
+        if (u > 0) rewQ.push({ t: e.t, left: u });
+        e.u = u;
+      } else if (e.k === "emc" || e.k === "emd") {
+        const u = e.amt * e.pa;
+        R.em += u; R.emAmt += e.amt;
+        if (u > 0) rewQ.push({ t: e.t, left: u });
+        e.u = u;
+      } else if (e.k === "pen") R.pen += e.amt;
+    }
+    const { p0, p1, pa } = now;
+    R.v0 = now.v0 || 0; R.v1 = now.v1 || 0;
+    R.value = R.v0 * p0 + R.v1 * p1;
+    // fees waiting in the position manager: what is collectable beyond the principal withdrawn and not collected
+    let f0 = 0, f1 = 0;
+    for (const [id, c] of Object.entries(now.coll || {})) {
+      const o = owed[id] || [0, 0];
+      f0 += Math.max(0, c[0] - o[0]); f1 += Math.max(0, c[1] - o[1]);
+    }
+    R.feeNow0 = f0; R.feeNow1 = f1; R.feeNow = f0 * p0 + f1 * p1;
+    R.pendAmt = now.pend || 0; R.emNow = R.pendAmt * pa;
+    R.hold = (R.dep0 - R.wd0) * p0 + (R.dep1 - R.wd1) * p1;      // the tokens put in (net), held instead
+    R.il = R.value - R.hold;
+    R.ilPct = R.hold > 0 && R.value > 0 ? R.il / R.hold * 100 : null;
+    R.px = R.hold - (R.dep - R.wd);          // what the tokens put in gained or lost in price, held
+    R.pnl = R.value + R.wd - R.dep;          // profit without rewards (= il + px)
+    R.rewards = R.fee + R.feeNow + R.em + R.emNow;
+    R.net = R.pnl + R.rewards;               // profit with rewards
+    R.out = R.wd - R.moved;                  // taken out and not put back in the pool
+    R.roi = R.own > 0 ? R.net / R.own * 100 : null;
+    return R;
+  }
+  // the liquidity a position's stored history adds up to (deposits minus withdrawals; LP in and out for a basic pool)
+  const liqOf = ev => ev.reduce((s, e) => e.k === "inc" ? s + BigInt(e.l || "0") : e.k === "dec" ? s - BigInt(e.l || "0")
+    : e.k === "lin" ? s + BigInt(e.L || "0") : e.k === "lout" ? s - BigInt(e.L || "0") : s, 0n);
+
+  // A basic pool: what an address put in and took out, from the logs of the pool (its LP token) and of its gauge.
+  // LP comes in when it reaches the wallet from anywhere but the gauge, or when someone else stakes it for the
+  // address (a zap); it goes out the same ways. Its tokens come from the pool's Mint or Burn in the same transaction,
+  // in proportion when only part of the LP is the address's; a plain transfer of LP has none and is valued with
+  // today's reserves. Fees claimed (Claim) and emissions as for the concentrated pools.
+  const ZERO = "0x" + "0".repeat(40), LOCK = "0x" + "0".repeat(39) + "1";
+  function basicEvents(logs, receipts, { addr, pool, gauge }) {
+    const ev = [], seen = new Set();
+    for (const l of logs.slice().sort((a, b) => a.b - b.b || a.i - b.i)) {
+      if (seen.has(l.b + ":" + l.i)) continue;
+      seen.add(l.b + ":" + l.i);
+      const base = { t: l.t, b: l.b, i: l.i, x: l.x }, tp = l.tp, k = tp[0];
+      if (l.a === pool && k === T.transfer && tp.length >= 3) {
+        const from = topicAddr(tp[1]), to = topicAddr(tp[2]), L = at(l.d, 0).toString();
+        if (to === addr && from !== gauge && from !== addr) ev.push({ ...base, k: "lin", L });
+        else if (from === addr && to !== gauge && to !== addr) ev.push({ ...base, k: "lout", L });
+      } else if (l.a === pool && k === TB.claim && tp.length >= 3 && topicAddr(tp[2]) === addr) {
+        ev.push({ ...base, k: "fee", r0: at(l.d, 0).toString(), r1: at(l.d, 1).toString() });
+      } else if (l.a === gauge && (k === TB.deposit || k === TB.withdraw) && tp.length >= 3) {
+        if (topicAddr(tp[2]) === addr && topicAddr(tp[1]) !== addr) ev.push({ ...base, k: k === TB.deposit ? "lin" : "lout", L: at(l.d, 0).toString() });
+      } else if (l.a === gauge && (k === TB.emc || k === TB.emd || k === TB.pen) && tp.length >= 2 && topicAddr(tp[1]) === addr) {
+        ev.push({ ...base, k: k === TB.emc ? "emc" : k === TB.emd ? "emd" : "pen", acct: addr, ra: at(l.d, 0).toString() });
+      }
+    }
+    for (const e of ev) {
+      if ((e.k !== "lin" && e.k !== "lout") || !receipts[e.x]) continue;
+      const pl = receipts[e.x].filter(r => r.a === pool), L = BigInt(e.L);
+      const of = (kind, minted) => {
+        const list = pl.filter(r => r.tp[0] === kind);
+        const tot = pl.filter(r => r.tp[0] === T.transfer && r.tp.length >= 3 && (minted ? topicAddr(r.tp[1]) === ZERO && topicAddr(r.tp[2]) !== LOCK : topicAddr(r.tp[2]) === ZERO))
+          .reduce((s, r) => s + at(r.d, 0), 0n);
+        if (!list.length || tot <= 0n) return null;
+        const a0 = list.reduce((s, r) => s + at(r.d, 0), 0n), a1 = list.reduce((s, r) => s + at(r.d, 1), 0n);
+        return [(a0 * L / tot).toString(), (a1 * L / tot).toString()];
+      };
+      const got = e.k === "lin" ? of(TB.mint, true) : of(TB.burn, false);
+      if (got) { e.r0 = got[0]; e.r1 = got[1]; }
+    }
+    return ev;
+  }
+  return { liqOf, basicEvents, TB, S, T, call, agg3, agg3Out, uintArr, str, position, event, topicAddr, at, addrAt, i24, sqrtAt, amounts, impliedSqrt, rel,
+    candleAt, ledger, strip };
+})();
+
+/* The positions of one or more addresses in Aero's pools, on every chain, in the wallet or staked in a gauge. The page
+   finds them from the device (the addresses never reach the monitor): the public nodes of each chain say what they hold
+   now and what they have to collect, the chain's explorer gives their history (deposits, withdrawals, collected fees,
+   emissions), DefiLlama and GeckoTerminal's hourly candles the dollar price of every moment. lp.json, from the
+   monitor, gives what is public. The history stays on the device and only what is new is asked. */
+const LP_KEY = "radar-lp-hist", LP_AGAIN = 20 * 60;
+const LP_STABLE = /^(usdc|usdt|usdt0|usd₮0|dai|usds|usde|usdbc|usdc\.e|crvusd|gho|lusd|frax|frxusd|dola|usd\+|eusd|pyusd|rlusd|usdm|bold|usdg|ausd)$/i;
+const lpSleep = ms => new Promise(r => setTimeout(r, ms));
+const lpLoad = () => { try { return JSON.parse(localStorage.getItem(LP_KEY) || "null"); } catch (e) { return null; } };
+const lpSave = v => { try { localStorage.setItem(LP_KEY, JSON.stringify(v)); return true; } catch (e) { return false; } };
+let LPJ = null, LPJ_AT = 0, lpRun = 0;
+const LP = { busy: false, err: "", res: null, note: "" };
+$("lp-addr").value = LS.get("radar-lp-addr") || LS.get("radar-addr") || "";
+const lpAddrs = () => [...new Set(($("lp-addr").value || "").split(/[\s,;]+/).filter(a => /^0x[0-9a-fA-F]{40}$/.test(a)).map(a => a.toLowerCase()))];
+const lpName = cid => (LPJ && LPJ.chains[cid] && LPJ.chains[cid].name) || "chain " + cid;
+const lpNum = v => v == null || v === "" || v === "0x" ? 0 : typeof v === "number" ? v : /^0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10) || 0;
+const lpAmt = (r, d) => Number(BigInt(r || "0")) / 10 ** d;
+function lpStatus(text) { $("lp-state").textContent = text || ""; $("lp-state").className = "small quiet"; $("lp-state").hidden = !text; }
+
+async function lpJson(force) {
+  if (LPJ && !force && Date.now() - LPJ_AT < 10 * 60000) return LPJ;
+  const j = await file("lp.json");
+  j.byKey = new Map(); j.byGauge = new Map(); j.byPool = new Map(); j.tok = new Map();
+  for (const a of j.pools || []) {
+    const [cid, gauge, pool, ts, t0, t1, d0, d1, s0, s1, sp, , ni] = a;
+    const c = (j.chains || {})[cid] || {};
+    const P = { cid: String(cid), gauge, pool, ts, t0, t1, d0, d1, s0, s1, sp: sp ? Number(BigInt(sp)) / 2 ** 96 : null,
+      nfpm: ni >= 0 ? (c.nfpm || [])[ni] || null : null };
+    j.byGauge.set(P.cid + ":" + gauge, P);
+    j.byPool.set(P.cid + ":" + pool, P);
+    if (P.nfpm) j.byKey.set([P.cid, P.nfpm, t0, t1, ts].join(":"), P);
+    j.tok.set(P.cid + ":" + t0, [d0, s0]); j.tok.set(P.cid + ":" + t1, [d1, s1]);
+  }
+  j.basicBy = new Map();
+  for (const [cid, gauge, pool, stable, t0, t1, d0, d1, s0, s1] of j.basic || []) {
+    const P = { cid: String(cid), gauge, pool, stable: !!stable, t0, t1, d0, d1, s0, s1, basic: true };
+    (j.basicBy.get(P.cid) || j.basicBy.set(P.cid, []).get(P.cid)).push(P);
+  }
+  LPJ = j; LPJ_AT = Date.now();
+  return j;
 }
-async function readWallet(addr) {
-  const n = Number(word((await calls(["0x70a08231" + hex(addr)]))[0], 0));
-  if (n > 100) throw new Error(`${n} posizioni sono troppe da leggere qui`);
-  if (!n) return [];
-  const u = i => hex(BigInt(i).toString(16)), ids = (await calls(Array.from({ length: n }, (_, i) => "0x2f745c59" + hex(addr) + u(i)))).map(h => Number(word(h, 0)));
-  const ap = await calls(ids.map(id => "0xe7e242d4" + u(id)));
-  return ids.map((id, i) => ({ id, ap: e18(word(ap[i], 0)) }));
+
+// ---- the chain's public nodes: JSON-RPC batches, through Multicall3 where the chain has it
+const lpEp = {}, lpMc = {}, MC3 = "0xca11bde05977b3631167028862be2a173976ca11";
+async function lpRpc(cid, body) {
+  const urls = (LPJ.chains[cid] || {}).rpcs || [];
+  let last = null;
+  for (let k = 0; k < urls.length; k++) {
+    const i = ((lpEp[cid] || 0) + k) % urls.length, ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(urls[i], { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(), arr = Array.isArray(j) ? j : [j], out = [];
+      for (const x of arr) if (x && x.id != null) out[x.id] = x;
+      for (let n = 0; n < body.length; n++) if (!out[n]) throw new Error((arr[0] && arr[0].error && arr[0].error.message) || "risposta incompleta");
+      if (out.every(x => x.error && !/revert|execution/i.test(x.error.message || ""))) throw new Error(out[0].error.message || "errore del nodo");
+      lpEp[cid] = i;
+      return out;
+    } catch (e) { last = e; } finally { clearTimeout(tm); }
+  }
+  throw new Error(last ? last.message : "nessun nodo pubblico");
 }
-async function loadMine() {
-  const addr = LS.get("radar-addr") || "";
-  $("addr").value = addr;
-  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) { ME = null; meErr = ""; return; }
+async function lpCalls(cid, calls) {           // [{to, data, from?}] -> [hex | null]
+  const out = [];
+  for (let i = 0; i < calls.length; i += 20) {
+    const part = calls.slice(i, i + 20);
+    const res = await lpRpc(cid, part.map((c, k) => ({ jsonrpc: "2.0", id: k, method: "eth_call",
+      params: [c.from ? { from: c.from, to: c.to, data: c.data } : { to: c.to, data: c.data }, "latest"] })));
+    for (const x of res) out.push(!x.error && x.result && x.result !== "0x" ? x.result : null);
+  }
+  return out;
+}
+async function lpMulti(cid, calls) {           // [{to, data}] -> [hex | null]
+  const out = [];
+  for (let i = 0; i < calls.length; i += 100) {
+    const part = calls.slice(i, i + 100);
+    if (lpMc[cid] !== false) {
+      let res = null;
+      try { [res] = await lpCalls(cid, [{ to: MC3, data: LPX.agg3(part) }]); } catch (e) { if (lpMc[cid] !== true) throw e; }
+      if (res) { lpMc[cid] = true; for (const [ok, d] of LPX.agg3Out(res)) out.push(ok && d.length > 2 ? d : null); continue; }
+      if (lpMc[cid] !== true) lpMc[cid] = false;
+    }
+    out.push(...await lpCalls(cid, part));
+  }
+  return out;
+}
+
+// ---- the chain's explorer (Etherscan-style API), about three requests a second
+const exNext = {};
+let exAsked = 0;
+async function exGet(cid, q) {
+  const base = (LPJ.chains[cid] || {}).explorer;
+  if (!base) throw new Error("explorer non disponibile");
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const now = Date.now(), slot = Math.max(now, exNext[base] || 0);
+    exNext[base] = slot + 350;
+    if (slot > now) await lpSleep(slot - now);
+    exAsked++;
+    if (exAsked % 5 === 0) lpStatus(`Leggo la storia delle posizioni dagli explorer (${exAsked} richieste)…`);
+    let r;
+    try { r = await fetch(base + "?" + new URLSearchParams(q).toString()); }
+    catch (e) { if (attempt < 3) { await lpSleep(1200 * (attempt + 1)); continue; } throw new Error("explorer non raggiungibile"); }
+    if (r.status === 429 || r.status >= 500) { await lpSleep(1500 * (attempt + 1)); continue; }
+    if (!r.ok) throw Object.assign(new Error("explorer HTTP " + r.status), { refused: r.status === 400 || r.status === 422 });
+    const j = await r.json();
+    if (Array.isArray(j.result) && (j.status === "1" || !j.result.length)) return j.result;
+    const m = `${j.message || ""} ${typeof j.result === "string" ? j.result : ""}`.trim();
+    if (/no (records|logs|transactions|result)/i.test(m)) return [];
+    if (/rate|limit|too many|busy|timeout/i.test(m)) { await lpSleep(2000 * (attempt + 1)); continue; }
+    throw Object.assign(new Error("explorer: " + m.slice(0, 100)), { refused: true });
+  }
+  throw new Error("explorer: troppe richieste, riprova tra poco");
+}
+async function exLogs(cid, address, topics, from, alt) {      // every log from block 'from' on (inclusive)
+  if (alt && topics[0] == null) {
+    // one request for every kind of event of a position; an explorer that wants topic0 gets one request per kind
+    try { return await exLogs(cid, address, topics, from); }
+    catch (e) {
+      if (!e.refused) throw e;
+      const out = [];
+      for (const t0 of alt) out.push(...await exLogs(cid, address, { ...topics, 0: t0 }, from));
+      return out;
+    }
+  }
+  const keys = Object.keys(topics).map(Number).sort((a, b) => a - b), out = [], seen = new Set();
+  let start = from || 0;
+  for (let page = 0; page < 30; page++) {
+    const q = { module: "logs", action: "getLogs", fromBlock: String(start), toBlock: "latest" };
+    if (address) q.address = address;
+    for (const k of keys) q["topic" + k] = topics[k];
+    for (let j = 0; j + 1 < keys.length; j++) q[`topic${keys[j]}_${keys[j + 1]}_opr`] = "and";
+    const res = await exGet(cid, q);
+    let maxB = start;
+    for (const l of res) {
+      const x = { a: String(l.address || "").toLowerCase(), tp: (l.topics || []).filter(t => t).map(t => String(t).toLowerCase()),
+        d: l.data || "0x", b: lpNum(l.blockNumber), i: lpNum(l.logIndex), t: lpNum(l.timeStamp), x: String(l.transactionHash || "").toLowerCase() };
+      if (address && x.a && x.a !== address) continue;
+      if (seen.has(x.b + ":" + x.i)) continue;
+      seen.add(x.b + ":" + x.i); out.push(x); maxB = Math.max(maxB, x.b);
+    }
+    if (res.length < 1000 || maxB === start) break;
+    start = maxB;
+  }
+  return out;
+}
+
+// ---- eth_getLogs on the chain's public nodes: the history when the explorer cannot give it. Some nodes take wide
+// ranges (Arbitrum's, Robinhood Chain's, Elysium's: millions of blocks); where none does, the history would need
+// too many requests and the explorer stays the only way.
+const lpSpan = {};
+async function rpcLogs(cid, address, topics, from, alt) {
+  const urls = (LPJ.chains[cid] || {}).rpcs || [];
+  const tp = [alt && topics[0] == null ? alt : topics[0] || null, topics[1] || null, topics[2] || null, topics[3] || null];
+  while (tp.length && tp[tp.length - 1] == null) tp.pop();
+  const [hb] = await lpRpc(cid, [{ jsonrpc: "2.0", id: 0, method: "eth_blockNumber", params: [] }]);
+  const head = lpNum(hb.result);
+  if (!head) throw new Error("nodo senza blocco attuale");
+  const max = (LPJ.chains[cid] || {}).logspan || 10000000;
+  const SPANS = [10000000, 2000000, 1000000, 500000, 100000, 50000, 10000].filter(x => x <= max);
+  if (!SPANS.length) SPANS.push(max);
+  if ((head - Math.max(0, from || 0)) / max > 80) throw new Error("storia troppo lunga per i nodi pubblici");
+  const st = lpSpan[cid] || (lpSpan[cid] = { k: 0, url: (lpEp[cid] || 0) });
+  const out = [];
+  let lo = Math.max(0, from || 0), asked = 0;
+  while (lo <= head) {
+    if ((head - lo) / SPANS[st.k] > 80) throw new Error("storia troppo lunga per i nodi pubblici");
+    const hi = Math.min(head, lo + SPANS[st.k] - 1);
+    let got = null, err = "";
+    for (let k = 0; k < urls.length && !got; k++) {
+      const u = (st.url + k) % urls.length;
+      try {
+        const r = await fetch(urls[u], { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "eth_getLogs", params: [{ address, topics: tp, fromBlock: "0x" + lo.toString(16), toBlock: "0x" + hi.toString(16) }] }) });
+        const j = await r.json().catch(() => null);
+        if (j && Array.isArray(j.result)) { got = j.result; st.url = u; }
+        else err = String((j && j.error && j.error.message) || r.status);
+      } catch (e) { err = e.message; }
+    }
+    asked++;
+    if (!got) {
+      if (st.k < SPANS.length - 1 && /range|limit|block|too many|exceed|large|spans|max/i.test(err)) { st.k++; continue; }
+      throw new Error("nodi: " + err.slice(0, 80));
+    }
+    for (const l of got) out.push({ a: String(l.address || "").toLowerCase(), tp: (l.topics || []).map(t => String(t).toLowerCase()), d: l.data || "0x",
+      b: lpNum(l.blockNumber), i: lpNum(l.logIndex), t: lpNum(l.blockTimestamp), x: String(l.transactionHash || "").toLowerCase() });
+    lo = hi + 1;
+  }
+  // the time of each block, when the node does not put it in the logs
+  const need = [...new Set(out.filter(l => !l.t).map(l => l.b))];
+  const tsOf = new Map();
+  for (let i = 0; i < need.length; i += 20) {
+    const part = need.slice(i, i + 20);
+    const res = await lpRpc(cid, part.map((b, k) => ({ jsonrpc: "2.0", id: k, method: "eth_getBlockByNumber", params: ["0x" + b.toString(16), false] })));
+    res.forEach((x, k) => { if (x.result) tsOf.set(part[k], lpNum(x.result.timestamp)); });
+  }
+  for (const l of out) if (!l.t) l.t = tsOf.get(l.b) || 0;
+  return out.filter(l => l.t);
+}
+
+// ---- dollar prices of past moments: GeckoTerminal's hourly candles of a pool for one of its tokens; DefiLlama
+const gtNext = { t: 0, down: 0 }, GTC = new Map();
+async function gtGet(url) {
+  // the free API allows 30 requests a minute; when it keeps refusing, or cannot be reached, it rests for two minutes
+  // and the prices come from DefiLlama or the movements themselves
+  if (Date.now() < gtNext.down) return null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const now = Date.now(), slot = Math.max(now, gtNext.t);
+    gtNext.t = slot + 2100;
+    if (slot > now) await lpSleep(slot - now);
+    let r;
+    try { r = await fetch(url, { headers: { Accept: "application/json" } }); }
+    catch (e) { gtNext.down = Date.now() + 120000; return null; }
+    if (r.status === 429) { if (attempt) { gtNext.down = Date.now() + 120000; return null; } gtNext.t = Date.now() + 6000; continue; }
+    if (!r.ok) return null;
+    try { return await r.json(); } catch (e) { return null; }
+  }
+  return null;
+}
+async function gtSeries(net, pool, token, tss) {
+  const key = `${net}:${pool}:${token}`, have = GTC.get(key) || new Map();
+  GTC.set(key, have);
+  const need = tss.filter(t => LPX.candleAt(have, t) == null);
+  if (!need.length || !net || !pool) return have;
+  let before = Math.max(...need) + 7200;
+  const oldest = Math.min(...need) - 7200;
+  for (let page = 0; page < 6 && before > oldest; page++) {
+    const limit = Math.min(1000, Math.ceil((before - oldest) / 3600) + 1);
+    lpStatus("Leggo i prezzi dei momenti dei movimenti…");
+    const j = await gtGet(`https://api.geckoterminal.com/api/v2/networks/${net}/pools/${pool}/ohlcv/hour?aggregate=1&limit=${limit}&currency=usd&token=${token}&before_timestamp=${before}`);
+    const list = (((j || {}).data || {}).attributes || {}).ohlcv_list || [];
+    let min = before;
+    for (const c of list) { const t = +c[0]; if (+c[4] > 0) have.set(t, [+c[1] || +c[4], +c[4]]); min = Math.min(min, t); }
+    if (list.length < limit) break;
+    before = min;
+  }
+  return have;
+}
+async function llamaAt(coins) {            // {"base:0x…": [ts, …]} -> Map("base:0x…" -> [[ts, usd], …])
+  const out = new Map(), pairs = [];
+  for (const [k, tss] of Object.entries(coins)) for (const t of [...new Set(tss)]) pairs.push([k, t]);
+  for (let i = 0; i < pairs.length;) {
+    const part = {};
+    let n = 0;
+    while (i < pairs.length && n < 100 && (Object.keys(part).length < 8 || part[pairs[i][0]])) { (part[pairs[i][0]] = part[pairs[i][0]] || []).push(pairs[i][1]); i++; n++; }
+    try {
+      const r = await fetch("https://coins.llama.fi/batchHistorical?coins=" + encodeURIComponent(JSON.stringify(part)) + "&searchWidth=6h");
+      if (!r.ok) continue;
+      const j = await r.json();
+      for (const [k, v] of Object.entries((j && j.coins) || {})) {
+        const key = k.toLowerCase(), have = out.get(key) || [];
+        for (const p of (v && v.prices) || []) if (+p.price > 0) have.push([+p.timestamp, +p.price]);
+        out.set(key, have);
+      }
+    } catch (e) { /* GeckoTerminal or the fallbacks below */ }
+  }
+  return out;
+}
+const llamaNear = (list, t, within = 6 * 3600) => { let best = null; for (const p of list || []) if (Math.abs(p[0] - t) <= within && (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t))) best = p; return best ? best[1] : null; };
+
+// ---- one chain: which positions the addresses have, had and hold now; then their history from the explorer
+async function lpChain(cid, addrs, J, hist, doHist, warn, search, only) {
+  const C = J.chains[cid];
+  // a search limited to one pool searches only that pool's chain, only that pool
+  const here = !only || only.cid === cid, sAddrs = here ? addrs.filter(a => search.has(a)) : [];
+  const nfpms = only && only.cid === cid && !only.basic ? [only.nfpm] : C.nfpm || [];
+  const gauges = [...J.byGauge.values()].filter(p => p.cid === cid && p.nfpm && (!only || p.pool === only.pool));
+  const ids = new Map();
+  const add = (n, id, o) => { const k = n + ":" + id, cur = ids.get(k) || { cid, nfpm: n, id: String(id) }; ids.set(k, Object.assign(cur, o)); };
+  let viaRpc = !C.explorer, histErr = "", exErr = "";
+  const logsOf = async (address, topics, from, alt) => {
+    if (!viaRpc) { try { return await exLogs(cid, address, topics, from, alt); } catch (e) { viaRpc = true; exErr = e.message; } }
+    try { return await rpcLogs(cid, address, topics, from, alt); }
+    catch (e) { throw new Error((exErr ? exErr + "; " : C.explorer ? "" : "nessun explorer; ") + e.message); }
+  };
+  const disc = (topics, from) => viaRpc ? rpcLogs(cid, undefined, topics, from) : exLogs(cid, undefined, topics, from);
+  // the basic pools first: a few balances, whatever the explorer does
+  const bSearch = only && (only.cid !== cid || !only.basic) ? new Set() : new Set(sAddrs);
+  const bas = await lpBasic(cid, addrs, J, hist, doHist, logsOf, disc, bSearch, only && only.basic ? only : null)
+    .catch(e => ({ list: [], err: "", fail: e.message }));
+  // searching (only when asked): how many positions each address holds in each position manager, and which it has
+  // staked in each gauge
+  const cSearch = sAddrs.length && !(only && only.basic);
+  if (cSearch) {
+    const q1 = [];
+    for (const a of sAddrs) {
+      for (const n of nfpms) q1.push({ to: n, data: LPX.call.balanceOf(a), k: ["bal", a, n] });
+      for (const g of gauges) q1.push({ to: g.gauge, data: LPX.call.stakedValues(a), k: ["stk", a, g] });
+    }
+    const r1 = await lpMulti(cid, q1), q2 = [];
+    q1.forEach((c, i) => {
+      if (c.k[0] === "bal") {
+        const nb = Math.min(200, r1[i] ? Number(LPX.at(r1[i], 0)) : 0);
+        for (let j = 0; j < nb; j++) q2.push({ to: c.k[2], data: LPX.call.ownerByIndex(c.k[1], j), k: c.k });
+      } else if (r1[i]) for (const id of LPX.uintArr(r1[i])) add(c.k[2].nfpm, id, { gauge: c.k[2].gauge, staker: c.k[1], addr: c.k[1] });
+    });
+    if (q2.length) { const r2 = await lpMulti(cid, q2); q2.forEach((c, i) => { if (r2[i]) add(c.k[2], LPX.at(r2[i], 0), { owner: c.k[1], addr: c.k[1] }); }); }
+  }
+  // the positions they ever received (mints included) and the gauges those came back from, from the explorer, or
+  // from the chain's nodes when there is no explorer or it does not answer
+  if (cSearch) {
+    try {
+      for (const a of sAddrs) for (const n of nfpms) {
+        const rk = `${cid}:${n}:${a}`, rc = hist.recv[rk] || { ids: {}, to: 0 };
+        for (const l of await logsOf(n, { 0: LPX.T.transfer, 2: LPX.call.topic(a) }, rc.to || C.from || 0)) {
+          if (l.tp.length < 4) continue;
+          const id = BigInt(l.tp[3]).toString(), from = LPX.topicAddr(l.tp[1]), g = rc.ids[id] || (rc.ids[id] = []);
+          if (J.byGauge.has(cid + ":" + from) && !g.includes(from)) g.push(from);
+          rc.to = Math.max(rc.to, l.b);
+        }
+        hist.recv[rk] = rc;
+      }
+    } catch (e) { histErr = e.message; }
+    for (const a of sAddrs) for (const n of nfpms) for (const id of Object.keys((hist.recv[`${cid}:${n}:${a}`] || {}).ids || {})) if (!ids.has(n + ":" + id)) add(n, id, { past: true, addr: a });
+  }
+  // the positions found before: where each one is now (in the wallet, staked by the address, closed, someone else's)
+  const fcl = a => { const f = hist.found[a] || (hist.found[a] = { at: 0, cl: {}, basic: {} }); return f.cl[cid] || (f.cl[cid] = []); };
+  const known = addrs.flatMap(a => fcl(a).map(([n, id]) => [a, n, String(id)])).filter(([, n, id]) => !ids.has(n + ":" + id));
+  const finalOf = (n, id) => (hist.ids[`${cid}:${n}:${id}`] || {}).final;
+  for (const [a, n, id] of known) if (finalOf(n, id)) add(n, id, { past: true, final: true, addr: a });
+  const live = known.filter(([, n, id]) => !finalOf(n, id));
+  if (live.length) {
+    const ro = await lpMulti(cid, live.map(([, n, id]) => ({ to: n, data: LPX.call.ownerOf(id) }))), held = [];
+    live.forEach(([a, n, id], i) => {
+      const o = ro[i] ? LPX.addrAt(ro[i], 0) : null;
+      if (o === a) add(n, id, { owner: a, addr: a });
+      else if (o && J.byGauge.has(cid + ":" + o)) held.push([a, n, id, o]);
+      else add(n, id, { past: true, addr: a });                  // burned, or someone else's now
+    });
+    if (held.length) {
+      const pairs = [...new Set(held.map(([a, , , g]) => a + "|" + g))];
+      const rs = await lpMulti(cid, pairs.map(k => { const [a, g] = k.split("|"); return { to: g, data: LPX.call.stakedValues(a) }; }));
+      const staked = new Map(pairs.map((k, i) => [k, new Set(LPX.uintArr(rs[i]).map(String))]));
+      for (const [a, n, id, g] of held) add(n, id, staked.get(a + "|" + g).has(id) ? { gauge: g, staker: a, addr: a } : { past: true, addr: a });
+    }
+  }
+  const list = [...ids.values()];
+  if (!list.length) return { list: bas.list, histErr: histErr || bas.err, deferred: [], basFail: bas.fail, diag: bas.diag };
+  // what each position is (pool, range, liquidity)
+  const open = list.filter(p => !p.final);
+  const r3 = open.length ? await lpMulti(cid, open.map(p => ({ to: p.nfpm, data: LPX.call.positions(p.id) }))) : [];
+  open.forEach((p, i) => { p.pos = LPX.position(r3[i]); });
+  // pools without a gauge: the position manager's factory knows them
+  const unk = list.filter(p => p.pos && !J.byKey.has([cid, p.nfpm, p.pos.t0, p.pos.t1, p.pos.ts].join(":")));
+  if (unk.length) {
+    try {
+      const nf = [...new Set(unk.map(p => p.nfpm))], fr = await lpMulti(cid, nf.map(n => ({ to: n, data: LPX.S.factory })));
+      const fac = new Map(nf.map((n, i) => [n, fr[i] ? LPX.addrAt(fr[i], 0) : null]));
+      const keys = [...new Map(unk.filter(p => fac.get(p.nfpm)).map(p => [[cid, p.nfpm, p.pos.t0, p.pos.t1, p.pos.ts].join(":"), p])).values()];
+      const pr = await lpMulti(cid, keys.map(p => ({ to: fac.get(p.nfpm), data: LPX.call.getPool(p.pos.t0, p.pos.t1, p.pos.ts) })));
+      const toks = [...new Set(keys.flatMap(p => [p.pos.t0, p.pos.t1]).filter(t => !J.tok.has(cid + ":" + t)))];
+      const tr = toks.length ? await lpMulti(cid, toks.flatMap(t => [{ to: t, data: LPX.S.decimals }, { to: t, data: LPX.S.symbol }])) : [];
+      toks.forEach((t, i) => J.tok.set(cid + ":" + t, [tr[2 * i] ? Number(LPX.at(tr[2 * i], 0)) : 18, (tr[2 * i + 1] && LPX.str(tr[2 * i + 1])) || t.slice(0, 6)]));
+      keys.forEach((p, i) => {
+        const pool = pr[i] ? LPX.addrAt(pr[i], 0) : null;
+        if (!pool || /^0x0{40}$/.test(pool)) return;
+        const [d0, s0] = J.tok.get(cid + ":" + p.pos.t0), [d1, s1] = J.tok.get(cid + ":" + p.pos.t1);
+        const P = { cid, gauge: null, pool, ts: p.pos.ts, t0: p.pos.t0, t1: p.pos.t1, d0, d1, s0, s1, sp: null, nfpm: p.nfpm, nogauge: true };
+        J.byKey.set([cid, p.nfpm, P.t0, P.t1, P.ts].join(":"), P);
+        if (!J.byPool.has(cid + ":" + pool)) J.byPool.set(cid + ":" + pool, P);
+      });
+    } catch (e) { warn.add(`${lpName(cid)}: pool senza gauge non lette (${e.message})`); }
+  }
+  for (const p of list) if (p.pos) p.P = J.byKey.get([cid, p.nfpm, p.pos.t0, p.pos.t1, p.pos.ts].join(":")) || null;
+  // a search in one pool keeps, of what it found, only the positions of that pool; a closed one waits for its
+  // history, which says where it was
+  const isFound = p => p.addr && fcl(p.addr).some(([n, id]) => n === p.nfpm && String(id) === p.id);
+  if (only) for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i];
+    if (!isFound(p) && !(p.P ? p.P.pool === only.pool : !p.pos)) list.splice(i, 1);
+  }
+  // a position still alive that is neither in the wallet nor staked by these addresses went to someone else
+  for (const p of list) if (p.past && p.pos && p.pos.L > 0) p.gone = true;
+  // the price of now of their pools, and what is waiting to be collected
+  const pools = [...new Set(list.filter(p => p.P && !p.gone).map(p => p.P.pool))];
+  const r4 = pools.length ? await lpMulti(cid, pools.map(a => ({ to: a, data: LPX.S.slot0 }))) : [];
+  const spNow = new Map(pools.map((a, i) => [a, r4[i] ? Number(LPX.at(r4[i], 0)) / 2 ** 96 : null]));
+  const st = list.filter(p => p.gauge && p.pos), pairs = [...new Set(st.map(p => p.staker + "|" + p.gauge))];
+  const q5 = [...st.map(p => ({ to: p.gauge, data: LPX.call.earned(p.staker, [p.id]) })),
+    ...pairs.flatMap(k => { const [a, g] = k.split("|"); return [{ to: g, data: LPX.call.earned(a, []) }, { to: g, data: LPX.call.deferred(a) }]; })];
+  const r5 = q5.length ? await lpMulti(cid, q5) : [];
+  const baseOf = {}, deferred = {};
+  pairs.forEach((k, j) => {
+    const e0 = r5[st.length + 2 * j], df = r5[st.length + 2 * j + 1];
+    deferred[k] = df ? LPX.at(df, 0) : 0n;
+    baseOf[k] = e0 ? LPX.at(e0, 0) : deferred[k];     // whatever the gauge adds to every answer (deferred emissions)
+  });
+  st.forEach((p, i) => { if (r5[i]) { const e = LPX.at(r5[i], 0) - baseOf[p.staker + "|" + p.gauge]; p.pend = Number(e > 0n ? e : 0n) / 1e18; } });
+  const un = list.filter(p => !p.gauge && p.owner && p.pos && p.P && (p.pos.L > 0 || p.pos.owed0 > 0n || p.pos.owed1 > 0n));
+  if (un.length) {
+    try {
+      const r6 = await lpCalls(cid, un.map(p => ({ from: p.owner, to: p.nfpm, data: LPX.call.collect(p.id, p.owner) })));
+      un.forEach((p, i) => { if (r6[i]) p.coll = [lpAmt(LPX.at(r6[i], 0), p.P.d0), lpAmt(LPX.at(r6[i], 1), p.P.d1)]; });
+    } catch (e) { warn.add(`${lpName(cid)}: fee da incassare non lette (${e.message})`); }
+  }
+  for (const p of list) {
+    if (!p.P || p.gone) continue;
+    p.sp = spNow.get(p.P.pool) || p.P.sp;
+    if (p.pos && p.pos.L > 0 && p.sp) {
+      const [a0, a1] = LPX.amounts(p.pos.L, p.sp, p.pos.tl, p.pos.tu);
+      p.amt = [a0 / 10 ** p.P.d0, a1 / 10 ** p.P.d1];
+    }
+  }
+  // history: what is new since the last look, position by position. A position seen for the first time, or whose
+  // stored history does not add up to its liquidity of now (a deposit since the last look), is asked at once.
+  const stale = (p, h) => !h || (p.pos && LPX.liqOf(h.ev) !== p.pos.Lb);
+  for (const p of list) {
+    const hk = `${cid}:${p.nfpm}:${p.id}`, h = hist.ids[hk];
+    p.h = h || null;
+    if (p.gone || histErr || (h && h.final)) continue;
+    if (!doHist && !stale(p, h)) continue;
+    try {
+      const H = h || { ev: [], to: 0, gto: {} };
+      const have = new Set(H.ev.map(e => e.b + ":" + e.i + ":" + e.k));
+      const keep = e => { if (e && !have.has(e.b + ":" + e.i + ":" + e.k)) { have.add(e.b + ":" + e.i + ":" + e.k); H.ev.push(e); } };
+      for (const l of await logsOf(p.nfpm, { 1: LPX.call.topic(p.id) }, H.to || C.from || 0, [LPX.T.inc, LPX.T.dec, LPX.T.col])) {
+        const e = LPX.event(l);
+        if (e && (e.k === "inc" || e.k === "dec" || e.k === "col")) keep(e);
+        H.to = Math.max(H.to, l.b);
+      }
+      const gs = new Set([...(addrs.flatMap(a => ((hist.recv[`${cid}:${p.nfpm}:${a}`] || {}).ids || {})[p.id] || [])), ...(p.gauge ? [p.gauge] : []),
+        ...(p.P && p.P.gauge ? [p.P.gauge] : [])]);
+      const minted = H.ev.reduce((m, e) => Math.min(m, e.b), Infinity);
+      for (const g of gs) {
+        for (const l of await logsOf(g, { 2: LPX.call.topic(p.id) }, H.gto[g] || (minted < Infinity ? minted : C.from || 0), [LPX.T.emc, LPX.T.emd, LPX.T.pen])) {
+          const e = LPX.event(l);
+          if (e && (e.k === "emc" || e.k === "emd" || e.k === "pen") && addrs.includes(e.acct)) keep(e);
+          H.gto[g] = Math.max(H.gto[g] || 0, l.b);
+        }
+      }
+      // where a burned position was: the pool's Mint in the transaction of its first deposit
+      if (!H.pool) {
+        if (p.P && p.pos) { H.pool = p.P.pool; H.tl = p.pos.tl; H.tu = p.pos.tu; }
+        else {
+          const first = H.ev.filter(e => e.k === "inc" && e.x).sort((a, b) => a.b - b.b || a.i - b.i)[0];
+          if (first) {
+            const [rc] = await lpRpc(cid, [{ jsonrpc: "2.0", id: 0, method: "eth_getTransactionReceipt", params: [first.x] }]).catch(() => [null]);
+            const logs = ((rc && rc.result && rc.result.logs) || []).map(l => ({ a: String(l.address).toLowerCase(), tp: (l.topics || []).map(t => String(t).toLowerCase()), i: lpNum(l.logIndex) }))
+              .filter(l => l.tp[0] === LPX.T.mint && l.tp.length >= 4 && LPX.topicAddr(l.tp[1]) === p.nfpm && l.i < first.i && J.byPool.has(cid + ":" + l.a))
+              .sort((a, b) => b.i - a.i);
+            if (logs[0]) { H.pool = logs[0].a; H.tl = LPX.i24(BigInt(logs[0].tp[2])); H.tu = LPX.i24(BigInt(logs[0].tp[3])); }
+          }
+        }
+      }
+      H.final = !!H.pool && (!p.pos || (p.pos.L === 0 && p.pos.owed0 === 0n && p.pos.owed1 === 0n && !p.owner && !p.gauge));
+      hist.ids[hk] = H;
+      p.h = H;
+    } catch (e) { histErr = e.message; }
+  }
+  for (const p of list) if (!p.P && p.h && p.h.pool) p.P = J.byPool.get(cid + ":" + p.h.pool) || null;
+  if (only) for (let i = list.length - 1; i >= 0; i--) if (!isFound(list[i]) && !(list[i].P && list[i].P.pool === only.pool)) list.splice(i, 1);
+  for (const p of list) {
+    if (!p.addr) continue;
+    const f = fcl(p.addr), i = f.findIndex(([n, id]) => n === p.nfpm && String(id) === p.id);
+    if (p.gone) { if (i >= 0) f.splice(i, 1); }
+    else if (i < 0) f.push([p.nfpm, p.id]);
+  }
+  for (const p of list) {
+    p.short = !p.h || !p.h.ev.some(e => e.k === "inc") || stale(p, p.h);     // history missing or not adding up
+  }
+  const kept = list.filter(p => !p.gone && p.P);
+  return { list: [...kept, ...bas.list], gone: list.filter(p => p.gone).length, lost: list.filter(p => !p.gone && !p.P).length,
+    histErr: histErr || bas.err, deferred: pairs.map(k => [k.split("|")[1], Number(deferred[k]) / 1e18]), basFail: bas.fail,
+    diag: only && only.cid === cid ? (only.basic ? bas.diag : { cl: kept.filter(p => p.P.pool === only.pool).length }) : null };
+}
+
+// ---- the basic pools (volatile and stable) of one chain: LP in the wallet and in the gauge
+async function lpBasic(cid, addrs, J, hist, doHist, logsOf, disc, search, only) {
+  const pools = J.basicBy.get(cid) || [];
+  if (!pools.length) return { list: [], err: "" };
+  let err = "";
+  // the pools of each address: those found before; when searching, every basic pool of the chain, and (from the
+  // explorer) the pools where LP was minted for it or staked for it
+  const fb = a => { const f = hist.found[a] || (hist.found[a] = { at: 0, cl: {}, basic: {} }); f.basic = f.basic || {}; return f.basic[cid] || (f.basic[cid] = []); };
+  const byPool = new Map(pools.map(P => [P.pool, P])), byGauge = new Map(pools.map(P => [P.gauge, P]));
+  if (!only) for (const a of addrs.filter(x => search.has(x))) {
+    try {
+      const was = fb(a), from = J.chains[cid].from || 0;
+      for (const l of await disc({ 0: LPX.TB.mint, 2: LPX.call.topic(a) }, from)) if (byPool.has(l.a) && !was.includes(l.a)) was.push(l.a);
+      for (const l of await disc({ 0: LPX.TB.deposit, 2: LPX.call.topic(a) }, from)) { const P = byGauge.get(l.a); if (P && !was.includes(P.pool)) was.push(P.pool); }
+    } catch (e) { /* the explorer may want an address: then the pools held now */ }
+  }
+  // searching: every basic pool of the chain, or only the one chosen
+  const targets = addrs.flatMap(a => pools.filter(P => (search.has(a) && (!only || P.pool === only.pool)) || fb(a).includes(P.pool)).map(P => [a, P]));
+  if (!targets.length) return { list: [], err };
+  const r = await lpMulti(cid, targets.flatMap(([a, P]) => [{ to: P.pool, data: LPX.call.balanceOf(a) }, { to: P.gauge, data: LPX.call.balanceOf(a) }]));
+  const list = [];
+  targets.forEach(([a, P], k) => {
+    const wallet = r[2 * k] ? LPX.at(r[2 * k], 0) : 0n, staked = r[2 * k + 1] ? LPX.at(r[2 * k + 1], 0) : 0n, was = fb(a);
+    if ((wallet > 0n || staked > 0n) && !was.includes(P.pool)) was.push(P.pool);
+    // the pool chosen for a search is read even without LP now: its history says whether there was a position
+    if (was.includes(P.pool) || (only && P.pool === only.pool && search.has(a))) list.push({ a, P, wallet, staked, probe: !was.includes(P.pool) });
+  });
+  if (!list.length) return { list: [], err };
+  // now: reserves, supply, fees waiting for the LP in the wallet, emissions waiting in the gauge
+  const r2 = await lpMulti(cid, list.flatMap(x => [{ to: x.P.pool, data: LPX.S.metadata }, { to: x.P.pool, data: LPX.S.totalSupply },
+    { to: x.P.pool, data: LPX.call.pendingFees(x.a) }, { to: x.P.gauge, data: LPX.call.earnedOf(x.a) }, { to: x.P.gauge, data: LPX.call.deferred(x.a) }]));
+  list.forEach((x, i) => {
+    const [md, ts, pf, er, df] = r2.slice(5 * i, 5 * i + 5);
+    x.S = ts ? LPX.at(ts, 0) : 0n;
+    x.res = [md ? LPX.at(md, 2) : 0n, md ? LPX.at(md, 3) : 0n];
+    x.mine = x.wallet + x.staked;
+    x.amt = x.S > 0n ? [Number(x.res[0] * x.mine / x.S) / 10 ** x.P.d0, Number(x.res[1] * x.mine / x.S) / 10 ** x.P.d1] : [0, 0];
+    if (pf) x.coll = [lpAmt(LPX.at(pf, 0), x.P.d0), lpAmt(LPX.at(pf, 1), x.P.d1)];
+    const e = er ? LPX.at(er, 0) : 0n, d = df ? LPX.at(df, 0) : 0n;    // earned() counts the deferred emissions too
+    x.pend = Number(e > d ? e - d : 0n) / 1e18;
+    x.deferredAmt = Number(d) / 1e18;
+    x.rel = !x.P.stable && x.res[0] > 0n ? (Number(x.res[1]) / 10 ** x.P.d1) / (Number(x.res[0]) / 10 ** x.P.d0) : null;
+  });
+  // history: the pool's logs and the gauge's with the address as first or second indexed value, and the receipts of
+  // the transactions where LP came in or went out
+  for (const x of list) {
+    const hk = `${cid}:b:${x.P.pool}:${x.a}`, h = hist.ids[hk], stale = !h || LPX.liqOf(h.ev) !== x.mine;
+    x.h = h || null;
+    if (err || (!doHist && !stale) || (h && h.final && !stale)) continue;
+    try {
+      const H = h || { ev: [], q: {} }, logs = [], from = J.chains[cid].from || 0, t = LPX.call.topic(x.a);
+      for (const [qk, at, topics, alt] of [["p1", x.P.pool, { 1: t }, [LPX.T.transfer, LPX.TB.claim]], ["p2", x.P.pool, { 2: t }, [LPX.T.transfer, LPX.TB.claim]],
+        ["g1", x.P.gauge, { 1: t }, [LPX.TB.emc, LPX.TB.emd, LPX.TB.pen]], ["g2", x.P.gauge, { 2: t }, [LPX.TB.deposit, LPX.TB.withdraw]]]) {
+        for (const l of await logsOf(at, topics, H.q[qk] || from, alt)) { logs.push(l); H.q[qk] = Math.max(H.q[qk] || 0, l.b); }
+      }
+      const ctx = { addr: x.a, pool: x.P.pool, gauge: x.P.gauge };
+      const txs = [...new Set(LPX.basicEvents(logs, {}, ctx).filter(e => e.k === "lin" || e.k === "lout").map(e => e.x))], rcs = {};
+      for (let i = 0; i < txs.length; i += 10) {
+        const part = txs.slice(i, i + 10);
+        const res = await lpRpc(cid, part.map((tx, n) => ({ jsonrpc: "2.0", id: n, method: "eth_getTransactionReceipt", params: [tx] }))).catch(() => []);
+        res.forEach((rr, n) => { if (rr && rr.result) rcs[part[n]] = (rr.result.logs || []).map(l => ({ a: String(l.address).toLowerCase(), tp: (l.topics || []).map(v => String(v).toLowerCase()), d: l.data || "0x", i: lpNum(l.logIndex) })); });
+      }
+      const have = new Set(H.ev.map(e => e.b + ":" + e.i + ":" + e.k));
+      for (const e of LPX.basicEvents(logs, rcs, ctx)) if (!have.has(e.b + ":" + e.i + ":" + e.k)) { have.add(e.b + ":" + e.i + ":" + e.k); H.ev.push(e); }
+      H.final = x.mine === 0n && !(x.coll && (x.coll[0] > 0 || x.coll[1] > 0)) && !(x.pend > 0) && LPX.liqOf(H.ev) === 0n;
+      hist.ids[hk] = H;
+      x.h = H;
+    } catch (e) { err = e.message; }
+  }
+  // what the chosen pool showed, for each address: LP now and LP movements in the history
+  const diag = only ? list.filter(x => x.P.pool === only.pool).map(x => ({ a: x.a, wallet: x.wallet, staked: x.staked, S: x.S,
+    moves: x.h ? x.h.ev.filter(e => e.k === "lin" || e.k === "lout").length : null, histErr: err })) : null;
+  for (const x of list) if (x.probe) {
+    if (x.h && x.h.ev.some(e => e.k === "lin")) fb(x.a).push(x.P.pool);           // a position closed before: found
+    else { delete hist.ids[`${cid}:b:${x.P.pool}:${x.a}`]; x.drop = true; }
+  }
+  return { list: list.filter(x => !x.drop).map(x => ({ cid, basic: true, id: "lp:" + x.a, a: x.a, P: x.P, h: x.h, amt: x.amt, coll: x.coll, pend: x.pend,
+    wallet: x.wallet, staked: x.staked, S: x.S, res: x.res, rel: x.rel, deferredAmt: x.deferredAmt,
+    short: !x.h || !x.h.ev.some(e => e.k === "lin") || LPX.liqOf(x.h.ev) !== x.mine })), err, diag };
+}
+
+// ---- dollar prices for every movement that has none yet
+async function lpFillPrices(J, groups, warn, retry) {
+  const tasks = [];
+  for (const g of groups.values()) for (const p of g.pos) for (const e of (p.h ? p.h.ev : [])) {
+    if (e.pf && retry) { delete e.p0; delete e.p1; delete e.pa; delete e.pf; }     // approximated last time: try again
+    const aero = e.k === "emc" || e.k === "emd" || e.k === "pen";
+    if (aero ? e.pa == null : e.p0 == null || e.p1 == null) tasks.push({ e, P: g.P, p, aero });
+  }
+  if (!tasks.length) return;
+  const base = J.chains["8453"] || {}, A = J.aero || {};
+  const lkey = (cid, t) => (J.chains[cid] || {}).llama ? `${J.chains[cid].llama}:${t}`.toLowerCase() : null;
+  // DefiLlama first: one request covers many moments of many tokens; a price within the hour is taken
+  lpStatus("Leggo i prezzi dei momenti dei movimenti…");
+  const want = {};
+  const ask = (k, t) => { if (k) (want[k] = want[k] || []).push(t); };
+  for (const { e, P, aero } of tasks) {
+    if (aero) ask(String(A.llama || "").toLowerCase() || null, e.t);
+    else { ask(lkey(P.cid, P.t0), e.t); ask(lkey(P.cid, P.t1), e.t); }
+  }
+  const ll = Object.keys(want).length ? await llamaAt(want) : new Map();
+  for (const x of tasks) {
+    const { e, P } = x;
+    if (x.aero) x.pa = llamaNear(ll.get(String(A.llama || "").toLowerCase()), e.t, 3600);
+    else { x.p0 = llamaNear(ll.get(lkey(P.cid, P.t0)), e.t, 3600); x.p1 = llamaNear(ll.get(lkey(P.cid, P.t1)), e.t, 3600); }
+  }
+  // then GeckoTerminal's hourly candles of the pool itself (the AERO pool for emissions)
+  const series = new Map();
+  const need = (net, pool, token, t) => { if (!net || !pool || !token) return; const k = `${net}:${pool}:${token}`; (series.get(k) || series.set(k, { net, pool, token, tss: [] }).get(k)).tss.push(t); };
+  for (const x of tasks) {
+    const { e, P } = x;
+    if (x.aero) { if (x.pa == null) need(base.gt, A.pool, A.token, e.t); continue; }
+    const net = (J.chains[P.cid] || {}).gt;
+    if (x.p0 == null) need(net, P.pool, P.t0, e.t);
+    if (x.p1 == null) need(net, P.pool, P.t1, e.t);
+  }
+  for (const w of series.values()) { try { await gtSeries(w.net, w.pool, w.token, w.tss); } catch (x) { /* the fallbacks below */ } }
+  const gt = (cid, pool, token, t) => LPX.candleAt(GTC.get(`${(J.chains[cid] || {}).gt}:${pool}:${token}`), t);
+  for (const x of tasks) {
+    const { e, P } = x;
+    if (x.aero) { if (x.pa == null) x.pa = LPX.candleAt(GTC.get(`${base.gt}:${A.pool}:${A.token}`), e.t); if (x.pa == null) x.pa = llamaNear(ll.get(String(A.llama || "").toLowerCase()), e.t); continue; }
+    if (x.p0 == null) x.p0 = gt(P.cid, P.pool, P.t0, e.t);
+    if (x.p1 == null) x.p1 = gt(P.cid, P.pool, P.t1, e.t);
+    if (x.p0 == null) x.p0 = llamaNear(ll.get(lkey(P.cid, P.t0)), e.t);       // DefiLlama within six hours
+    if (x.p1 == null) x.p1 = llamaNear(ll.get(lkey(P.cid, P.t1)), e.t);
+  }
+  const aeroNow = A.usd || (D && D.aero_usd) || null;
+  for (const x of tasks) {
+    const { e, P, p } = x;
+    if (x.aero) {
+      let pa = x.pa;
+      if (pa == null) { pa = aeroNow; e.pf = 1; }
+      e.pa = pa;
+      continue;
+    }
+    let p0 = x.p0, p1 = x.p1;
+    if (p0 == null && LP_STABLE.test(P.s0)) p0 = 1;
+    if (p1 == null && LP_STABLE.test(P.s1)) p1 = 1;
+    if (p0 == null || p1 == null) {
+      // the price of token0 in token1 at that moment: from the movement itself, or the nearest deposit or withdrawal
+      const tl = p.pos ? p.pos.tl : p.h.tl, tu = p.pos ? p.pos.tu : p.h.tu;
+      const moves = m => m.k === "inc" || m.k === "dec" || m.k === "lin" || m.k === "lout";
+      const relOf = m => {
+        if (m.r0 == null || m.r1 == null) return null;
+        if (P.basic) return !P.stable && BigInt(m.r0) > 0n && BigInt(m.r1) > 0n ? lpAmt(m.r1, P.d1) / lpAmt(m.r0, P.d0) : null;
+        if (tl == null) return null;
+        const s = LPX.impliedSqrt(Number(BigInt(m.r0)), Number(BigInt(m.r1)), tl, tu);
+        return s ? LPX.rel(s, P.d0, P.d1) : null;
+      };
+      let r = moves(e) ? relOf(e) : null;
+      if (r == null) {
+        const near = p.h.ev.filter(m => moves(m) && m.r0 != null && Math.abs(m.t - e.t) < 86400).sort((a, b) => Math.abs(a.t - e.t) - Math.abs(b.t - e.t))[0];
+        if (near) r = relOf(near);
+      }
+      if (r == null && (p.basic ? p.rel : p.sp)) { r = p.basic ? p.rel : LPX.rel(p.sp, P.d0, P.d1); e.pf = 1; }
+      if (r > 0 && p0 == null && p1 != null) p0 = r * p1;
+      else if (r > 0 && p1 == null && p0 != null) p1 = p0 / r;
+    }
+    if (p0 == null || p1 == null) {
+      const now = lpNowPrices(J, P, p.sp, p.rel);
+      if (p0 == null) p0 = now.p0;
+      if (p1 == null) p1 = now.p1;
+      e.pf = 1;
+    }
+    e.p0 = p0; e.p1 = p1;
+  }
+}
+// dollar prices of now: the monitor's, the other token from the pool's own price when one is missing
+function lpNowPrices(J, P, sp, relNow) {
+  const pr = J.prices || {};
+  let p0 = pr[P.cid + ":" + P.t0], p1 = pr[P.cid + ":" + P.t1];
+  if (p0 == null && LP_STABLE.test(P.s0)) p0 = 1;
+  if (p1 == null && LP_STABLE.test(P.s1)) p1 = 1;
+  const r = relNow != null ? relNow : sp || P.sp ? LPX.rel(sp || P.sp, P.d0, P.d1) : null;
+  if (r > 0 && p0 == null && p1 != null) p0 = r * p1;
+  if (r > 0 && p1 == null && p0 != null) p1 = p0 / r;
+  if (P.t0 === (J.aero || {}).token && J.aero.usd) p0 = J.aero.usd;
+  if (P.t1 === (J.aero || {}).token && J.aero.usd) p1 = J.aero.usd;
+  return { p0: p0 == null ? null : p0, p1: p1 == null ? null : p1 };
+}
+
+async function lpRefresh(full, how, only) {
+  // how: "update" (the positions found before), "search" (look for new ones too), "new" (search the addresses never
+  // searched, update the others), "pool" (search only the pool 'only', update the others)
+  const addrs = lpAddrs(), run = ++lpRun;
+  if (!addrs.length) { LP.res = null; LP.err = ""; LP.busy = false; return lpRender(); }
+  LP.busy = true; LP.err = ""; exAsked = 0; LP.diag = null;
+  lpRender();
+  lpStatus("Leggo le posizioni sulle reti di Aero…");
+  const warn = new Set();
   try {
-    if (!ME || ME.addr !== addr || Date.now() - ME.read > 10 * 60000) ME = { addr, read: Date.now(), raw: await readWallet(addr) };
-    if (!POSI || POSI.generated < D.generated) { POSI = await file("positions.json"); SHARDS = {}; }
-    const step = POSI.shard || 1000, need = [...new Set(ME.raw.map(p => Math.floor(p.id / step)))].filter(n => (POSI.shards || []).includes(n) && !SHARDS[n]);
-    await Promise.all(need.map(async n => { SHARDS[n] = await file(`pos/${n}.json`); }));
-    if (!FLOG || FLOG.for !== D.generated) { try { FLOG = { ...(await file("alloclog.json")), for: D.generated }; } catch (e) { FLOG = null; } }
-    ME.pos = ME.raw.map(p => {
-      const s = SHARDS[Math.floor(p.id / step)] || {}, rows = (s.p || {})[p.id] || [], r = (s.r || {})[p.id];
-      /* what the votes weigh when the pay is shared: all of them for a permanent stake, fewer and fewer as its end comes */
-      const all = rows.reduce((t, c) => t + c[2], 0), wf = all > 0 ? rows.reduce((t, c) => t + c[2] * (c[8] ?? 1), 0) / all : 1, at = [];
-      for (const c of rows) for (const [i, v] of c[5]) at.push({ k: s.keys[i], n: s.names[i], v: v * (c[8] ?? 1), net: (POSI.chains || {})[c[0]] || "", since: c[6] });
-      const placed = at.reduce((t, a) => t + a.v, 0);
-      return { ...p, ap: p.ap ? p.ap * wf : placed, wf, placed, at: at.sort((a, b) => b.v - a.v), ends: Math.max(0, ...rows.map(c => c[1])), last: Math.max(0, ...rows.map(c => c[6])),
-        day: r ? [r[2], r[3]] : null, week: r ? [r[4], r[5]] : null, since: r && r[9] ? r[9] : null };
-    }).filter(p => p.ap > 0 || p.placed > 0).sort((a, b) => b.ap - a.ap);
-    meErr = "";
-  } catch (e) { meErr = "Non riesco a leggere le posizioni (" + e.message + "). Riprova tra un minuto."; if (ME && !ME.pos) ME = null; }
-}
-/* what the engine expected from a position when it was allocated, up to `until` */
-function expectedSince(p, until) {
-  if (!FLOG || !FLOG.at.length || !p.last || p.last < FLOG.at[0] - 6 * H) return null;
-  let j = 0;
-  FLOG.at.forEach((t, i) => { if (t <= p.last) j = i; });
-  let tot = 0;
-  for (const a of p.at) { const f = (FLOG.p[a.k] || [])[j]; if (f) tot += f[0] * a.v / (Math.max(f[1], 0) + a.v); }
-  return tot * fix(p.at.length) * (until - p.last) / (D.hours * H);
-}
-function drawMine() {
-  const has = ME && ME.pos, note = $("mine-note"), list = $("mine-list"), now = Date.now() / 1000;
-  note.className = "small " + (meErr ? "bad" : "quiet");
-  note.textContent = meErr || (has ? (ME.pos.length ? "Le posizioni spuntate sono quelle da dividere: i loro voti escono dalle pool dove sono adesso." : "Questo wallet non ha sAERO.") : "Con l'indirizzo vedi le tue posizioni e se conviene spostarle. Resta su questo dispositivo.");
-  if (!has) { list.replaceChildren(); return; }
-  const by = {};
-  for (const p of D.pools) by[p.k] = p;
-  redraw(list, ME.pos.map(p => {
-    const box = el("div", { class: "pos" }), on = !O.skip.includes(p.id), free = p.ends <= now, m = POSI.market || {};
-    const lab = el("label", { class: "tick" }, el("input", { type: "checkbox", checked: on, onchange: ev => { O.skip = ev.target.checked ? O.skip.filter(x => x !== p.id) : [...O.skip, p.id]; save(); open = null; render(); } }), el("b", null, "#" + p.id), int(p.ap) + " voti");
-    box.append(el("div", { class: "pos-h" }, lab, el("span", { class: "small " + (free ? "good" : "quiet"), style: "align-self:center" }, p.placed ? (free ? "libera" : "bloccata fino a " + when(p.ends)) : "non allocata")));
-    if (p.at.length) {
-      const tb = el("tbody", null, ...p.at.slice(0, 20).map(a => {
-        const q = by[a.k], c = fix(p.at.length), e = q ? q.p * a.v / Math.max(held(q), a.v) * c : null;
-        return el("tr", null, el("td", null, el("b", null, a.n), el("div", { class: "small quiet" }, a.net)), el("td", null, pct(a.v / p.placed * 100)), el("td", null, q ? rate(q.p, q.v) : "–"), el("td", null, usd(e)));
-      }));
-      box.append(el("div", { class: "scroll" }, el("table", null, el("thead", null, el("tr", null, ...["Dov'è adesso", "Quota", "Resa attesa", `Prossime ${D.hours} ore`].map(x => el("th", { scope: "col" }, x)))), tb)));
+    const J = await lpJson(full);
+    let hist = lpLoad();
+    if (!hist || hist.v !== 1) hist = { v: 1, ids: {}, recv: {}, at: 0, addrs: [] };
+    hist.found = hist.found || {};
+    if (hist.bseen) {          // the basic pools seen by the first version of the section
+      for (const [k, list] of Object.entries(hist.bseen)) {
+        const [cid, a] = k.split(":"), f = hist.found[a] || (hist.found[a] = { at: 0, cl: {}, basic: {} });
+        f.basic[cid] = [...new Set([...(f.basic[cid] || []), ...list])];
+      }
+      delete hist.bseen;
     }
-    if (p.wf < 0.995) box.append(el("p", { class: "small quiet" }, `Lo stake ha una scadenza: i voti pesano il ${pct(p.wf * 100)}, e un po' meno ogni giorno.`));
-    if (p.ap - p.placed > p.ap * 0.02 && p.placed) box.append(el("p", { class: "small warn" }, `${int(p.ap - p.placed)} voti non sono allocati e non rendono.`));
-    const kv = el("dl", { class: "kv" }), add = (k, ...v) => kv.append(el("dt", null, k), el("dd", null, ...v));
-    if (p.since && p.since[2] - p.since[0] > 1800) {
-      const e = expectedSince(p, p.since[2]);
-      add(`Incassato da ${when(p.since[0])}`, usd(p.since[1]));
-      if (e != null) add("Stima nello stesso tempo", usd(e));
+    const now = Math.floor(Date.now() / 1000);
+    // an address the first version of the section already searched is searched once more, to keep what it found
+    // searched: a full search done, or something found (by a search in one pool too)
+    const hasAny = f => !!f && (Object.values(f.cl || {}).some(l => l.length) || Object.values(f.basic || {}).some(l => l.length));
+    const seen = a => !!hist.found[a] && (!!hist.found[a].at || hasAny(hist.found[a]));
+    const search = new Set(addrs.filter(a => how === "search" || how === "pool" || (!seen(a) && (how === "new" || (hist.addrs || []).includes(a)))));
+    const unsearchedOf = () => addrs.filter(a => !seen(a));
+    const doHist = full || search.size > 0 || now - (hist.at || 0) > LP_AGAIN;
+    const cids = Object.keys(J.chains || {}).filter(c => (J.chains[c].nfpm || []).length && (J.chains[c].rpcs || []).length);
+    const noNfpm = Object.keys(J.chains || {}).filter(c => !(J.chains[c].nfpm || []).length);
+    if (search.size) lpStatus(only ? `Cerco la tua posizione in ${only.s0}/${only.s1}…` : "Cerco le tue posizioni su tutte le reti di Aero…");
+    const per = await Promise.all(cids.map(cid => lpChain(cid, addrs, J, hist, doHist, warn, search, how === "pool" ? only : null).catch(e => ({ list: [], err: e.message, cid }))));
+    if (run !== lpRun) return;
+    const groups = new Map(), errs = [], noHist = [];
+    let gone = 0, lost = 0;
+    per.forEach((r, i) => {
+      const cid = cids[i];
+      if (r.err) errs.push(`${lpName(cid)}: ${r.err}`);
+      if (r.basFail) errs.push(`${lpName(cid)}: pool basic non lette (${r.basFail})`);
+      if (r.histErr && r.list.length) noHist.push(`${lpName(cid)} (${r.histErr})`);
+      if (r.diag) LP.diag = { only, d: r.diag };
+      gone += r.gone || 0; lost += r.lost || 0;
+      for (const p of r.list) {
+        const k = p.P.cid + ":" + p.P.pool;
+        const g = groups.get(k) || { P: p.P, pos: [], deferred: 0 };
+        g.pos.push(p); groups.set(k, g);
+      }
+      for (const [gauge, amt] of r.deferred || []) { const P = J.byGauge.get(cid + ":" + gauge); const g = P && groups.get(cid + ":" + P.pool); if (g) g.deferred += amt; }
+    });
+    await lpFillPrices(J, groups, warn, doHist);
+    if (run !== lpRun) return;
+    const pools = [];
+    for (const g of groups.values()) {
+      const P = g.P, ev = [], coll = {};
+      let v0 = 0, v1 = 0, pend = 0, histOk = true, approx = 0, sp = null, rel = null;
+      for (const p of g.pos) {
+        sp = sp || p.sp;
+        if (rel == null && p.rel != null) rel = p.rel;
+        if (p.short) histOk = false;
+        if (p.basic) g.deferred += p.deferredAmt || 0;
+        if (p.h) for (const e of p.h.ev) {
+          if (e.pf) approx++;
+          const base = { t: e.t, b: e.b, i: e.i, id: p.id };
+          if (e.k === "emc" || e.k === "emd" || e.k === "pen") ev.push({ ...base, k: e.k, amt: lpAmt(e.ra, 18), pa: e.pa });
+          else if (e.k === "lin" || e.k === "lout") {
+            // LP that came or went without a Mint or Burn: its tokens at today's reserves
+            let a0, a1;
+            if (e.r0 != null) { a0 = lpAmt(e.r0, P.d0); a1 = lpAmt(e.r1, P.d1); }
+            else { approx++; const L = BigInt(e.L); a0 = p.S > 0n ? lpAmt(p.res[0] * L / p.S, P.d0) : 0; a1 = p.S > 0n ? lpAmt(p.res[1] * L / p.S, P.d1) : 0; }
+            ev.push({ ...base, k: e.k === "lin" ? "inc" : "dec", direct: true, a0, a1, p0: e.p0, p1: e.p1 });
+          } else ev.push({ ...base, k: e.k, a0: lpAmt(e.r0, P.d0), a1: lpAmt(e.r1, P.d1), p0: e.p0, p1: e.p1 });
+        }
+        if (p.amt) { v0 += p.amt[0]; v1 += p.amt[1]; }
+        if (p.pend) pend += p.pend;
+        if (p.coll) coll[p.id] = p.coll;
+      }
+      const nowp = lpNowPrices(J, P, sp, rel), pa = (J.aero || {}).usd || (D && D.aero_usd) || 0;
+      const priced = nowp.p0 != null && nowp.p1 != null;
+      const R = LPX.ledger(ev, { p0: nowp.p0 || 0, p1: nowp.p1 || 0, pa, v0, v1, coll, pend });
+      pools.push({ P, pos: g.pos, R, histOk, approx, priced, deferred: g.deferred, sp, rel });
     }
-    const mult = (w, h) => w && w[1] > 0 && p.placed && m[h] ? ` (${times(w[0] / w[1] / p.placed / m[h])} la media)` : "";
-    if (p.day && p.day[1] > 12 * H) add("Ultime 24 ore", usd(p.day[0]) + mult(p.day, "24"));
-    if (p.week && p.week[1] > 3 * 24 * H) add("Ultimi 7 giorni", usd(p.week[0]) + mult(p.week, "168"));
-    if (kv.childNodes.length) box.append(kv);
-    return box;
-  }));
+    const sum = k => pools.filter(x => x.histOk && x.priced).reduce((s, x) => s + (x.R[k] || 0), 0);
+    const T = {};
+    for (const k of ["own", "rei", "moved", "dep", "wd", "out", "value", "hold", "il", "px", "pnl", "fee", "feeNow", "em", "emNow", "emAmt", "pendAmt", "rewards", "net"]) T[k] = sum(k);
+    T.valueAll = pools.filter(x => x.priced).reduce((s, x) => s + x.R.value, 0);
+    T.waitAll = pools.filter(x => x.priced).reduce((s, x) => s + x.R.feeNow + x.R.emNow, 0);
+    T.partial = pools.some(x => x.histOk && x.priced) && pools.some(x => !x.histOk || !x.priced);
+    T.roi = T.own > 0 ? T.net / T.own * 100 : null;
+    T.ilPct = T.hold > 0 && T.value > 0 ? T.il / T.hold * 100 : null;
+    T.first = Math.min(...pools.filter(x => x.histOk).map(x => x.R.first || Infinity));
+    // the next look asks the explorers again unless everything added up
+    hist.at = doHist && !noHist.length && pools.every(x => x.histOk) ? now : hist.at || 0;
+    if (how !== "pool") for (const a of search) (hist.found[a] || (hist.found[a] = { at: 0, cl: {}, basic: {} })).at = now;
+    if (!lpSave(hist)) warn.add("Lo spazio del dispositivo è pieno: la storia non resta salvata");
+    if (noNfpm.length) LP.note = `Ancora da leggere dal monitor: ${noNfpm.map(lpName).join(", ")}.`;
+    else LP.note = "";
+    const searched = addrs.map(a => (hist.found[a] || {}).at || 0).filter(Boolean);
+    LP.res = { at: now, addrs, pools: pools.sort((a, b) => b.R.value - a.R.value || b.R.dep - a.R.dep), T, errs, noHist, warn: [...warn], gone, lost,
+      unsearched: unsearchedOf(), searchedAt: searched.length ? Math.min(...searched) : 0 };
+  } catch (e) {
+    LP.err = e.message || String(e);
+  }
+  if (run !== lpRun) return;
+  LP.busy = false;
+  lpRender();
+}
+/* ==== end liquidity ==== */
+
+/* ---- what the liquidity section shows ---- */
+const lpSigned = x => x == null || !isFinite(x) ? "–" : Math.abs(x) < 0.005 ? usd(0) : signed(x, usd);
+const lpPct = x => x == null || !isFinite(x) ? "" : Math.abs(x) < 0.05 ? "0%" : signed(x, v => pct(v, v >= 9.95 ? 0 : 1));
+const lpTok = x => !x ? "0" : x >= 100 ? int(x) : x >= 1 ? nf(2, 2).format(x) : x.toPrecision(3).replace(".", ",");
+const lpInk = x => x > 0.005 ? "good" : x < -0.005 ? "bad" : "";
+const lpDay = t => fmt({ day: "numeric", month: "short", year: "numeric" }).format(new Date(t * 1000));
+const lpKind = P => P.basic ? (P.stable ? "basic stabile" : "basic volatile") : `concentrata ${P.ts}`;
+const lpLive = p => p.basic ? p.wallet + p.staked > 0n : !!(p.pos && p.pos.L > 0);
+const lpIn = (p, sp) => sp && sp >= LPX.sqrtAt(p.pos.tl) && sp < LPX.sqrtAt(p.pos.tu);
+let lpOpened = null;
+
+/* a range as the price of the token that is not a dollar, in the other one, and where the price is in it */
+function lpRange(P, tl, tu, sp) {
+  const inv = LP_STABLE.test(P.s0) && !LP_STABLE.test(P.s1), px = t => { const r = Math.pow(1.0001, t) * Math.pow(10, P.d0 - P.d1); return inv ? 1 / r : r; };
+  const show = v => !isFinite(v) || v >= 1e12 ? "∞" : v < 1e-9 ? "0" : v >= 1000 ? int(v) : v.toPrecision(4).replace(".", ",");
+  const tick = sp > 0 ? 2 * Math.log(sp) / Math.log(1.0001) : null, x = tick == null ? null : (tick - tl) / (tu - tl);
+  return { lo: show(Math.min(px(tl), px(tu))), hi: show(Math.max(px(tl), px(tu))), now: tick == null ? null : show(px(tick)), x: x == null ? null : inv ? 1 - x : x, unit: `${inv ? P.s0 : P.s1} per ${inv ? P.s1 : P.s0}` };
+}
+function lpRail(P, p, sp) {
+  const r = lpRange(P, p.pos.tl, p.pos.tu, sp), inside = lpIn(p, sp);
+  if (r.x == null) return null;
+  const x = Math.max(1.5, Math.min(98.5, 18 + 64 * r.x));
+  return el("span", { class: "range", role: "img", "aria-label": `Range da ${r.lo} a ${r.hi} ${r.unit}, adesso ${r.now}`, style: `--c:${inside ? "var(--up)" : "var(--down)"};--x:${x.toFixed(1)}%;--t:${x < 12 ? "0" : x > 88 ? "-100%" : "-50%"}` },
+    el("b", null, r.now), el("span", { class: "rail" }, el("i"), el("u")), el("span", { class: "ends" }, el("span", null, r.lo), el("span", null, r.hi)));
+}
+
+function lpRender() {
+  const R = LP.res, hero = $("lp-hero"), list = $("lp-list"), notes = $("lp-notes"), st = $("lp-state"), addrs = lpAddrs();
+  $("lp-again").disabled = $("lp-search").disabled = LP.busy;
+  $("lp-again").textContent = LP.busy ? "Leggo…" : "Aggiorna";
+  if (!LP.busy) { st.textContent = LP.err ? "Non riesco a leggere le posizioni: " + LP.err : R ? `Letto ${when(R.at)}.` : ""; st.className = "small " + (LP.err ? "bad" : "quiet"); st.hidden = !st.textContent; }
+  $("lp-acts").hidden = !addrs.length;
+  const say = (t, s) => { hero.replaceChildren(el("h2", null, t), ...(s ? [el("p", { class: "quiet" }, s)] : [])); };
+  $("lp-diag").replaceChildren(...(LP.diag ? [lpDiag()] : []));
+  if (!addrs.length) { $("lp-who").open = true; list.replaceChildren(); notes.replaceChildren(); return say("Le tue pool LP", "Scrivi qui sotto il wallet con cui fornisci liquidità, anche più di uno."); }
+  if (!R) { if (LP.busy) say("Leggo le tue pool LP…"); else say("Le tue pool LP"); return; }
+  const notYet = R.unsearched.length ? `Non ho ancora cercato le posizioni di ${R.unsearched.length === R.addrs.length ? (R.addrs.length > 1 ? "questi wallet" : "questo wallet") : R.unsearched.map(a => a.slice(0, 6) + "…" + a.slice(-4)).join(", ")}: premi «Cerca nuove posizioni».` : "";
+  const said = [];
+  if (!R.pools.length) say("Nessuna posizione di liquidità", notYet || (R.errs.length ? "Alcune reti non hanno risposto." : "Su Aero, per questo wallet, non ne ho trovate."));
+  else {
+    const T = R.T, some = R.pools.some(x => x.histOk && x.priced), kids = [];
+    if (!some) kids.push(el("div", { class: "sum nums" }, el("p", { class: "quiet" }, "Valore delle tue pool LP"), el("p", { class: "big" }, usd(T.valueAll)), T.waitAll > 0.005 && el("p", { class: "quiet" }, `Da incassare ${usd(T.waitAll)}.`)));
+    else {
+      const parts = [["Prezzi dei token", T.px], ["Impermanent loss", T.il], ["Rewards", T.rewards]], lo = Math.min(0, ...parts.map(x => x[1]), T.net), hi = Math.max(0, ...parts.map(x => x[1]), T.net), span = Math.max(hi - lo, 1e-9), z = -lo / span * 100;
+      kids.push(el("div", { class: "sum nums" }, el("p", { class: "quiet" }, "Profitto delle tue pool LP, rewards compresi"), el("p", { class: "big" }, lpSigned(T.net)),
+          el("p", null, `${T.roi != null ? `${lpPct(T.roi)} su ` : ""}${usd(T.own)} messi${T.first < Infinity ? " dal " + lpDay(T.first) : ""}${T.rei > 0.5 ? `, più ${usd(T.rei)} di rewards reinvestiti` : ""}.`),
+          el("p", { class: "quiet" }, `Adesso valgono ${usd(T.valueAll)}${T.waitAll > 0.5 ? `, con ${usd(T.waitAll)} da incassare` : ""}${T.out > 0.5 ? `. Ritirati ${usd(T.out)}` : ""}.`)),
+        el("div", { class: "zero nums" }, ...[...parts, ["Profitto", T.net, true]].map(([k, v, last]) => el("div", null, el("span", null, last ? el("b", null, k) : k),
+          el("span", { class: "axis", style: `--z:${z.toFixed(1)}%`, "aria-hidden": "true" }, el("i", { style: `--l:${(z + Math.min(0, v) / span * 100).toFixed(1)}%;--w:${(Math.abs(v) / span * 100).toFixed(1)}%;--c:${last ? "var(--mine)" : v < 0 ? "var(--down)" : "var(--up)"}` })), el("b", null, lpSigned(v))))));
+    }
+    hero.replaceChildren(...kids);
+    if (T.partial) said.push("Il profitto conta solo le pool con la storia completa; il valore di adesso le conta tutte.");
+  }
+  redraw(list, R.pools.map(lpRow));
+  if (R.pools.length && notYet) said.push(notYet);
+  said.push(...R.errs);
+  if (R.noHist.length) said.push(`Storia non letta su ${R.noHist.join(", ")}: lì vedi solo il valore di adesso, senza depositi, IL e profitto.`);
+  said.push(...R.warn);
+  if (R.gone) said.push(`${R.gone === 1 ? "Una posizione che hai avuto è passata" : R.gone + " posizioni che hai avuto sono passate"} a un altro indirizzo: non le conto.`);
+  if (R.lost) said.push(`${R.lost === 1 ? "Una posizione chiusa è" : R.lost + " posizioni chiuse sono"} in pool che il monitor non segue: non le conto.`);
+  if (R.searchedAt) said.push(`Ultima ricerca di posizioni ${when(R.searchedAt)}: quelle aperte dopo compaiono quando premi «Cerca nuove posizioni».`);
+  if (LP.note) said.push(LP.note);
+  notes.replaceChildren(...said.map(t => el("p", null, t)));
+}
+
+function lpRow(x) {
+  const { P, R } = x, key = P.cid + ":" + P.pool, isOpen = lpOpened === key, id = "lp-" + key, live = x.pos.filter(lpLive), cl = live.filter(p => !p.basic);
+  const inR = cl.filter(p => lpIn(p, x.sp)).length, state = !live.length ? ["chiusa", "var(--ink2)"]
+    : P.basic ? [live.some(p => p.staked > 0n) ? (live.some(p => p.wallet > 0n) ? "in parte nel gauge" : "nel gauge") : "nel wallet", "var(--up)"]
+    : [cl.length > 1 ? `${inR} su ${cl.length} in range` : inR ? "in range" : "fuori range", inR === cl.length ? "var(--up)" : inR ? "var(--mine)" : "var(--down)"];
+  const won = x.priced && x.histOk ? el("span", { class: "won " + lpInk(R.net) }, lpSigned(R.net), el("small", null, lpPct(R.roi))) : el("span", { class: "won" }, x.priced ? usd(R.value) : "–", el("small", { class: "quiet" }, x.priced ? "valore" : "senza prezzo"));
+  const row = el("div", { class: "lp" }, el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { lpOpened = isOpen ? null : key; lpRender(); } },
+    el("span", { class: "nm" }, `${P.s0}/${P.s1}`, el("small", null, `${lpName(P.cid)}, ${lpKind(P)}${P.nogauge ? ", senza gauge" : ""}`), el("small", null, el("span", { class: "state", style: `--c:${state[1]}` }, state[0]),
+      x.priced && live.length ? `, vale ${usd(R.value)}` : "", x.priced && x.histOk && R.feeNow + R.emNow > 0.5 ? `, ${usd(R.feeNow + R.emNow)} da incassare` : "")), won,
+    ...cl.slice(0, 3).map(p => lpRail(P, p, x.sp))));
+  if (isOpen) row.append(lpMore(x, id));
+  return row;
+}
+/* the accounts of a pool, line by line */
+function lpMore(x, id) {
+  const { P, R } = x, box = el("div", { class: "more", id }), live = x.pos.some(lpLive), list = [], add = (k, v, c) => list.push([k, v, c]);
+  if (!x.priced) return box.append(el("p", { class: "small warn" }, "Prezzo dei token sconosciuto: non posso fare i conti di questa pool.")), box;
+  const tokens = live ? `${lpTok(R.v0)} ${P.s0} e ${lpTok(R.v1)} ${P.s1}` : "";
+  const waiting = [R.pendAmt > 0 ? `${lpTok(R.pendAmt)} AERO` : "", R.feeNow > 0.005 ? `fee ${usd(R.feeNow)}` : ""].filter(Boolean).join(", ");
+  if (!x.histOk) {
+    add("Valore adesso", usd(R.value)); if (tokens) add(tokens, "", "sub");
+    if (R.emNow > 0.005 || R.feeNow > 0.005) { add("Da incassare", usd(R.emNow + R.feeNow)); add(waiting, "", "sub"); }
+    box.append(rows2({ class: "kv" }, list), el("p", { class: "small warn" }, x.pos.some(p => p.h) ? "La storia letta dall'explorer non torna con la liquidità di adesso, forse non ha ancora registrato l'ultimo movimento: riprovo al prossimo aggiornamento." : "Storia non disponibile: depositi, IL e profitto non si possono calcolare."));
+  } else {
+    add("Messo", usd(R.own));
+    const more = [R.rei > 0.005 ? `più ${usd(R.rei)} di rewards reinvestiti` : "", R.moved > 0.005 ? `${usd(R.moved)} spostati da un'altra tua posizione della pool` : ""].filter(Boolean).join(", ");
+    if (more) add(more, "", "sub");
+    if (R.out > 0.005) add("Ritirato", usd(R.out));
+    add("Valore adesso", usd(R.value)); if (tokens) add(tokens, "", "sub");
+    add("Se avessi tenuto i token", usd(R.hold));
+    add("Impermanent loss", `${lpSigned(R.il)}${R.ilPct != null ? ` (${lpPct(R.ilPct)})` : ""}`, lpInk(R.il));
+    add("Prezzi dei token", lpSigned(R.px), lpInk(R.px));
+    add("Profitto senza rewards", lpSigned(R.pnl), lpInk(R.pnl));
+    if (R.rewards > 0.005) {
+      add("Rewards", lpSigned(R.rewards), "good");
+      const em = R.emAmt + R.pendAmt > 0 ? `emissioni ${usd(R.em + R.emNow)}, ${lpTok(R.emAmt + R.pendAmt)} AERO${R.pendAmt > 0 ? ` di cui ${lpTok(R.pendAmt)} da incassare` : ""}` : "";
+      const fee = R.fee + R.feeNow > 0.005 ? `fee ${usd(R.fee + R.feeNow)}${R.feeNow > 0.005 ? `, ${usd(R.feeNow)} da incassare` : ""}` : "";
+      add([em, fee].filter(Boolean).join("; "), "", "sub");
+    }
+    add("Profitto con rewards", `${lpSigned(R.net)}${R.roi != null ? ` (${lpPct(R.roi)})` : ""}`, "sum");
+    if (R.first) add("Primo deposito", lpDay(R.first));
+    box.append(rows2({ class: "kv" }, list));
+    if (x.deferred > 0.0001) box.append(el("p", { class: "small quiet" }, `${lpTok(x.deferred)} AERO di emissioni rimandate da riscuotere sul gauge, già contate nei rewards.`));
+    if (R.pen > 0) box.append(el("p", { class: "small quiet" }, `Penalità di ritiro anticipato: ${lpTok(R.pen)} AERO, già fuori dalle emissioni pagate.`));
+    if (x.approx) box.append(el("p", { class: "small warn" }, `${x.approx === 1 ? "Un movimento ha" : x.approx + " movimenti hanno"} il prezzo stimato: non c'è uno storico per quel momento.`));
+  }
+  const np = lpNowPrices(LPJ, P, x.sp, x.rel), lines = [];
+  for (const p of x.pos.filter(q => q.basic)) {
+    const mine = p.wallet + p.staked, bits = ["LP" + (LP.res && LP.res.addrs.length > 1 ? " di " + p.a.slice(0, 6) + "…" + p.a.slice(-4) : "")];
+    if (mine > 0n) {
+      if (p.S > 0n) { const sh = Number(mine * 1000000n / p.S) / 1e4; bits.push(`${sh >= 0.01 ? nf(2, 2).format(sh) : "meno di 0,01"}% della pool`); }
+      if (p.amt) bits.push(usd(p.amt[0] * np.p0 + p.amt[1] * np.p1));
+      bits.push(p.staked > 0n && p.wallet > 0n ? `${Math.round(Number(p.staked * 100n / mine))}% nel gauge` : p.staked > 0n ? "nel gauge" : "nel wallet");
+      if (p.pend > 0) bits.push(`${lpTok(p.pend)} AERO da incassare`);
+    } else bits.push("chiusa");
+    lines.push(bits.join(", "));
+  }
+  for (const p of x.pos.filter(q => !q.basic).sort((a, b) => (b.pos ? b.pos.L : 0) - (a.pos ? a.pos.L : 0))) {
+    const tl = p.pos ? p.pos.tl : p.h && p.h.tl, tu = p.pos ? p.pos.tu : p.h && p.h.tu, bits = ["#" + p.id];
+    if (tl != null && tu != null) { const r = lpRange(P, tl, tu, null); bits.push(`da ${r.lo} a ${r.hi} ${r.unit}`); }
+    if (p.pos && p.pos.L > 0) {
+      bits.push(lpIn(p, x.sp) ? "in range" : "fuori range");
+      if (p.amt) bits.push(usd(p.amt[0] * np.p0 + p.amt[1] * np.p1));
+      bits.push(p.gauge ? "nel gauge" : "nel wallet");
+      if (p.pend > 0) bits.push(`${lpTok(p.pend)} AERO da incassare`);
+    } else bits.push("chiusa");
+    lines.push(bits.join(", "));
+  }
+  box.append(el("div", { class: "small quiet stack", style: "gap:4px" }, ...lines.map(t => el("p", null, t))));
+  return box;
+}
+
+/* ---- a search in one pool: the pools the monitor indexes, found by tokens, kind or chain ---- */
+let lpIdx = null, lpPickT = 0;
+async function lpPoolIndex() {
+  if (!lpIdx) {
+    const J = await lpJson();
+    lpIdx = [];
+    for (const P of J.byGauge.values()) lpIdx.push({ P, kind: "CL" + P.ts });
+    for (const list of J.basicBy.values()) for (const P of list) lpIdx.push({ P, kind: P.stable ? "basic stable" : "basic volatile" });
+    for (const x of lpIdx) x.text = `${x.P.s0}/${x.P.s1} ${x.P.s1}/${x.P.s0} ${x.kind} ${lpKind(x.P)} ${x.P.basic ? "basic" : "cl"} ${lpName(x.P.cid)} ${x.P.pool} ${x.P.gauge}`.toLowerCase();
+  }
+  const ap = new Map(((D && D.pools) || []).map(p => [p.k, p.v || 0]));
+  for (const x of lpIdx) x.ap = ap.get(x.P.cid + ":" + x.P.gauge) || 0;
+  return lpIdx;
+}
+async function lpPick() {
+  const box = $("lp-pool-list"), q = $("lp-pool").value.trim().toLowerCase();
+  if (!q) { box.hidden = true; return; }
+  let idx;
+  try { idx = await lpPoolIndex(); } catch (e) { box.hidden = false; box.replaceChildren(el("p", { class: "small quiet", style: "padding:10px 12px" }, "Elenco delle pool non disponibile: " + e.message)); return; }
+  if ($("lp-pool").value.trim().toLowerCase() !== q) return;          // typed on meanwhile
+  const terms = q.split(/[\s/,]+/).filter(Boolean), hits = idx.filter(x => terms.every(t => x.text.includes(t))).sort((a, b) => b.ap - a.ap).slice(0, 8);
+  box.hidden = false;
+  if (!hits.length) return box.replaceChildren(el("p", { class: "small quiet", style: "padding:10px 12px" }, "Nessuna pool con questi token."));
+  box.replaceChildren(...hits.map(x => el("button", { type: "button", onclick: () => {
+    $("lp-pool").value = ""; box.hidden = true;
+    if (!lpAddrs().length) { LP.err = "scrivi prima il wallet."; return lpRender(); }
+    scrollTo(0, 0); lpRefresh(true, "pool", x.P);
+  } }, el("b", null, `${x.P.s0}/${x.P.s1}`), el("span", { class: "small quiet" }, `${lpName(x.P.cid)}, ${lpKind(x.P)}, ${x.ap ? votesText(x.ap) + (x.ap >= 1e6 ? " di" : "") + " voti" : "senza voti"}, ${x.P.pool.slice(0, 6)}…${x.P.pool.slice(-4)}`))));
+}
+$("lp-pool").addEventListener("input", () => { clearTimeout(lpPickT); lpPickT = setTimeout(lpPick, 120); });
+
+/* what a search in one pool saw */
+function lpDiag() {
+  const Q = LP.diag, P = Q.only, name = `${P.s0}/${P.s1} (${lpName(P.cid)}, ${lpKind(P)})`, who = a => LP.res && LP.res.addrs.length > 1 ? ` per ${a.slice(0, 6)}…${a.slice(-4)}` : "";
+  if (!P.basic) return el("p", { class: Q.d.cl ? "good" : "warn" }, Q.d.cl ? `In ${name}: ${Q.d.cl === 1 ? "trovata una posizione" : `trovate ${Q.d.cl} posizioni`}.`
+    : `In ${name} nessuna posizione di questo wallet, né nel wallet né nel gauge${LP.res && LP.res.noHist.length ? "" : ", e nessuna chiusa nella storia"}.`);
+  const lp = x => x > 0n ? lpTok(Number(x) / 1e18) : "0";
+  return el("div", null, ...Q.d.map(d => d.wallet > 0n || d.staked > 0n || d.moves ? el("p", { class: "good" }, `In ${name}${who(d.a)}: trovata. LP ${lp(d.wallet)} nel wallet e ${lp(d.staked)} nel gauge, su ${lp(d.S)} della pool.`)
+    : el("p", { class: "warn" }, `In ${name}${who(d.a)} questo wallet non ha LP: 0 nel wallet e 0 nel gauge, la pool ne ha ${lp(d.S)}` + (d.moves === 0 ? ". Nessun movimento di LP nella storia." : d.moves == null ? `. Storia non letta${d.histErr ? " (" + d.histErr + ")" : ""}.` : "."))));
+}
+
+$("lp-form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const v = $("lp-addr").value.trim(), bad = v.split(/[\s,;]+/).filter(a => a && !/^0x[0-9a-fA-F]{40}$/.test(a));
+  if (bad.length) { toast(`Indirizzo non valido: ${bad[0].slice(0, 20)}`); return; }
+  LS.set("radar-lp-addr", v && v.toLowerCase() !== (LS.get("radar-addr") || "").toLowerCase() ? v : null);
+  $("lp-who").open = false; scrollTo(0, 0);
+  lpRefresh(true, "new");          // an address never searched is searched now: that is what it was written for
+});
+$("lp-again").addEventListener("click", () => lpRefresh(true, "update"));
+$("lp-search").addEventListener("click", () => { scrollTo(0, 0); lpRefresh(true, "search"); });
+/* the chains are read only while the section is on screen: the first time, then every ten minutes */
+let lpStarted = false;
+function lpMaybe() {
+  if (LP.busy) return;
+  if (!lpStarted || (LP.res && Date.now() / 1000 - LP.res.at > 10 * 60)) { lpStarted = true; lpRefresh(false, "update"); }
 }
 
 /* ---- splits followed without voting them: saved on this device, checked on the pools' hourly history ---- */
-let WATCH = LS.json("alloc-watch") || [], HIST = null;
+let WATCH = LS.json("alloc-watch") || [];
 const keepWatch = () => LS.set("alloc-watch", WATCH.slice(0, 20));
 /* your own votes in a pool during an hour: from when they arrived, the pool's count includes them */
 const mineIn = (k, h) => ((ME && ME.pos) || []).reduce((t, p) => t + p.at.reduce((u, a) => u + (a.k === k ? a.v * Math.max(0, Math.min(1, (h + H - a.since) / H)) : 0), 0), 0);
@@ -1007,7 +2334,7 @@ function wouldMake(k, x, a, b) {
   return t;
 }
 async function loadWatch() {
-  if (WATCH.some(w => !w.got)) try { HIST = await file("poolhist.json"); } catch (e) {}
+  if (WATCH.some(w => !w.got)) await loadHist();
   drawWatch();
 }
 function drawWatch() {
@@ -1019,7 +2346,7 @@ function drawWatch() {
     const got = w.got || (HIST ? w.rows.map(r => wouldMake(r.k, r.x, w.t, end)) : null), known = !!got && got.every(v => v != null);
     if (!w.got && known && now >= end) { w.got = got; closed = true; }
     const sum = known ? got.reduce((a, b) => a + b, 0) : 0, part = hours / w.h, est = w.usd * part, id = "w-" + w.id;
-    const box = el("div", { class: "pos" }, el("div", { class: "pos-h" }, el("b", null, `Salvata ${when(w.t)}`),
+    const box = el("div", { class: "pos" }, el("div", { class: "whose" }, el("b", null, `Salvata ${when(w.t)}`),
       el("button", { type: "button", class: "link small", onclick: () => { WATCH = WATCH.filter(x => x !== w); keepWatch(); drawWatch(); } }, "Togli")));
     const line = !known && HIST ? "Lo storico orario non arriva più fino a quel momento: il risultato non è stato salvato in tempo."
       : hours < 0.5 ? `${int(w.size)} voti, stima ${usd(w.usd)} in ${w.h} ore. I primi risultati arrivano con i prossimi dati.` : null;
@@ -1033,13 +2360,142 @@ function drawWatch() {
   if (closed) keepWatch();
 }
 
+/* ---- every pool ---- */
+function drawList() {
+  const q = $("q").value.trim(), by = $("sort").value, s = sol[O.pools], inS = {}, part = mySize() / 10;
+  for (const r of s.rows) inS[r.p.k] = r.pc;
+  const score = { exp: p => p.p / (p.v + part), now: p => p.f / (p.v + part), votes: p => p.v, in: p => p.dv[1], prot: p => p.q || 0, lp: p => p.a ?? -1 }[by];
+  let rows = D.pools.filter(p => q ? match(p, q) : p.p >= 1);
+  rows.sort((a, b) => score(b) - score(a));
+  const tot = rows.length;
+  rows = rows.slice(0, shown);
+  $("all-note").textContent = tot ? `Quanto rende un voto, in un anno: «adesso» al ritmo delle ultime ore, «attesa» nelle prossime ${D.hours}. Il voto medio di Aero: ${mean()}.` : `Nessuna pool per «${q}». Prova con un solo token.`;
+  redraw($("list"), rows.map(p => {
+    const out = whyOut(p), isOpen = openRow === p.k, id = "l-" + p.k;
+    const row = el("div", { class: "pool" + (out ? " off" : "") });
+    row.append(el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { openRow = isOpen ? null : p.k; drawList(); } },
+      el("span", { class: "nm" }, p.n, inS[p.k] ? el("span", { class: "in" }, `${inS[p.k]}%`) : null, el("small", null, `${place(p)}, ${votesText(p.v)}${p.v >= 1e6 ? " di" : ""} voti${out ? ", " + out : ""}`)),
+      el("span", { class: "n" }, rate(p.f, p.v), el("small", null, "adesso")), el("span", { class: "n" }, el("b", null, rate(p.p, p.v)), el("small", null, "attesa"))));
+    if (isOpen) row.append(detail(p, id, s.rows.find(r => r.p.k === p.k)));
+    return row;
+  }));
+  $("morepools").hidden = tot <= shown;
+  const has = O.rules.some(r => r.toLowerCase() === q.toLowerCase());
+  $("q-rule").hidden = !q || !tot || has;
+  $("q-rule").textContent = tot === 1 ? `Escludi quella con «${q}»` : `Escludi tutte le ${tot} con «${q}»`;
+}
+
+/* ---- limits ---- */
+function exclude(p) {
+  O.keys = [...new Set([...O.keys, p.k])]; save(); open = openRow = null; render();
+  toast(`${p.n} esclusa. Ho rifatto la divisione.`, "Annulla", () => include(p));
+}
+function include(p) { O.keys = O.keys.filter(k => k !== p.k); save(); render(); }
+function drawLimits() {
+  const c = chosen();
+  $("size").value = int(mySize()); $("size").disabled = c.length > 0;
+  $("size-n").textContent = c.length ? "Quelli delle tue posizioni." : "";
+  for (const k of ["least", "most", "cost"]) if (document.activeElement !== $(k)) $(k).value = O[k];
+  $("blue").checked = O.blue;
+  const all = [...new Set(D.pools.map(p => p.c))], sum = n => D.pools.filter(p => p.c === n).reduce((t, p) => t + p.v, 0);
+  redraw($("nets-on"), all.sort((a, b) => sum(b) - sum(a)).map(n => el("label", { class: "tick" },
+    el("input", { type: "checkbox", checked: !O.off.includes(n), onchange: ev => { O.off = ev.target.checked ? O.off.filter(x => x !== n) : [...O.off, n]; save(); render(); } }), n)));
+  const by = {};
+  for (const p of D.pools) by[p.k] = p;
+  const items = [...O.keys.map(k => [by[k] ? `${by[k].n}, ${by[k].c}` : k.slice(0, 14) + "…", () => { O.keys = O.keys.filter(x => x !== k); }]),
+    ...O.rules.map(r => [`tutte quelle con «${r}»`, () => { O.rules = O.rules.filter(x => x !== r); }])];
+  $("out-box").hidden = !items.length;
+  $("out").replaceChildren(...items.map(([t, back]) => el("button", { type: "button", class: "chip", "aria-label": `Riprendi ${t}`, onclick: () => { back(); save(); render(); } }, t, el("b", { "aria-hidden": "true" }, "×"))));
+}
+
+function drawHow() {
+  const M = D.model, st = pct(M.weekend_stocks * 100), ot = pct(M.weekend_others * 100);
+  $("how").replaceChildren(...[
+    `Di ogni pool guarda quanto ha reso ogni voto rispetto al voto medio di Aero, con due memorie: una corta, che pesa soprattutto le ultime ${M.fast} ore, e una lunga, soprattutto gli ultimi ${Math.round(M.slow / 24)} giorni.`,
+    `Da ${int(M.rows || 0)} situazioni già viste, ricalcolate a ogni giro, ha imparato quanto di quella resa rimane nelle ${D.hours} ore dopo. Chi rende poco risale un po'. Sopra una volta e mezza la media quasi tutto l'eccesso sparisce: il picco di fee finisce e arrivano altri voti.`,
+    `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
+    "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
+    `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
+    "L'APR effettivo di una posizione è quello che le sue pool hanno pagato davvero, ora per ora, per la sua parte dei voti, sul valore dei suoi AERO al prezzo di adesso.",
+    "I voti del protocollo e gli AERO che vanno alle LP si vedono nel dettaglio di una pool ma non entrano nel calcolo: chi vota prende fee e incentivi, non quegli AERO, e nelle prove di fine dicembre le pool dove vota il protocollo non hanno reso di più."
+  ].map(t => el("p", null, t)));
+}
+
+/* ---- your votes ---- */
+const SAERO = "0xbf7977e1521e9a3032bf7243ee4712f311f13915", RPCS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://base.drpc.org", "https://1rpc.io/base"];
+const hex = h => h.replace(/^0x/, "").toLowerCase().padStart(64, "0"), word = (h, i) => BigInt("0x" + ((h || "0x").slice(2 + 64 * i, 66 + 64 * i) || "0")), e18 = b => Number(b / 10n ** 12n) / 1e6;
+async function calls(datas) {
+  let last = null;
+  if (datas.length > 90) return [...await calls(datas.slice(0, 90)), ...await calls(datas.slice(90))];
+  for (const url of RPCS) try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datas.map((d, id) => ({ jsonrpc: "2.0", id, method: "eth_call", params: [{ to: SAERO, data: d }, "latest"] }))) });
+    const j = await r.json(), out = [];
+    if (!Array.isArray(j)) throw new Error("risposta non valida");
+    for (const x of j) { if (x.error) throw new Error(x.error.message); out[x.id] = x.result; }
+    if (out.length !== datas.length || out.some(x => x == null)) throw new Error("risposta incompleta");
+    return out;
+  } catch (e) { last = e; }
+  throw last;
+}
+/* the sAERO of an address: number, votes, AERO staked */
+async function readWallet(addr) {
+  const n = Number(word((await calls(["0x70a08231" + hex(addr)]))[0], 0));
+  if (n > 100) throw new Error(`${n} posizioni sono troppe da leggere qui`);
+  if (!n) return [];
+  const u = i => hex(BigInt(i).toString(16)), ids = (await calls(Array.from({ length: n }, (_, i) => "0x2f745c59" + hex(addr) + u(i)))).map(h => Number(word(h, 0)));
+  const r = await calls(ids.flatMap(id => ["0xe7e242d4" + u(id), "0x5e1bef32" + u(id)]));
+  return ids.map((id, i) => ({ id, raw: e18(word(r[2 * i], 0)), aero: e18(word(r[2 * i + 1], 0)) }));
+}
+/* the pools' last 8 days, hour by hour */
+let HIST = null;
+async function loadHist() {
+  if (HIST && HIST.for === D.generated) return;
+  try { const h = await file("poolhist.json"); h.for = D.generated; HIST = h; } catch (e) {}
+}
+async function loadMine() {
+  const addr = LS.get("radar-addr") || "";
+  $("addr").value = addr;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) { ME = null; meErr = ""; return; }
+  try {
+    const hist = loadHist();
+    if (!ME || ME.addr !== addr || Date.now() - ME.read > 10 * 60000) ME = { addr, read: Date.now(), raw: await readWallet(addr), pos: ME && ME.addr === addr ? ME.pos : null };
+    if (!POSI || POSI.generated < D.generated) { POSI = await file("positions.json"); SHARDS = {}; }
+    const step = POSI.shard || 1000, need = [...new Set(ME.raw.map(p => Math.floor(p.id / step)))].filter(n => (POSI.shards || []).includes(n) && !SHARDS[n]);
+    await Promise.all(need.map(async n => { SHARDS[n] = await file(`pos/${n}.json`); }));
+    if (!FLOG || FLOG.for !== D.generated) { try { FLOG = { ...(await file("alloclog.json")), for: D.generated }; } catch (e) { FLOG = null; } }
+    await hist;
+    ME.pos = ME.raw.map(p => {
+      const s = SHARDS[Math.floor(p.id / step)] || {}, rows = (s.p || {})[p.id] || [], r = (s.r || {})[p.id];
+      /* what the votes weigh when the pay is shared: all of them for a permanent stake, fewer and fewer as its end comes */
+      const all = rows.reduce((t, c) => t + c[2], 0), wf = all > 0 ? rows.reduce((t, c) => t + c[2] * (c[8] ?? 1), 0) / all : 1;
+      const at = rows.flatMap(c => c[5].map(([i, v]) => ({ k: s.keys[i], n: s.names[i], v: v * (c[8] ?? 1), net: (POSI.chains || {})[c[0]] || "", since: c[6] }))), placed = at.reduce((t, a) => t + a.v, 0);
+      const q = { ...p, raw: p.raw || all, aero: p.aero || p.raw || all, ap: p.raw ? p.raw * wf : placed, wf, placed, at: at.sort((a, b) => b.v - a.v), ends: Math.max(0, ...rows.map(c => c[1])), last: Math.max(0, ...rows.map(c => c[6])),
+        r, born: r ? r[0] : 0, since: r && r[9] ? r[9] : null };
+      q.segs = segments(rows, (s.l || {})[p.id], s, wf);
+      /* files of before 30/12/2026 have no past allocations: then the hours are those since the last move */
+      q.hours = HIST && (s.l || q.last < HIST.t0) ? hoursOf(q) : null;
+      return q;
+    }).filter(p => p.ap > 0 || p.placed > 0).sort((a, b) => b.ap - a.ap);
+    meErr = "";
+  } catch (e) { meErr = "Riprova tra un minuto (" + e.message + ")."; if (ME && !ME.pos) ME = null; }
+}
+/* what the engine expected from a position when it was allocated, up to `until` */
+function expectedSince(p, until) {
+  if (!FLOG || !FLOG.at.length || !p.last || p.last < FLOG.at[0] - 6 * H) return null;
+  let j = 0;
+  FLOG.at.forEach((t, i) => { if (t <= p.last) j = i; });
+  let tot = 0;
+  for (const a of p.at) { const f = (FLOG.p[a.k] || [])[j]; if (f) tot += f[0] * a.v / (Math.max(f[1], 0) + a.v); }
+  return tot * fix(p.at.length) * (until - p.last) / (D.hours * H);
+}
+
 /* ---- age of the data, new collection ---- */
 function age() {
-  const min = Math.max(0, Math.round((Date.now() / 1000 - D.generated) / 60)), old = $("old");
+  const min = Math.max(0, Math.round((Date.now() / 1000 - D.generated) / 60)), old = min >= 50;
   $("age").textContent = `Dati ${min < 1 ? "di adesso" : min < 60 ? `di ${min} minut${min === 1 ? "o" : "i"} fa` : "delle " + clock(D.generated)}`;
   $("again").hidden = !LS.get("radar-gh-token") || running;
-  old.hidden = min < 50;
-  if (min >= 50) old.textContent = `I dati sono fermi da ${min < 120 ? "più di un'ora" : Math.round(min / 60) + " ore"}: di solito arrivano ogni 15 minuti. Aspetta un aggiornamento prima di spostare i voti.`;
+  $("old").hidden = !old;
+  if (old) $("old-t").textContent = `I dati sono fermi da ${min < 120 ? "più di un'ora" : Math.round(min / 60) + " ore"}: di solito arrivano ogni 15 minuti. Aspetta un aggiornamento prima di spostare i voti.`;
 }
 let running = false;
 async function collect() {
@@ -1096,12 +2552,15 @@ async function load(force) {
 }
 
 /* ---- controls ---- */
+$("change").addEventListener("click", () => { editing = true; drawRunways(); $("addr").focus(); });
 $("addr-f").addEventListener("submit", async ev => {
   ev.preventDefault();
   const v = $("addr").value.trim();
-  if (v && !/^0x[0-9a-fA-F]{40}$/.test(v)) { meErr = "Un indirizzo ha 42 caratteri e comincia con 0x."; drawMine(); return; }
-  LS.set("radar-addr", v || null); ME = null; meErr = "";
-  $("mine-note").textContent = v ? "Leggo le posizioni…" : "";
+  if (v && !/^0x[0-9a-fA-F]{40}$/.test(v)) { toast("Un indirizzo ha 42 caratteri e comincia con 0x."); return; }
+  LS.set("radar-addr", v || null); ME = null; meErr = ""; editing = false; openPos = null;
+  if (!LS.get("radar-lp-addr")) $("lp-addr").value = v;             // the liquidity follows it
+  if (!D) return;
+  drawRunways();
   await loadMine(); render();
 });
 $("copy").addEventListener("click", async () => {
@@ -1119,10 +2578,15 @@ $("follow").addEventListener("click", () => {
   const s = sol[O.pools];
   WATCH.unshift({ id: Date.now(), t: D.generated, h: D.hours, size: Math.round(s.size), usd: s.usd, rows: s.rows.map(r => ({ k: r.p.k, n: r.p.n, c: r.p.c, x: Math.round(r.x), usd: r.usd })) });
   keepWatch(); loadWatch();
-  toast(`Salvata: tra ${D.hours} ore vedi in «Quanto ci prende» quanto avrebbe reso.`);
+  toast(`Salvata qui sotto, in «Le divisioni che segui»: tra ${D.hours} ore vedi quanto avrebbe reso.`);
 });
 let typing = 0;
 $("q").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => { shown = 25; openRow = null; if (D) drawList(); }, 120); });
+$("q-rule").addEventListener("click", () => {
+  const q = $("q").value.trim(), back = () => { O.rules = O.rules.filter(r => r !== q); save(); render(); };
+  O.rules = [...O.rules, q]; save(); render();
+  toast(`Escluse le pool con «${q}», anche quelle che arriveranno.`, "Annulla", back);
+});
 $("sort").addEventListener("change", () => { shown = 25; if (D) drawList(); });
 $("morepools").addEventListener("click", () => { shown += 50; drawList(); });
 $("size").addEventListener("change", ev => { const v = numIn(ev.target.value); if (v >= 1) { O.size = Math.round(v); save(); } render(); });
@@ -1146,10 +2610,11 @@ $("to-monitor").addEventListener("click", async () => {
   } catch (e) { toast("Non riesco ad aprire il Monitor: controlla la connessione."); }
 });
 let wide = 0;
-addEventListener("resize", () => { clearTimeout(wide); wide = setTimeout(() => D && drawProof(), 200); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(true); });
-timers.push(setInterval(() => { if (!document.hidden) load(true); }, 120000), setInterval(() => { if (D && !running) age(); }, 30000));
+addEventListener("resize", () => { clearTimeout(wide); wide = setTimeout(() => D && tab === "conti" && drawProof(), 200); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(true); if (tab === "lp") lpMaybe(); } });
+timers.push(setInterval(() => { if (!document.hidden) { load(true); if (tab === "lp") lpMaybe(); } }, 120000), setInterval(() => { if (D && !running) age(); }, 30000));
 if ("serviceWorker" in navigator && location.hostname !== "raw.githubusercontent.com") navigator.serviceWorker.register("sw.js").catch(() => {});
+drawRunways();
 load(true);
 })();
 </script>

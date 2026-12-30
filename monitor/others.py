@@ -765,6 +765,28 @@ def expected_gone(state):
     return dict(_EX) if book(state).get("fc") else {}
 
 
+def past_allocations(state, now, span=8 * DAY + HOUR, least=100):
+    """{position: [[chain, time, {gauge: votes}], ...]}, oldest first, for the positions that allocated in the last
+    `span` seconds: every allocation since then and, on the same chain, the one before it (what the position held when
+    the span starts). No gauges: the position left that chain. Positions that never had `least` votes are left out."""
+    b, cut, out = book(state), now - span, {}
+    names = [None if g.endswith(SINK) else g for g in b["gi"]]
+    for cid, log in b["log"].items():
+        before, moved = {}, {}
+        for e in sorted(log, key=lambda e: (e[0], e[1], e[2])):
+            if e[0] < cut:
+                before[e[3]] = e
+            else:
+                moved.setdefault(e[3], []).append(e)
+        for tid, events in moved.items():
+            if tid in before:
+                events.insert(0, before[tid])
+            if max(sum(v for _, v in e[4]) for e in events) >= least:
+                out.setdefault(str(tid), []).extend(
+                    [int(cid), e[0], {names[i]: v for i, v in e[4] if names[i]}] for e in events)
+    return out
+
+
 def summary(state):
     """For latest.json: whether the forecast is there and in use, and how it did on the last week."""
     b = book(state)

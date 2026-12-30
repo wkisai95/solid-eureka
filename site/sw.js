@@ -1,5 +1,5 @@
 // Allocatore and Monitor sAERO: network first, last copy as fallback so the app opens even offline.
-const CACHE = "monitor-saero-v2";
+const CACHE = "monitor-saero-v3";
 const SHELL = ["./", "index.html", "monitor.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

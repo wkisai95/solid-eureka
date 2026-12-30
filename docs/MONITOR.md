@@ -3,7 +3,8 @@
 > Dal 30 dicembre 2026 la pagina principale è l'**Allocatore** ([README](../README.md)), che ha un calcolo nuovo e non
 > usa più il Radar descritto qui sotto. Questa pagina resta su
 > [`monitor.html`](https://wkisai95.github.io/solid-eureka/monitor.html) (dall'Allocatore: «apri il Monitor», in
-> fondo) per le posizioni di liquidità, l'APR ora per ora e le allocazioni monitorate. Il monitor raccoglie i dati per
+> fondo a «Verifica») con l'APR ora per ora di tutte le pool e le allocazioni monitorate; i tuoi sAERO e le posizioni di
+> liquidità ora si vedono anche nell'Allocatore, con gli stessi conti. Il monitor raccoglie i dati per
 > tutte e due. Il Radar e la sua simulazione continuano a girare, nascosti, solo per il confronto.
 
 Monitor di Aero che gira da solo su GitHub Actions ogni 15 minuti, su tutte le chain dove gira Aero:
