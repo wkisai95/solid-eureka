@@ -1,7 +1,8 @@
 """One run of the allocator, after the monitor's: python -m engine.run --out out
 
 Reads out/state.json.gz (what the monitor collected), brings out/engine.npz up to date, checks the forecasts whose
-47 hours are over, makes the new one and writes out/alloc.json for the page.
+47 hours are over, makes the new one and writes out/alloc.json for the page; then what every position earned in the
+pools it has voted (out/stays/).
 """
 import argparse
 import gzip
@@ -16,6 +17,7 @@ import numpy as np
 
 from . import DAY, HOUR, W
 from . import model as M
+from . import stays as SY
 from . import store as ST
 from . import track as TK
 
@@ -128,6 +130,10 @@ def run(out, now=None, log=print, seed=None):
                         "weekend_stocks": sig(ft.tables[0][1].mean(), 3), "weekend_others": sig(ft.tables[1][1].mean(), 3)}}
     write(out / "alloc.json", report)
     write(out / "alloclog.json", forecast_log(st, now))
+    try:
+        SY.export(st, state, now, out, log)
+    except Exception as e:                      # the page only loses «le volte che ci sei stato»
+        log(f"engine: stays not written ({type(e).__name__}: {str(e)[:200]})")
     log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, "
         f"{tracked['open']} open, {time.time() - t0:.1f}s")
     return report
