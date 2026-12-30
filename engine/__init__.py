@@ -13,3 +13,4 @@ run.py       one run: reads what the monitor collected, writes alloc.json for th
 HOUR = 3600
 DAY = 24 * HOUR
 W = 47                  # hours a position is locked after an allocation: what every forecast is about
+SOON = 12               # hours after which a forecast gets a first check (track.py)

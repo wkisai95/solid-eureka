@@ -116,6 +116,7 @@ def run(out, now=None, log=print, seed=None):
 
     st.meta.setdefault("live_from", now)
     old = ((state.get("tracker") or {}).get("closed") or {}).get("radar")
+    soon = TK.check(st, now)
     done = TK.settle(st, now, old)
     TK.note(st, fc, net, allowed, size, now)
     ratio, miss = TK.reliability(st, now, share)
@@ -138,7 +139,7 @@ def run(out, now=None, log=print, seed=None):
         SY.export(st, state, now, out, log)
     except Exception as e:                      # the page only loses «le volte che ci sei stato»
         log(f"engine: stays not written ({type(e).__name__}: {str(e)[:200]})")
-    log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, "
+    log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, {soon} checked after 12 hours, "
         f"{tracked['open']} open, {time.time() - t0:.1f}s")
     return report
 

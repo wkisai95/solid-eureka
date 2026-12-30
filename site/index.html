@@ -378,8 +378,9 @@ footer { display: grid; gap: 8px; }
       <h2>Quanto ci prende</h2>
       <p id="proof-text"></p>
       <div class="scroll"><table id="proof-t"></table></div>
+      <p class="small" id="proof-12" hidden></p>
       <div class="tar panel">
-        <h3 id="proof-ct"></h3>
+        <div class="whose" style="align-items:center"><h3 id="proof-ct"></h3><div class="seg" id="proof-h" role="group" aria-label="Dopo quante ore controlla"></div></div>
         <div class="legend"><span><i class="k-bar"></i>incassato</span><span><i class="k-tick"></i>stimato</span><span><i class="k-line"></i>voto medio di Aero</span></div>
         <div class="chart" id="proof-c"></div>
       </div>
@@ -1247,21 +1248,26 @@ function hover(wrap, svg, n, text, l = 0) {                // l: the part of the
 }
 
 /* ---- track record ---- */
+let early = true;                                                  // the chart: after 12 hours, or after 47
 function drawProof() {
-  const T = D.track, i = T.ks.indexOf(O.pools), b = T.by_k.find(x => x.k === O.pools);
+  const T = D.track, i = T.ks.indexOf(O.pools), of = t => t && t.by_k.find(x => x.k === O.pools), b = of(T), q = of(T.soon), lf = T.live_from;
   $("proof").hidden = !b;
   if (!b) return;
-  const lf = T.live_from;
-  $("proof-text").textContent = `Ogni 3 ore scrive quanto si aspetta, e quando le ${D.hours} ore sono passate lo confronta con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${int(D.size)} voti.`;
-  const row = (n, e, g, u) => el("tr", null, el("td", null, n), el("td", null, e), el("td", null, el("b", null, g)), el("td", null, u));
-  const rows = [row(`Questo calcolo, fino a ${O.pools} pool`, usd(b.est), usd(b.got), pct(b.under * 100) + " delle volte")];
-  if (T.old) rows.push(row("Il radar di prima", usd(T.old.est), usd(T.old.got), pct(T.old.under * 100) + " delle volte"));
-  rows.push(row("Il voto medio di Aero", "", usd(b.mkt), ""));
-  $("proof-t").replaceChildren(el("thead", null, el("tr", null, ...["", "Stimato", "Incassato", "Meno del voto medio"].map(x => el("th", { scope: "col" }, x)))), el("tbody", null, ...rows));
-  $("proof-ct").textContent = `Giorno per giorno, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}`;
-  chart($("proof-c"), T.days.slice(-34), i);
-  $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte sullo storico, ogni giorno con i soli dati dei giorni prima; da allora sono stime vere (${T.live === 1 ? "una già chiusa" : T.live ? T.live + " già chiuse" : `la prima si chiude ${when(T.due || lf + 51 * H)}`}). ` : "") +
-    `Le stime entro il 25% del reale sono state il ${pct(b.close * 100)}${T.old ? `, col radar di prima il ${pct(T.old.close * 100)}` : ""}.`;
+  $("proof-text").textContent = `Ogni 3 ore scrive quanto si aspetta. Poi lo confronta con quello che quei voti hanno incassato davvero${q ? `, dopo ${T.soon.hours} ore e dopo ${D.hours}` : `, dopo ${D.hours} ore`}. Ultimi 30 giorni, ${int(D.size)} voti, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}.`;
+  const row = (n, x, m) => el("tr", null, el("td", { style: "white-space:nowrap" }, n), el("td", null, usd(x.est)), el("td", null, el("b", null, usd(x.got))), el("td", null, usd(m)), el("td", null, pct(x.under * 100)));
+  $("proof-t").replaceChildren(el("thead", null, el("tr", null, ...["", "Stimato", "Incassato", "Voto medio", "Volte sotto il medio"].map(x => el("th", { scope: "col" }, x)))),
+    el("tbody", null, ...[q && row(`Dopo ${T.soon.hours} ore`, q, q.mkt), row(`Dopo ${D.hours} ore`, b, b.mkt), T.old && row(`Radar, ${D.hours} ore`, T.old, b.mkt)].filter(Boolean)));
+  /* what the first check says of the end */
+  const [low, bad, high, worse] = q ? q.then : [0, 0, 0, 0];
+  $("proof-12").hidden = !(low >= 10 && high >= 10);
+  $("proof-12").textContent = low >= 10 && high >= 10 ? `Il controllo a ${T.soon.hours} ore è un avviso: quando la divisione era sotto il voto medio, lo era anche alla fine il ${pct(bad / low * 100)} delle volte; quando era sopra, il ${pct(worse / high * 100)}. Non cambia le stime: nelle prove gli errori delle ultime ore non dicevano niente di quelli dopo.` : "";
+  const soon = !!q && early;
+  $("proof-ct").textContent = q ? "Giorno per giorno" : `Giorno per giorno, dopo ${D.hours} ore`;
+  $("proof-h").replaceChildren(...(q ? [[true, T.soon.hours], [false, D.hours]] : []).map(([v, h]) => el("button", { type: "button", "aria-pressed": String(soon === v), onclick: () => { early = v; drawProof(); $("proof-h").querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); } }, `${h} ore`)));
+  chart($("proof-c"), (soon ? T.soon : T).days.slice(-34), i);
+  const closed = (t, h, wait) => t.live ? `${h} ore ${t.live === 1 ? "una già controllata" : t.live + " già controllate"}` : `${h} ore la prima si chiude ${when(t.due || lf + wait * H)}`;
+  $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte sullo storico, ogni giorno con i soli dati dei giorni prima. Da allora sono stime vere: ${q ? `a ${closed(T.soon, T.soon.hours, 14)}, ` : ""}a ${closed(T, D.hours, 51)}. ` : "") +
+    `A ${D.hours} ore le stime entro il 25% del reale sono state il ${pct(b.close * 100)}${T.old ? `, col radar di prima il ${pct(T.old.close * 100)}` : ""}.`;
 }
 function chart(box, days, i) {
   box.replaceChildren();

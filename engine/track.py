@@ -5,14 +5,22 @@ Every three hours the engine writes down the split it would suggest to a positio
 would really have earned (the fees and incentives of every hour, shared with the votes that were there) and what the
 average vote of the market earned meanwhile. The page shows it as it is, and corrects its estimates by it.
 
+The same is done after the first 12 hours: too early to say how a split will end, but a split that is under the average
+vote by then ends under it four times as often as the others. These checks do not touch the estimates: on the history
+the misses of the last hours or days say nothing of the next ones.
+
 A settled row: [time, live, market, [estimate per KS], [earned per KS], old estimate, old earned, [correction per
 KS]]. live is 0 for the forecasts made again on the history before the engine went online, each with a model fitted
 only on the days before it. Then the previous radar at the same moment, when the monitor has it, and the correction
-the page was applying to the estimates at that time.
+the page was applying to the estimates at that time. The checks after 12 hours are the same rows, kept in meta["soon"]; the
+ones made again on the history are in engine/soon.json.
 """
+import json
+from pathlib import Path
+
 import numpy as np
 
-from . import DAY, HOUR, W
+from . import DAY, HOUR, SOON, W
 from . import allocate as AL
 
 KS = (1, 2, 3, 5, 8, 10, 15, 20)
@@ -25,37 +33,71 @@ PRIOR_ROWS = 80         # its weight: ten days of forecasts
 
 
 def suggest(fc, net, allowed, size):
-    pay = fc["fees"] + fc["inc"]
+    pay, soon = fc["fees"] + fc["inc"], fc["fees"] * fc["soon"] + fc["inc"] * SOON / W
     out = []
     for k in KS:
         share = AL.allocate(pay, fc["votes"], net, size, allowed=allowed, pools=k)
         x = share / 100 * size
-        out.append((float(AL.earned(pay, np.maximum(fc["votes"], 1.0), x).sum()), share))
+        made = lambda p: float(AL.earned(p, np.maximum(fc["votes"], 1.0), x).sum())
+        out.append((made(pay), share, made(soon)))
     return out
 
 
-def weights(st, t):
-    """(first column, weight of each of the 48 columns) of the 47 hours after t."""
+def weights(st, t, hours=W):
+    """(first column, weight of each of the 48 columns) of the 47 hours after t, or of fewer."""
     c, frac = st.col(t), (int(t) % HOUR) / HOUR
-    w = np.ones(W + 1)
+    w = np.ones(hours + 1)
     w[0], w[-1] = 1 - frac, frac
     return c, w
 
 
-def paid(st, t, x):
-    """What x votes per pool earned in the 47 hours after t."""
-    c, w = weights(st, t)
-    i = np.flatnonzero(x > 0)
-    got = (st.F[i, c:c + W + 1] + st.I[i, c:c + W + 1]) * w
-    others = st.V[i, c:c + W + 1]
+def paid(st, t, x, hours=W):
+    """What x votes per pool earned in the 47 hours after t, or in fewer."""
+    c, w = weights(st, t, hours)
+    i, to = np.flatnonzero(x > 0), c + hours + 1
+    got = (st.F[i, c:to] + st.I[i, c:to]) * w
+    others = st.V[i, c:to]
     return float((got * x[i, None] / (others + x[i, None])).sum())
 
 
-def average_vote(st, t):
-    """What one vote of the whole market earned in the 47 hours after t."""
-    c, w = weights(st, t)
-    got = (st.F[:, c:c + W + 1] + st.I[:, c:c + W + 1]).sum(0)
-    return float((got * w / np.maximum(st.V[:, c:c + W + 1].sum(0), 1.0)).sum())
+def average_vote(st, t, hours=W):
+    """What one vote of the whole market earned in the 47 hours after t, or in fewer."""
+    c, w = weights(st, t, hours)
+    to = c + hours + 1
+    got = (st.F[:, c:to] + st.I[:, c:to]).sum(0)
+    return float((got * w / np.maximum(st.V[:, c:to].sum(0), 1.0)).sum())
+
+
+def votes_of(st, share, size):
+    x = np.zeros(len(st.keys))
+    for k, pc in share.items():
+        if k in st.idx:
+            x[st.idx[k]] = pc / 100 * size
+    return x
+
+
+def check(st, now):
+    """The forecasts whose first 12 hours are complete: what their votes have earned so far, next to the part of the
+    estimate that was due by then and to the average vote. Before settle(), which lets go of the finished ones."""
+    if "soon" not in st.meta:
+        st.meta["soon"] = json.loads((Path(__file__).parent / "soon.json").read_text())
+    ready, done = st.ts(st.col(now)), 0
+    for lg in st.meta.get("open") or []:
+        t = lg["t"]
+        if lg.get("soon") or t + (SOON + 1) * HOUR > ready or st.col(t) < 0:
+            continue
+        st.meta["soon"].append([t, int(lg.get("live", 1)), round(average_vote(st, t, SOON) * lg["size"], 4),
+                                [r[2] if len(r) > 2 else round(r[0] * SOON / W, 4) for r in lg["rows"]],
+                                [round(paid(st, t, votes_of(st, r[1], lg["size"]), SOON), 4) for r in lg["rows"]],
+                                None, None, lg.get("cal") or [1.0] * len(KS)])
+        lg["soon"], done = 1, done + 1
+    st.meta["soon"] = sorted((r for r in st.meta["soon"] if r[0] >= now - KEEP), key=lambda r: r[0])
+    return done
+
+
+def due(t, hours):
+    """The hour from which check() and settle() take a forecast made at t: its hours are complete in the data."""
+    return -(-(int(t) + (hours + 1) * HOUR) // HOUR) * HOUR
 
 
 def note(st, fc, net, allowed, size, now):
@@ -64,8 +106,8 @@ def note(st, fc, net, allowed, size, now):
     if logs and now - logs[-1]["t"] < EVERY - 600:
         return False
     rows = []
-    for est, share in suggest(fc, net, allowed, size):
-        rows.append([round(est, 4), {st.keys[i]: int(share[i]) for i in np.flatnonzero(share)}])
+    for est, share, soon in suggest(fc, net, allowed, size):
+        rows.append([round(est, 4), {st.keys[i]: int(share[i]) for i in np.flatnonzero(share)}, round(soon, 4)])
     logs.append({"t": int(now), "size": float(size), "rows": rows, "cal": correction(st, now)})
     pot = np.where(allowed, fc["fees"] + fc["inc"], 0.0)
     st.P[:, st.col(now)] = pot
@@ -83,13 +125,7 @@ def settle(st, now, old=None):
             continue
         if st.col(t) < 0:
             continue
-        real = []
-        for _, share in lg["rows"]:
-            x = np.zeros(len(st.keys))
-            for k, pc in share.items():
-                if k in st.idx:
-                    x[st.idx[k]] = pc / 100 * lg["size"]
-            real.append(round(paid(st, t, x), 4))
+        real = [round(paid(st, t, votes_of(st, r[1], lg["size"])), 4) for r in lg["rows"]]
         near = min(old or [], key=lambda r: abs(r[0] - t), default=None)
         prev = [round(near[1], 2), round(near[2], 2)] if near and abs(near[0] - t) <= 2400 else [None, None]
         st.track.append([t, int(lg.get("live", 1)), round(average_vote(st, t) * lg["size"], 4), [r[0] for r in lg["rows"]], real]
@@ -132,24 +168,45 @@ def summary(st, now):
         by_k.append({"k": k, "est": round(e.mean(), 2), "got": round(g.mean(), 2), "mkt": round(m.mean(), 2),
                      "under": round(float((g < m).mean()), 3), "close": round(float((np.abs(g / np.maximum(e, 1e-9) - 1) < 0.25).mean()), 3),
                      "p10": round(q[0], 3), "p50": round(q[1], 3), "p90": round(q[2], 3)})
-    days = {}
-    for r in rows:
-        days.setdefault(r[0] // DAY * DAY, []).append(r)
-    per_day = []
-    for d, rs in sorted(days.items()):
-        per_day.append([d, int(any(r[1] for r in rs)), round(np.mean([r[2] for r in rs]), 1),
-                        [round(np.mean([r[3][i] * r[7][i] for r in rs]), 1) for i in range(len(KS))],
-                        [round(np.mean([r[4][i] for r in rs]), 1) for i in range(len(KS))]])
     prev = [r for r in recent if r[5] is not None]
-    return {"ks": list(KS), "cal": cal, "by_k": by_k, "days": per_day, "n": len(recent),
+    return {"ks": list(KS), "cal": cal, "by_k": by_k, "days": per_day(rows), "n": len(recent), "soon": soon_summary(st, now),
             "live": sum(1 for r in recent if r[1]), "open": len(st.meta.get("open") or []),
             "from": min((r[0] for r in recent), default=None), "live_from": st.meta.get("live_from"),
-            "due": min((lg["t"] + (W + 1) * HOUR for lg in st.meta.get("open") or [] if lg.get("live", 1)), default=None),
+            "due": min((due(lg["t"], W) for lg in st.meta.get("open") or [] if lg.get("live", 1)), default=None),
             "old": {"n": len(prev), "est": round(np.mean([r[5] for r in prev]), 2),
                     "got": round(np.mean([r[6] for r in prev]), 2),
                     "under": round(float(np.mean([r[6] < r[2] for r in prev])), 3),
                     "close": round(float(np.mean([abs(r[6] / r[5] - 1) < 0.25 for r in prev if r[5] > 0])), 3)}
             if prev else None}
+
+
+def per_day(rows):
+    """[day, any live one, average vote, [estimated per KS], [earned per KS]], the averages of the day's forecasts."""
+    days = {}
+    for r in rows:
+        days.setdefault(r[0] // DAY * DAY, []).append(r)
+    return [[d, int(any(r[1] for r in rs)), round(np.mean([r[2] for r in rs]), 1),
+             [round(np.mean([r[3][i] * r[7][i] for r in rs]), 1) for i in range(len(KS))],
+             [round(np.mean([r[4][i] for r in rs]), 1) for i in range(len(KS))]] for d, rs in sorted(days.items())]
+
+
+def soon_summary(st, now):
+    """The checks after 12 hours, as summary() does with the settled forecasts. then: of the splits that were under the
+    average vote after 12 hours, how many and how many ended under it too; the same for the ones that were not."""
+    rows = [r for r in st.meta.get("soon") or [] if r[0] >= now - 45 * DAY]
+    recent, end, by_k = [r for r in rows if r[0] >= now - RECENT], {r[0]: r for r in st.track}, []
+    for i, k in enumerate(KS):
+        if not recent:
+            break
+        pairs = [(r[4][i] < r[2], end[r[0]][4][i] < end[r[0]][2]) for r in rows if r[0] in end]
+        by_k.append({"k": k, "est": round(np.mean([r[3][i] * r[7][i] for r in recent]), 2),
+                     "got": round(np.mean([r[4][i] for r in recent]), 2), "mkt": round(np.mean([r[2] for r in recent]), 2),
+                     "under": round(float(np.mean([r[4][i] < r[2] for r in recent])), 3),
+                     "then": [sum(a for a, _ in pairs), sum(a and b for a, b in pairs),
+                              sum(not a for a, _ in pairs), sum(b and not a for a, b in pairs)]})
+    left = [lg["t"] for lg in st.meta.get("open") or [] if not lg.get("soon") and lg.get("live", 1)]
+    return {"hours": SOON, "by_k": by_k, "days": per_day(rows), "n": len(recent), "live": sum(1 for r in recent if r[1]),
+            "due": due(min(left), SOON) if left else None}
 
 
 def reliability(st, now, share, days=14):

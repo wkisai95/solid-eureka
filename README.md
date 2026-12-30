@@ -83,7 +83,10 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
 - **Pool**. Ricerca per token, rete o tipo («bluechip», «azioni» e «protocollo» trovano quei gruppi), ordine a scelta, e
   un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del protocollo e gli
   AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
-- **Verifica**. Quanto ci prende il calcolo, giorno per giorno, e come funziona.
+- **Verifica**. Quanto ci prende il calcolo, giorno per giorno, dopo 12 ore e dopo 47, e come funziona. Il controllo a 12
+  ore è un avviso: dal 24 novembre al 28 dicembre 2026, con al massimo 8 pool, le divisioni che lì erano sotto il voto
+  medio ci sono finite anche dopo 47 ore il 40% delle volte, le altre il 10%. Non corregge le stime, perché gli errori
+  delle ultime ore o degli ultimi giorni non dicevano niente di quelli dopo (correlazione tra -0,14 e -0,02).
 
 In **Opzioni** ci sono quelle principali del Radar. «Calcola sull'APR» mette al posto della previsione nuova la stima che
 faceva lui: le fee delle ultime 48, 24, 12, 6 ore o dell'ultima, più gli incentivi programmati, con il tetto della media di
@@ -123,6 +126,7 @@ posti erano a 6 (24 ore) e 12 (7 giorni) di distanza tipica da quelli degli APR 
 |---|---|
 | `engine/` | Il calcolo. `python -m engine.run --out out` dopo un giro del monitor |
 | `engine/seed.npz` | Storico orario dal 7 novembre 2026 e prove passate: serve solo al primo avvio, o se `engine.npz` si perde |
+| `engine/soon.json` | I controlli a 12 ore rifatti sullo storico: serve solo finché `engine.npz` non ne ha di suoi |
 | `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`: una correzione va fatta in tutti e due) |
 | `tests/test_allocate.py` | La divisione è davvero la migliore: la confronta con una ricerca completa su 250 mercati a caso |
 | `tests/parity.py` | La pagina e il motore danno la stessa divisione |

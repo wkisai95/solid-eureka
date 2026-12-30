@@ -18,7 +18,7 @@ estimate is the average outcome, the thing an allocation earns), so no setting h
 """
 import numpy as np
 
-from . import W
+from . import SOON, W
 from . import season
 
 FAST, SLOW = 12.0, 96.0        # half-lives of the two memories, hours
@@ -92,10 +92,10 @@ class Features:
         for hl in (FAST, SLOW):
             self.avg[hl] = _decayed(clean, life, hl)
 
-    def ahead(self, c, frac=0.0):
-        """Weight of the 47 hours that start `frac` of an hour into column c, by kind of pool."""
+    def ahead(self, c, frac=0.0, hours=W):
+        """Weight of the 47 hours (or fewer) that start `frac` of an hour into column c, by kind of pool."""
         at = lambda x: self.cumS[:, int(x)] + (x - int(x)) * self.S[:, min(int(x), self.S.shape[1] - 1)]
-        return (at(c + frac + W) - at(c + frac))[self.kind]
+        return (at(c + frac + hours) - at(c + frac))[self.kind]
 
     def averages(self, c, partial=None, frac=0.0):
         """Average clean fees per hour at the start of column c, short and long memory; with `partial` (the fees of
@@ -190,6 +190,7 @@ def forecast(ft, model, share, c, frac=0.0):
     fees, inc   the two parts of it
     fast, slow  the same 47 hours at the short and the long memory's rate, taken at face value
     dilution    what a vote of now will be worth on average, 1 when no votes move
+    soon        the part of the fees due in the first 12 hours, by the clock alone
     market      USD the average vote of the market makes at the present rate"""
     st = ft.st
     votes = st.V[:, c]
@@ -205,4 +206,4 @@ def forecast(ft, model, share, c, frac=0.0):
     Z = vote_terms(fast, inc, votes, [st.V[:, max(0, c - h)] for h in VOTE_LAGS], share, market)
     dilution = np.clip(np.exp(np.clip(model.votes[0] + Z @ model.votes[1:], -5, 5)), 0.05, 2.0)
     return {"fees": pay * (votes + share) / share, "inc": inc * dilution, "fast": fast, "slow": slow,
-            "scheduled": inc, "dilution": dilution, "votes": votes, "market": market}
+            "soon": ft.ahead(c, frac, SOON) / np.maximum(ahead, 1e-9), "scheduled": inc, "dilution": dilution, "votes": votes, "market": market}
