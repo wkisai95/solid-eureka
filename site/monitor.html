@@ -1634,16 +1634,18 @@ table.rank th { white-space: normal; vertical-align: bottom; }
      wallets hold now, then every transaction they sent since Aero began. The receipts of those tell every deposit,
      withdrawal, collected fee and emission, so positions opened or closed meanwhile are found on their own. DefiLlama and
      GeckoTerminal's hourly candles give the dollar price of every moment. lp.json, from the monitor, gives what is public.
-     What was read stays on the device and only what is new is asked. */
-  const LP_KEY = "radar-lp-hist";
+     What was read stays on the device: the chains are asked again only when the user wants to, and then only what is new.
+     LP_KEY has the movements, LP_SEEN the pools found by the last look with their accounts, as they were shown. */
+  const LP_KEY = "radar-lp-hist", LP_SEEN = "radar-lp-seen";
   const LP_STABLE = /^(usdc|usdt|usdt0|usd₮0|dai|usds|usde|usdbc|usdc\.e|crvusd|gho|lusd|frax|frxusd|dola|usd\+|eusd|pyusd|rlusd|usdm|bold|usdg|ausd)$/i;
   const lpSleep = ms => new Promise(r => setTimeout(r, ms));
   const lpLoad = () => { try { return JSON.parse(localStorage.getItem(LP_KEY) || "null"); } catch (e) { return null; } };
   const lpSave = v => { try { localStorage.setItem(LP_KEY, JSON.stringify(v)); return true; } catch (e) { return false; } };
-  let LPJ = null, LPJ_AT = 0, lpRun = 0;
+  let LPJ = null, LPJ_AT = 0, lpRun = 0, lpFor = null;
   const LP = { busy: false, err: "", res: null, note: "" };
   const lpAddrs = () => [...new Set(($("lp-addr").value || "").split(/[\s,;]+/).filter(a => /^0x[0-9a-fA-F]{40}$/.test(a)).map(a => a.toLowerCase()))];
-  const lpName = cid => (LPJ && LPJ.chains[cid] && LPJ.chains[cid].name) || "chain " + cid;
+  const lpNames = {};
+  const lpName = cid => (LPJ && LPJ.chains[cid] && LPJ.chains[cid].name) || lpNames[cid] || "chain " + cid;
   const lpNum = v => v == null || v === "" || v === "0x" ? 0 : typeof v === "number" ? v : /^0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10) || 0;
   const lpHex = n => "0x" + n.toString(16);
   const lpAmt = (r, d) => Number(BigInt(r || "0")) / 10 ** d;
@@ -2272,8 +2274,11 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (open.length) pools.push(lpSide(Q, g.P, open, false, late));
       if (shut.length) pools.push(lpSide(Q, g.P, shut, true, open.length ? 0 : late));
     }
-    LP.res = { at: Math.floor(Date.now() / 1000), addrs: Q.addrs, pools: pools.sort((a, b) => a.closed - b.closed || b.R.value - a.R.value || b.R.last - a.R.last), T: null, errs: [...Q.errs],
-      noHist: Object.entries(Q.late).map(([c, m]) => `${lpName(c)} (${m})`), smart: Object.values(Q.held).some(S => Object.values(S.smart).some(Boolean)), warn: [...Q.warn], gone: Q.done ? gone : 0, lost: Q.done ? lost : 0, done: !!Q.done };
+    // a chain that does not answer keeps the pools found there the last time
+    const kept = {};
+    for (const x of Q.before ? Q.before.pools : []) if (Q.errs.includes(x.P.cid)) { const at = x.seen || Q.before.at; pools.push({ ...x, seen: at }); kept[x.P.cid] = Math.min(at, kept[x.P.cid] || at); }
+    LP.res = { at: Math.floor(Date.now() / 1000), addrs: Q.addrs, pools: pools.sort((a, b) => a.closed - b.closed || b.R.value - a.R.value || b.R.last - a.R.last), T: null,
+      errs: Q.errs.filter(c => !kept[c]).map(lpName), kept: Object.entries(kept).map(([c, at]) => [lpName(c), at]), noHist: Object.entries(Q.late).map(([c, m]) => `${lpName(c)} (${m})`), smart: Object.values(Q.held).some(S => Object.values(S.smart).some(Boolean)), warn: [...Q.warn], gone: Q.done ? gone : 0, lost: Q.done ? lost : 0, done: !!Q.done };
     lpSum();
     lpRender();
   }
@@ -2296,15 +2301,47 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     T.first = Math.min(...fit.map(x => x.R.first || Infinity));
   }
 
-  /* one look: what the chains say now, shown as it comes; then the transactions not read yet and the prices of their moments */
+  /* the last look on the device: of every pool what its accounts are made of, without the movements as the chains wrote them */
+  const lpPack = v => JSON.stringify(v, (k, x) => typeof x === "bigint" ? "big:" + x : x);
+  const lpUnpack = t => JSON.parse(t, (k, x) => typeof x === "string" && /^big:-?\d+$/.test(x) ? BigInt(x.slice(4)) : x);
+  function lpKeep() {
+    const { T, pools, ...rest } = LP.res, names = {};
+    for (const x of pools) names[x.P.cid] = lpName(x.P.cid);
+    const slim = ({ id, key, a, addr, basic, closed, gauge, wallet, staked, S, amt, pend, sp, pos, h }) => ({ id, key, a: a || addr, basic, closed, gauge, wallet, staked, S, amt, pend, sp,
+      pos: pos && { tl: pos.tl, tu: pos.tu, L: pos.L, Lb: pos.Lb }, h: h && { tl: h.tl, tu: h.tu } });
+    try { localStorage.setItem(LP_SEEN, lpPack({ v: 1, note: LP.note, names, ...rest, pools: pools.map(({ R, wait, pos, ...x }) => ({ ...x, pos: pos.map(slim) })) })); return true; }
+    catch (e) { localStorage.removeItem(LP_SEEN); return false; }
+  }
+  /* shows it again, when it is about the wallets written now: no question to anyone */
+  function lpSeen() {
+    let K = null;
+    try { K = lpUnpack(localStorage.getItem(LP_SEEN) || "null"); } catch (e) { /* as if there were none */ }
+    if (!K || K.v !== 1 || K.addrs.join() !== lpAddrs().join()) return false;
+    const { v, note, names, pools, ...rest } = K, same = new Map();
+    Object.assign(lpNames, names);
+    for (const x of pools) {
+      const k = x.P.cid + ":" + x.P.pool;
+      x.P = same.get(k) || same.set(k, x.P).get(k);               // the open and the closed part of a pool are of the same one
+      x.R = LPX.ledger(x.ev.map(e => ({ ...e })), x.at);
+    }
+    LP.res = { ...rest, pools, T: null }; LP.note = note || ""; LP.err = "";
+    lpSum();
+    return true;
+  }
+
+  /* one look: what the chains say now; then the transactions not read yet and the prices of their moments. The first one is
+     shown as it comes; later what is on the screen stays there until the new one is complete */
   async function lpRefresh(full) {
     const addrs = lpAddrs(), run = ++lpRun, live = () => run === lpRun;
     if (!addrs.length) { LP.res = null; LP.err = ""; LP.busy = false; return lpRender(); }
+    const before = LP.res && LP.res.done && LP.res.addrs.join() === addrs.join() ? LP.res : null;
+    lpFor = addrs.join();
+    if (!before) LP.res = null;
     LP.busy = true; LP.err = "";
     if (full) for (const [k, t] of lpMark) if (t - Date.now() < 3e5) lpMark.delete(k);      // nodes that did not answer a moment ago
     lpRender();
     lpStatus("Leggo che cosa hai adesso nelle pool…");
-    const Q = { addrs, held: {}, errs: [], late: {}, warn: new Set(), done: false };
+    const Q = { addrs, before, held: {}, errs: [], late: {}, warn: new Set(), done: false };
     try {
       const J = Q.J = await lpJson(full);
       let hist = lpLoad();
@@ -2320,9 +2357,9 @@ table.rank th { white-space: normal; vertical-align: bottom; }
         return live();
       };
       await Promise.all(cids.map(async cid => {
-        try { Q.held[cid] = await lpHeld(cid, addrs, J, Q.warn); } catch (e) { Q.errs.push(lpName(cid)); return; }
+        try { Q.held[cid] = await lpHeld(cid, addrs, J, Q.warn); } catch (e) { Q.errs.push(cid); return; }
         if (!live()) return;
-        if (Q.held[cid].list.length) lpShow(Q);
+        if (Q.held[cid].list.length && !before) lpShow(Q);
         for (const a of addrs) {
           if (!live()) return;
           try {
@@ -2345,11 +2382,19 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (!lpSave(hist)) Q.warn.add("Lo spazio del dispositivo è pieno: la storia non resta salvata.");
       Q.done = true; LP.busy = false;
       lpShow(Q);
+      if ((LP.res.pools.length || !Q.errs.length) && !lpKeep()) { LP.res.warn.push("Lo spazio del dispositivo è pieno: le pool trovate non restano salvate."); lpRender(); }
     } catch (e) {
       if (!live()) return;
       LP.err = e.message || String(e); LP.busy = false;
       lpRender();
     }
+  }
+  /* when the section is opened: what was found the last time; a first look only when there is nothing yet for these wallets */
+  function lpBegin() {
+    const who = lpAddrs().join();
+    if (LP.busy || lpFor === who) return;
+    lpFor = who;
+    if (lpSeen()) lpRender(); else lpRefresh(false);
   }
   /* ==== end liquidity ==== */
 
@@ -2368,7 +2413,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     return `${fmt(lo)}–${fmt(hi)} ${inv ? P.s0 : P.s1} per ${inv ? P.s1 : P.s0}`;
   }
 
-  const lpTroubles = R => [R.errs.length ? `Non ${R.errs.length === 1 ? "risponde" : "rispondono"} ${R.errs.join(", ")}: se hai pool lì, qui mancano.` : "",
+  const lpTroubles = R => [...(R.kept || []).map(([c, at]) => `${c} non risponde: le pool lì sono quelle lette ${when(at)}.`), R.errs.length ? `Non ${R.errs.length === 1 ? "risponde" : "rispondono"} ${R.errs.join(", ")}: se hai pool lì, qui mancano.` : "",
     R.noHist.length ? `Non ho letto tutti i movimenti su ${R.noHist.join(", ")}: lì possono mancare depositi e pool già chiuse. Riprovo al prossimo aggiornamento.` : "",
     R.smart ? "Un wallet è uno smart contract: le pool che aveva già chiuso non si vedono." : "", ...R.warn].filter(Boolean);
   function lpRender() {
@@ -2379,7 +2424,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     $("lp-when").textContent = R ? `letto ${when(R.at)}` : "";
     $("lp-again").disabled = LP.busy;
     const st = $("lp-state");
-    if (!LP.busy) { st.textContent = LP.err ? "Non riesco a leggere le posizioni: " + LP.err : ""; st.classList.toggle("bad-text", !!LP.err); }
+    if (!LP.busy) { st.textContent = LP.err ? `Non riesco ${R ? "ad aggiornare" : "a leggere le posizioni"}: ${LP.err}` : ""; st.classList.toggle("bad-text", !!LP.err); }
     if (!lpAddrs().length) return empty(stats, "Scrivi l'indirizzo del wallet con cui fornisci liquidità (anche più di uno).");
     if (!R) return LP.busy ? empty(stats, "Leggo le posizioni…") : undefined;
     if (!R.pools.length) {
@@ -2475,7 +2520,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (R.pen > 0) box.append(el("div", "lp-pos", `Penalità di ritiro anticipato: ${lpTok(R.pen)} AERO (già fuori dalle emissioni pagate).`));
       if (x.approx) box.append(el("div", "warnline", `${x.approx === 1 ? "Un movimento ha" : x.approx + " movimenti hanno"} il prezzo stimato: nessuno storico per quel momento.`));
     }
-    const ul = el("div", "lp-pos"), np = lpNowPrices(LPJ, P, x.sp, x.rel);
+    const ul = el("div", "lp-pos"), np = x.at;
     for (const p of x.pos.filter(q => q.basic)) {
       const mine = lpOpen(p) ? p.wallet + p.staked : 0n, bits = ["LP" + (LP.res && LP.res.addrs.length > 1 ? " di " + p.a.slice(0, 6) + "…" + p.a.slice(-4) : "")];
       if (mine > 0n) {
@@ -2511,12 +2556,8 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     lpRefresh(true);
   });
   $("lp-again").addEventListener("click", () => lpRefresh(true));
-  // the section reads the chains only while it is open; the first time it is opened, or the page loads with it open
-  let lpStarted = false;
-  function lpMaybe() {
-    if (!shown("lp") || LP.busy) return;
-    if (!lpStarted || (LP.res && Date.now() / 1000 - LP.res.at > 10 * 60)) { lpStarted = true; lpRefresh(false); }
-  }
+  // open, the section shows what was found the last time, and reads the chains only when there is nothing yet
+  function lpMaybe() { if (shown("lp")) lpBegin(); }
   document.querySelector('details[data-fold="lp"]').addEventListener("toggle", e => { if (e.target.open) lpMaybe(); });
 
   function waves(d) {

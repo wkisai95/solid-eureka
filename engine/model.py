@@ -21,6 +21,11 @@ ogni ora».
 A second line of the same kind says how much a vote of now will be diluted by the votes that will come (or gain from
 those that will leave): incentives are known in advance, and only that is uncertain about them.
 
+A pool that few vote (FEW) is never expected to pay more than twice what it has been paying over the last 48 hours, at the
+same hours of the week (RECENT, TOP): the long memory keeps for days a burst that is over, and the floor under the
+logarithm turns nothing into a few cents. Next to the votes of a large position that is nothing; for a small one, in a
+pool without votes, it looked like the best pool of all, and it paid nothing.
+
 Both are fitted again on every run, on every pool and every third hour of the history (Poisson regressions: what they
 estimate is the average outcome, the thing an allocation earns), so no setting has to be chosen by hand.
 
@@ -39,6 +44,7 @@ HOURS = 12                     # the last ones, checked one by one
 LATE = 0.5                     # half-life, in hours, of `late`: three quarters of it are the last hour
 BEND = 1.5                     # times the market: above it a pool's pay falls back
 EPS = 0.005                    # so that a pool with no fees has a logarithm
+RECENT, TOP, FEW = 48, 2.0, 1e4     # hours, how many times what it paid in them a pool may be expected to pay, when it has fewer votes than this
 QUIET = 0.1                    # times the market: under it an hour with no fees is no news
 STEP = 3                       # hours between two training moments
 WARMUP = 7 * 24                # hours of history before the first of them
@@ -46,7 +52,7 @@ MIN_ROWS = 4000
 VOTE_LAGS = (6, 24, 48, 168)   # recent moves of the votes, for the second line
 RIDGE = 0.01
 LIVES = (FAST, SLOW, 6.0, 24.0, 168.0)     # the two memories and the ones the levers compare them with
-VERSION = 4                    # changes with the model: the forecasts of the past are made again (track.redo)
+VERSION = 5                    # changes with the model: the forecasts of the past are made again (track.redo)
 
 # What learn.py may turn, and how far its variants go (one standard deviation). All at zero: the two lines as fitted.
 LEVERS = (
@@ -136,6 +142,8 @@ class Features:
         life = np.cumsum((V > 0) | (F > 0), 1) > 0             # a pool counts from its first votes or fees
         self.life, self.clean = life, F / np.maximum(self.S[self.kind, :end], 0.2)
         self.avg = {hl: _decayed(self.clean, life, hl) for hl in LIVES}
+        none = np.zeros((len(F), 1))
+        self.sums = [np.concatenate([none, np.cumsum(x, 1)], 1) for x in (self.clean, life)]
         self.born = np.where(life.any(1), np.argmax(life, 1), end) if end else np.zeros(len(F), dtype=int)
         self.base = np.array([str(k).split(":")[0] == "8453" for k in st.keys], dtype=float)
 
@@ -164,6 +172,14 @@ class Features:
                 d = d * k + frac
             out.append(n / np.maximum(d, 1e-9))
         return out
+
+    def lately(self, c, partial=None, frac=0.0):
+        """Average clean fees per hour of the last RECENT hours, all alike, at the start of column c; with `partial` at
+        this very moment."""
+        n, d = (x[:, c] - x[:, max(0, c - RECENT)] for x in self.sums)
+        if partial is not None and frac > 0:
+            n, d = n + np.maximum(partial, 0) / np.maximum(self.S[self.kind, c], 0.2), d + frac
+        return n / np.maximum(d, 1.0)
 
     def hours(self, c, partial=None, frac=0.0):
         """Each of the last 12 hours, the newest first, counted back from `frac` of an hour into column c: the clean
@@ -299,7 +315,8 @@ def moment(ft, share, c, frac=0.0, fresh=None):
     E = np.column_stack([np.log((votes + share) / MANY), stock, log6 - X[:, 0], log7 - X[:, 1], log24 - X[:, 1], Z[:, 3],
                          ft.base, c - ft.born < YOUNG, X[:, 2] * (X[:, 0] - X[:, 1]), turn @ THREE, turn.std(1),
                          stock * np.maximum(0.0, (X[:, 0] + X[:, 1]) / 2)])
-    return {"X": X, "Z": Z, "E": E, "votes": votes, "inc": inc, "fast": fast, "slow": slow, "market": market}
+    return {"X": X, "Z": Z, "E": E, "votes": votes, "inc": inc, "fast": fast, "slow": slow, "market": market,
+            "top": np.where(votes < FEW, TOP * ft.lately(c, partial, frac) * ahead, np.inf)}
 
 
 def bend(model, m, share, z):
@@ -313,7 +330,7 @@ def bend(model, m, share, z):
     q[:, 3:5] *= np.exp(f[:, 3:4])
     q[:, 5:7] *= np.exp(f[:, 4:5])
     pay = np.exp(np.clip(np.exp(f[:, 1:2]) * (model.pay[0] + q @ m["X"].T) + f[:, 7:] @ m["E"].T, -20, 4))
-    fees = pay * m["market"] * (m["votes"] + share)
+    fees = np.minimum(pay * m["market"] * (m["votes"] + share), m["top"])
     fees[:, (m["fast"] + m["slow"]) <= 0] = 0.0
     return fees, m["inc"] * thinned(model, m) ** (1 + f[:, 5:6]) * np.exp(f[:, 6:7])
 

@@ -116,7 +116,7 @@ class Trials:
             if len(i) < max(KS) or not average > 0:
                 continue
             paid = (F[i, hours] / (st.V[i, hours] + share)).sum(1) / average
-            few = {k: (v[i] if k in ("X", "Z", "E", "votes", "inc", "fast", "slow") else v) for k, v in m.items()}
+            few = {k: (v[i] if k in ("X", "Z", "E", "votes", "inc", "fast", "slow", "top") else v) for k, v in m.items()}
             self.all.append({"c": c, "m": few, "average": average * size, "held": st.V[i, hours],
                              "real": F[i, hours] + st.I[i, hours],
                              "made": F[i, hours] * np.minimum(1.0, CAP / np.maximum(paid, 1e-9))[:, None] + st.I[i, hours]})

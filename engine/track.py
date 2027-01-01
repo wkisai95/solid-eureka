@@ -41,6 +41,9 @@ FIRST = 17 * DAY        # history before the first forecast made again
 PRIOR = 0.97            # earned / estimated: 1.00 on 24 Nov - 28 Dec 2026, and a little less because the settings of
                         # the model were chosen looking at the same days
 PRIOR_ROWS = 80         # its weight: ten days of forecasts
+SIZES = ((100, 0.36), (300, 0.38), (1000, 0.40), (3000, 0.46), (10_000, 0.53), (30_000, 0.66), (100_000, 0.78),
+         (300_000, 0.85))       # votes of a stake, and earned / estimated on 24 Nov 2026 - 1 Jan 2027 (sizes)
+LUCK = 3.0              # a pool that pays more than this times its estimate counts as if it had paid this
 
 
 def suggest(fc, net, allowed, size):
@@ -284,6 +287,38 @@ def correction(st, now, prior=PRIOR):
     return [round(v, 4) for v, n in groups for _ in range(n)]
 
 
+def sizes(st, now, pools=8):
+    """What comes of the estimate of a split, by the votes of the stake: [[votes, earned over estimated, the tenth and the
+    ninetieth percentile of earned over the estimate so corrected], ...], from the forecasts of the last 30 days as they
+    were (st.P), with ten days' worth of the figure found on the history. The average is of the middle half of them: a
+    payment read once in days, and spread over all their hours, is enough to spoil the others.
+
+    A large stake can only go where many vote, and there the estimates are right. A small one goes where few do: those
+    pools pay by fits and starts, and among hundreds of them the split picks the ones that the forecast overrates. So
+    the smaller the stake, the less comes of what it was promised; it never goes up as the stake gets smaller."""
+    R, out = np.maximum(st.F, 0.0) + st.I, []
+    past = [c for c in range(max(0, st.col(now - RECENT)), st.n - W) if not np.isnan(st.P[:, c]).all()]
+    for size, prior in SIZES:
+        came = []
+        for c in past:
+            pay, others = np.nan_to_num(st.P[:, c]), np.maximum(st.V[:, c], 1.0)
+            i = np.argsort(-pay / (others + size / 20), kind="stable")[:LN.LIVE]
+            i = i[pay[i] > 0]
+            if len(i) < pools:
+                continue
+            j, x = LN.split_many(pay[None, i], others[i], size, pools)
+            j, x = i[j[0]], x[0]
+            said, held = pay[j] * x / (others[j] + x), st.V[j, c:c + W]
+            got = (R[j, c:c + W] * x[:, None] / np.maximum(held + x[:, None], 1e-9)).sum(1)
+            came.append(np.minimum(got, LUCK * said).sum() / said.sum())
+        cut = len(came) // 4
+        ratio = (float(np.mean(sorted(came)[cut:len(came) - cut])) * len(came) + prior * PRIOR_ROWS) / (len(came) + PRIOR_ROWS) if came else prior
+        out.append([size, min(1.2, ratio), *(np.quantile(came, [0.1, 0.9]) / ratio if len(came) > 24 else (0.5, 1.6))])
+    for j in range(len(out) - 2, -1, -1):
+        out[j][1] = min(out[j][1], out[j + 1][1])
+    return [[n, *(round(float(v), 3) for v in rest)] for n, *rest in out]
+
+
 def summary(st, ft, now, crowd=None):
     """What the page shows: per number of pools and per day, estimated (as shown then), earned, market. p10, p50 and
     p90 are earned over estimated with today's correction: the range around today's estimate. at: the place among the
@@ -310,7 +345,7 @@ def summary(st, ft, now, crowd=None):
     was = stands([r[0] for r in prev])
     there = [crowd.places(r[0], r[0] + W * HOUR, [r[6] / checked["size"][row[r[0]]]]) for r in prev] if crowd else []
     there = [(place[0], many) if many else (np.nan, np.nan) for place, many in there]
-    return {"ks": list(KS), "cal": cal, "by_k": by_k, "days": per_day(rows, at, of), "n": len(recent),
+    return {"ks": list(KS), "cal": cal, "sizes": sizes(st, now), "by_k": by_k, "days": per_day(rows, at, of), "n": len(recent),
             "soon": soon(checked, now), "hours": by_hour(checked, now), "now": running(checked),
             "live": sum(1 for r in recent if r[1]), "open": len(opened(st)),
             "from": min((r[0] for r in recent), default=None), "live_from": st.meta.get("live_from"),

@@ -38,7 +38,16 @@ def main():
     m = M.moment(ft, share, c, frac)
     line = np.exp(np.clip(model.pay[0] + m["X"] @ model.pay[1:], -20, 4)) * m["market"] * (m["votes"] + share)
     live = (m["fast"] + m["slow"]) > 0
-    assert np.array_equal(plain["fees"], zero["fees"]) and np.allclose(plain["fees"][live], line[live], rtol=1e-12)
+    # where there are fewer than 10,000 votes never more than twice the pace of the last 48 hours, by hand
+    top, ahead = np.full(len(line), np.inf), ft.ahead(c, frac)
+    for i in np.flatnonzero(live & (st.V[:, c] < 10_000)):
+        made, lived = max(st.F[i, c], 0.0) / max(ft.S[ft.kind[i], c], 0.2), frac
+        for h in range(max(0, c - 48), c):
+            made, lived = made + max(st.F[i, h], 0.0) / max(ft.S[ft.kind[i], h], 0.2), lived + ft.life[i, h]
+        top[i] = 2 * made / max(lived, 1.0) * ahead[i]
+    assert np.array_equal(plain["fees"], zero["fees"]) and np.allclose(plain["fees"][live], np.minimum(line, top)[live], rtol=1e-9)
+    print(f"expected to pay {plain['fees'].sum():,.0f} $, held back in {(line > top)[live].sum()} pools of {live.sum()}, for "
+          f"{np.maximum(line - top, 0)[live].sum():,.0f} $")
 
     trials = LN.Trials(ft, model, share, size, votable)
     assert trials.at.max() + W <= ft.T and all(LN.starts(st, int(a)) for a in trials.at)
@@ -109,6 +118,25 @@ def main():
           f"allocate.py's, {np.min(loss):.3f} at worst; percent more than all together, at the same hour and {WH.APART} hours apart: "
           + ", ".join(f"{'/'.join(f'{100 * p:.0f}' for p in parts)} {same:+.1f} {spaced:+.1f}" for parts, same, spaced, _ in asked["apart"]["stakes"]))
     assert worst < 1e-9 and np.mean(loss) > 0.99
+
+    # what comes of the estimates, by the votes of the stake: two sizes by hand, with the splits of allocate.py
+    came, said = {n: r for n, r, *_ in TK.sizes(st, now)}, []
+    for own, prior in (TK.SIZES[0], TK.SIZES[5]):
+        part = []
+        for c in range(max(0, st.col(now - TK.RECENT)), st.n - W):
+            if np.isnan(st.P[:, c]).all():
+                continue
+            pay, others, due, paid = np.nan_to_num(st.P[:, c]), np.maximum(st.V[:, c], 1.0), 0.0, 0.0
+            x = AL.allocate(pay, others, np.zeros(len(pay)), own, pools=8, least=0.0, net_cost=0.0) / 100 * own
+            for i in np.flatnonzero(x):
+                mine = pay[i] * x[i] / (others[i] + x[i])
+                due += mine
+                paid += min(3 * mine, sum((max(st.F[i, h], 0.0) + st.I[i, h]) * x[i] / (st.V[i, h] + x[i]) for h in range(c, c + W)))
+            part.append(paid / due)
+        cut = len(part) // 4
+        said.append((own, came[own], (sum(sorted(part)[cut:-cut]) / (len(part) - 2 * cut) * len(part) + prior * 80) / (len(part) + 80)))
+    print("earned over estimated, by the votes of the stake: " + ", ".join(f"{n:,} {a:.3f} ({b:.3f} by hand)" for n, a, b in said))
+    assert all(abs(a - b) < 0.02 for _, a, b in said) and list(came.values()) == sorted(came.values())
 
     rows, learn = {}, LN.learn
     for name in ("with", "without"):

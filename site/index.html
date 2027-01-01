@@ -384,7 +384,8 @@ footer { display: grid; gap: 8px; }
           <p class="small quiet">Resta su questo dispositivo: la pagina chiede ai nodi pubblici delle reti, mai al monitor.</p>
         </div></details>
         <details class="fold"><summary>Come fa i conti</summary><div class="small">
-          <p>Legge dai nodi pubblici che cosa hai adesso nelle pool di Aero, poi tutte le transazioni del wallet: da lì vengono depositi, ritiri, fee ed emissioni, anche delle posizioni già chiuse. Quelle che apri dopo compaiono da sole.</p>
+          <p>Legge dai nodi pubblici che cosa hai adesso nelle pool di Aero, poi tutte le transazioni del wallet: da lì vengono depositi, ritiri, fee ed emissioni, anche delle posizioni già chiuse.</p>
+          <p>Quello che trova resta salvato su questo dispositivo, con i valori di quel momento. Rilegge le reti solo quando premi Aggiorna: allora compaiono anche le pool nuove.</p>
           <p>Nel profitto contano le pool con la spunta: all'inizio quelle dove hai qualcosa adesso, da quando le hai aperte. Se in una pool hai chiuso e poi riaperto, la parte chiusa ha i suoi conti in «Pool chiuse». Con la spunta su tutte e due, i soldi passati dall'una all'altra entro 48 ore contano una volta sola.</p>
           <p>Ogni deposito conta al prezzo del suo momento. Un reward che rimetti nella stessa pool entro 48 ore è un nuovo deposito: da lì in poi segue il prezzo della pool. L'impermanent loss confronta il valore di adesso con quello dei token che hai messo, se li avessi tenuti.</p>
         </div></details>
@@ -806,6 +807,18 @@ const others = (p, mine) => Math.max(1, mine[p.k] ? held(p) - mine[p.k] : p.v);
 const rivals = (p, mine) => OLD && O.comp && OLD.avg > 0 ? Math.max(others(p, mine), p.p / (O.comp * OLD.avg)) : others(p, mine);
 const nearest = n => { const ks = D.track.ks; let b = 0; ks.forEach((k, i) => { if (Math.abs(k - n) < Math.abs(ks[b] - n)) b = i; }); return b; };
 const fix = n => (D.track.cal[nearest(n)] || 1) * (OLD ? way().fix / (D.track.cal[nearest(8)] || 1) : 1);
+/* fix() is for the votes the trials are made with. A smaller stake goes where few vote, and of what is expected there less
+   comes: [votes, how much, the tenth and the ninetieth percentile], between the sizes that the engine has measured */
+function bySize(n) {
+  const l = OLD ? null : D.track.sizes;
+  if (!l || !l.length) return null;
+  const x = Math.log(Math.max(1, n)), i = Math.max(1, l.findIndex((r, j) => j && (r[0] >= n || j === l.length - 1))), [a, b] = [l[i - 1], l[i]];
+  const w = Math.max(0, Math.min(1, (x - Math.log(a[0])) / (Math.log(b[0]) - Math.log(a[0]))));
+  return a.map((v, j) => v + (b[j] - v) * w);
+}
+const small = n => { const r = bySize(n); return r ? Math.min(1, r[1] / bySize(D.size)[1]) : 1; };
+/* what is expected of a split that has still to be voted */
+const fixNew = n => fix(n) * small(mySize());
 
 /* ---- the estimate in use. p.P, p.I: the engine's forecast. With a window chosen in «Calcola sull'APR», the previous
    radar's: the fees of those hours brought to 47, with its options, plus the incentives already scheduled (p.o: engine/radar.py).
@@ -859,7 +872,7 @@ function split(k) {
   const share = ALLOC.allocate(pools.map(p => { const o = rivals(p, mine); return { pay: worth(p) * keeps(p, o), others: o, net: p.c }; }), size,
     { pools: k, least: O.least / 100, most: O.most / 100, netCost: O.cost });
   const rows = pools.map((p, i) => ({ p, pc: share[i], x: share[i] / 100 * size, o: rivals(p, mine) })).filter(r => r.pc > 0);
-  const c = fix(rows.length);
+  const c = fixNew(rows.length);
   for (const r of rows) r.usd = gives(r.p, r.o, r.x) * c;
   rows.sort((a, b) => b.pc - a.pc || b.usd - a.usd);
   return { rows, size, usd: rows.reduce((t, r) => t + r.usd, 0), last: Math.min(...rows.map(r => worth(r.p) * keeps(r.p, r.o) * r.o / (r.o + r.x) ** 2)) };
@@ -886,7 +899,7 @@ function go(t) {
   }
   if (D && t === "conti") drawProof();
   if (D && t === "pool") drawList();
-  if (t === "lp") lpMaybe();
+  if (t === "lp") lpBegin();
   scrollTo(0, tops[t] || 0);
 }
 for (const b of document.querySelectorAll(".nav button")) b.addEventListener("click", () => go(b.dataset.tab));
@@ -1107,7 +1120,7 @@ function details(p, id) {
     const a0 = Math.max(s.from, from), b0 = Math.min(s.to, HIST.generated);
     const u = hs.reduce((t, h) => t + h.parts.reduce((x, q) => x + (q[0] === n ? q[2] : 0), 0) * (h.t < from ? Math.max(0, h.end - from) / (h.end - h.t) : 1), 0);
     return el("tr", null, el("td", null, el("b", null, s.at.map(x => s.at.length > 1 ? `${x.n} ${pct(x.v / s.at.reduce((t, y) => t + y.v, 0) * 100)}` : x.n).join(", ")), el("div", { class: "small quiet" }, s.from < from ? `già lì sette giorni fa` : `da ${since(s.from)}`)),
-      el("td", null, `${nf(0).format((b0 - a0) / H)} ore`), el("td", null, usd(u)), el("td", null, el("b", null, pctA(yearly(u, b0 - a0, s.at.reduce((t, x) => t + x.v, 0) / (p.wf || 1) * (p.aero / Math.max(p.raw, 1)))))));
+      el("td", null, `${nf(0).format((b0 - a0) / H)} ore`), el("td", null, usd(u)), el("td", null, el("b", null, pctA(yearly(u, b0 - a0, s.at.reduce((t, x) => t + x.v, 0) / (p.wf || 1))))));
   });
   if (seen.length) box.append(el("div", { class: "stack", style: "gap:6px" }, el("h3", null, "Quanto ha reso ogni scelta"),
     el("div", { class: "scroll" }, el("table", null, el("thead", null, el("tr", null, ...["", "Per", "Incassato", "APR"].map(x => el("th", { scope: "col" }, x)))), el("tbody", null, ...seen)))));
@@ -1140,7 +1153,11 @@ function where(p, now) {
 }
 
 /* ---- the next 47 hours: stay or move, and the split ---- */
-function band() { if (OLD) return way(); return D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]); }
+function band() {
+  if (OLD) return way();
+  const b = D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]), z = small(mySize()) < 0.97 && bySize(mySize());
+  return z ? { ...b, p10: z[2], p90: z[3] } : b;
+}
 const MOVE_MIN = 0.15;
 
 /* the stakes, the next to move first, and why not all together */
@@ -1293,7 +1310,7 @@ const hoursText = b => { const h = t => String(hourOf(t)).padStart(2, "0"), k = 
 function figure(p, x, r) {
   const box = el("div", { class: "tar panel" }), n = sol[O.pools].rows.length || 1, o = others(p, own());
   if (!HIST) return box.append(el("p", { class: "quiet" }, "Lo storico orario non è ancora arrivato: riprova tra un minuto.")), box;
-  const w = SPANS.map(([n, t]) => ({ t, ...wouldRate(p.k, x, n) })), exp = apr(r ? r.usd : gives(p, rivals(p, own()), x) * fix(n), x), top = Math.max(...w.map(a => Math.max(a.apr || 0, a.avg || 0)), exp || 0, 1e-9);
+  const w = SPANS.map(([n, t]) => ({ t, ...wouldRate(p.k, x, n) })), exp = apr(r ? r.usd : gives(p, rivals(p, own()), x) * fixNew(n), x), top = Math.max(...w.map(a => Math.max(a.apr || 0, a.avg || 0)), exp || 0, 1e-9);
   const col = (t, a, avg, mine) => el("div", { class: mine ? "exp" : null }, el("b", null, pctA(a)), el("span", { class: "bar" }, el("i", { style: `height:${((a || 0) / top * 100).toFixed(1)}%` }), avg != null && el("u", { style: `bottom:${(avg / top * 100).toFixed(1)}%` })), el("small", null, t));
   box.append(el("h3", null, r ? `APR con i tuoi ${int(x)} voti` : `APR se ci mettessi ${int(x)} voti`),
     el("div", { class: "cols", role: "img", "aria-label": w.map(a => `${a.t}: ${pctA(a.apr)}, voto medio ${pctA(a.avg)}`).join("; ") + `; attesa nelle prossime ${D.hours} ore: ${pctA(exp)}` }, ...w.map(a => col(a.t, a.apr, a.avg)), col("attesa", exp, apr(D.market.next, 1), true)),
@@ -1355,7 +1372,7 @@ function detail(p, id, r) {
   const side = el("div", { class: "stack" }), box = el("div", { class: "more", id }, figure(p, r ? r.x : Math.round(mySize() / 10), r), side), s = sol[O.pools], x = r ? r.x : Math.round(mySize() / 10), list = [], add = (k, v) => list.push([k, v]);
   /* why what is expected is not what it made lately */
   if (HIST) {
-    const o = rivals(p, own()), c = fix(s.rows.length || 1), day = wouldRate(p.k, x, 24), exp = apr(gives(p, o, x) * c, x) || 0, usual = apr(ALLOC.earned(p.l * keeps(p, o), o, x) * c, x) || 0;
+    const o = rivals(p, own()), c = fixNew(s.rows.length || 1), day = wouldRate(p.k, x, 24), exp = apr(gives(p, o, x) * c, x) || 0, usual = apr(ALLOC.earned(p.l * keeps(p, o), o, x) * c, x) || 0;
     if (day.apr > day.avg * 1.5 && exp < day.apr * 0.9) side.append(el("p", { class: "small" }, `Nelle ultime 24 ore ha reso ${times(day.apr / day.avg)} il voto medio di Aero. Quando una pool rende così tanto, in due giorni quasi tutto l'eccesso sparisce: il picco finisce e arrivano altri voti.`));
     else if (OLD) {} else if (exp > (day.apr || 0) * 1.1 && p.i > p.p * 0.3) side.append(el("p", { class: "small" }, "La stima è più alta delle ultime 24 ore perché ci sono incentivi già in programma."));
     else if (exp > (day.apr || 0) * 1.1 && usual > exp) side.append(el("p", { class: "small" }, `La stima è più alta delle ultime 24 ore perché nelle ultime settimane rendeva di più, in media ${ilP(pctA(usual))}: in genere una pool così risale un po'.`));
@@ -1884,16 +1901,18 @@ const LPX = (() => {
    wallets hold now, then every transaction they sent since Aero began. The receipts of those tell every deposit,
    withdrawal, collected fee and emission, so positions opened or closed meanwhile are found on their own. DefiLlama and
    GeckoTerminal's hourly candles give the dollar price of every moment. lp.json, from the monitor, gives what is public.
-   What was read stays on the device and only what is new is asked. */
-const LP_KEY = "radar-lp-hist";
+   What was read stays on the device: the chains are asked again only when the user wants to, and then only what is new.
+   LP_KEY has the movements, LP_SEEN the pools found by the last look with their accounts, as they were shown. */
+const LP_KEY = "radar-lp-hist", LP_SEEN = "radar-lp-seen";
 const LP_STABLE = /^(usdc|usdt|usdt0|usd₮0|dai|usds|usde|usdbc|usdc\.e|crvusd|gho|lusd|frax|frxusd|dola|usd\+|eusd|pyusd|rlusd|usdm|bold|usdg|ausd)$/i;
 const lpSleep = ms => new Promise(r => setTimeout(r, ms));
 const lpLoad = () => { try { return JSON.parse(localStorage.getItem(LP_KEY) || "null"); } catch (e) { return null; } };
 const lpSave = v => { try { localStorage.setItem(LP_KEY, JSON.stringify(v)); return true; } catch (e) { return false; } };
-let LPJ = null, LPJ_AT = 0, lpRun = 0;
+let LPJ = null, LPJ_AT = 0, lpRun = 0, lpFor = null;
 const LP = { busy: false, err: "", res: null, note: "" };
 const lpAddrs = () => [...new Set(($("lp-addr").value || "").split(/[\s,;]+/).filter(a => /^0x[0-9a-fA-F]{40}$/.test(a)).map(a => a.toLowerCase()))];
-const lpName = cid => (LPJ && LPJ.chains[cid] && LPJ.chains[cid].name) || "chain " + cid;
+const lpNames = {};
+const lpName = cid => (LPJ && LPJ.chains[cid] && LPJ.chains[cid].name) || lpNames[cid] || "chain " + cid;
 const lpNum = v => v == null || v === "" || v === "0x" ? 0 : typeof v === "number" ? v : /^0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10) || 0;
 const lpHex = n => "0x" + n.toString(16);
 const lpAmt = (r, d) => Number(BigInt(r || "0")) / 10 ** d;
@@ -2522,8 +2541,11 @@ function lpShow(Q) {
     if (open.length) pools.push(lpSide(Q, g.P, open, false, late));
     if (shut.length) pools.push(lpSide(Q, g.P, shut, true, open.length ? 0 : late));
   }
-  LP.res = { at: Math.floor(Date.now() / 1000), addrs: Q.addrs, pools: pools.sort((a, b) => a.closed - b.closed || b.R.value - a.R.value || b.R.last - a.R.last), T: null, errs: [...Q.errs],
-    noHist: Object.entries(Q.late).map(([c, m]) => `${lpName(c)} (${m})`), smart: Object.values(Q.held).some(S => Object.values(S.smart).some(Boolean)), warn: [...Q.warn], gone: Q.done ? gone : 0, lost: Q.done ? lost : 0, done: !!Q.done };
+  // a chain that does not answer keeps the pools found there the last time
+  const kept = {};
+  for (const x of Q.before ? Q.before.pools : []) if (Q.errs.includes(x.P.cid)) { const at = x.seen || Q.before.at; pools.push({ ...x, seen: at }); kept[x.P.cid] = Math.min(at, kept[x.P.cid] || at); }
+  LP.res = { at: Math.floor(Date.now() / 1000), addrs: Q.addrs, pools: pools.sort((a, b) => a.closed - b.closed || b.R.value - a.R.value || b.R.last - a.R.last), T: null,
+    errs: Q.errs.filter(c => !kept[c]).map(lpName), kept: Object.entries(kept).map(([c, at]) => [lpName(c), at]), noHist: Object.entries(Q.late).map(([c, m]) => `${lpName(c)} (${m})`), smart: Object.values(Q.held).some(S => Object.values(S.smart).some(Boolean)), warn: [...Q.warn], gone: Q.done ? gone : 0, lost: Q.done ? lost : 0, done: !!Q.done };
   lpSum();
   lpRender();
 }
@@ -2546,15 +2568,47 @@ function lpSum() {
   T.first = Math.min(...fit.map(x => x.R.first || Infinity));
 }
 
-/* one look: what the chains say now, shown as it comes; then the transactions not read yet and the prices of their moments */
+/* the last look on the device: of every pool what its accounts are made of, without the movements as the chains wrote them */
+const lpPack = v => JSON.stringify(v, (k, x) => typeof x === "bigint" ? "big:" + x : x);
+const lpUnpack = t => JSON.parse(t, (k, x) => typeof x === "string" && /^big:-?\d+$/.test(x) ? BigInt(x.slice(4)) : x);
+function lpKeep() {
+  const { T, pools, ...rest } = LP.res, names = {};
+  for (const x of pools) names[x.P.cid] = lpName(x.P.cid);
+  const slim = ({ id, key, a, addr, basic, closed, gauge, wallet, staked, S, amt, pend, sp, pos, h }) => ({ id, key, a: a || addr, basic, closed, gauge, wallet, staked, S, amt, pend, sp,
+    pos: pos && { tl: pos.tl, tu: pos.tu, L: pos.L, Lb: pos.Lb }, h: h && { tl: h.tl, tu: h.tu } });
+  try { localStorage.setItem(LP_SEEN, lpPack({ v: 1, note: LP.note, names, ...rest, pools: pools.map(({ R, wait, pos, ...x }) => ({ ...x, pos: pos.map(slim) })) })); return true; }
+  catch (e) { localStorage.removeItem(LP_SEEN); return false; }
+}
+/* shows it again, when it is about the wallets written now: no question to anyone */
+function lpSeen() {
+  let K = null;
+  try { K = lpUnpack(localStorage.getItem(LP_SEEN) || "null"); } catch (e) { /* as if there were none */ }
+  if (!K || K.v !== 1 || K.addrs.join() !== lpAddrs().join()) return false;
+  const { v, note, names, pools, ...rest } = K, same = new Map();
+  Object.assign(lpNames, names);
+  for (const x of pools) {
+    const k = x.P.cid + ":" + x.P.pool;
+    x.P = same.get(k) || same.set(k, x.P).get(k);               // the open and the closed part of a pool are of the same one
+    x.R = LPX.ledger(x.ev.map(e => ({ ...e })), x.at);
+  }
+  LP.res = { ...rest, pools, T: null }; LP.note = note || ""; LP.err = "";
+  lpSum();
+  return true;
+}
+
+/* one look: what the chains say now; then the transactions not read yet and the prices of their moments. The first one is
+   shown as it comes; later what is on the screen stays there until the new one is complete */
 async function lpRefresh(full) {
   const addrs = lpAddrs(), run = ++lpRun, live = () => run === lpRun;
   if (!addrs.length) { LP.res = null; LP.err = ""; LP.busy = false; return lpRender(); }
+  const before = LP.res && LP.res.done && LP.res.addrs.join() === addrs.join() ? LP.res : null;
+  lpFor = addrs.join();
+  if (!before) LP.res = null;
   LP.busy = true; LP.err = "";
   if (full) for (const [k, t] of lpMark) if (t - Date.now() < 3e5) lpMark.delete(k);      // nodes that did not answer a moment ago
   lpRender();
   lpStatus("Leggo che cosa hai adesso nelle pool…");
-  const Q = { addrs, held: {}, errs: [], late: {}, warn: new Set(), done: false };
+  const Q = { addrs, before, held: {}, errs: [], late: {}, warn: new Set(), done: false };
   try {
     const J = Q.J = await lpJson(full);
     let hist = lpLoad();
@@ -2570,9 +2624,9 @@ async function lpRefresh(full) {
       return live();
     };
     await Promise.all(cids.map(async cid => {
-      try { Q.held[cid] = await lpHeld(cid, addrs, J, Q.warn); } catch (e) { Q.errs.push(lpName(cid)); return; }
+      try { Q.held[cid] = await lpHeld(cid, addrs, J, Q.warn); } catch (e) { Q.errs.push(cid); return; }
       if (!live()) return;
-      if (Q.held[cid].list.length) lpShow(Q);
+      if (Q.held[cid].list.length && !before) lpShow(Q);
       for (const a of addrs) {
         if (!live()) return;
         try {
@@ -2595,11 +2649,19 @@ async function lpRefresh(full) {
     if (!lpSave(hist)) Q.warn.add("Lo spazio del dispositivo è pieno: la storia non resta salvata.");
     Q.done = true; LP.busy = false;
     lpShow(Q);
+    if ((LP.res.pools.length || !Q.errs.length) && !lpKeep()) { LP.res.warn.push("Lo spazio del dispositivo è pieno: le pool trovate non restano salvate."); lpRender(); }
   } catch (e) {
     if (!live()) return;
     LP.err = e.message || String(e); LP.busy = false;
     lpRender();
   }
+}
+/* when the section is opened: what was found the last time; a first look only when there is nothing yet for these wallets */
+function lpBegin() {
+  const who = lpAddrs().join();
+  if (LP.busy || lpFor === who) return;
+  lpFor = who;
+  if (lpSeen()) lpRender(); else lpRefresh(false);
 }
 /* ==== end liquidity ==== */
 
@@ -2634,14 +2696,14 @@ function lpRender() {
   const R = LP.res, hero = $("lp-hero"), list = $("lp-list"), notes = $("lp-notes"), st = $("lp-state"), addrs = lpAddrs(), shut = R && addrs.length ? R.pools.filter(x => x.closed) : [];
   $("lp-again").disabled = LP.busy;
   $("lp-again").textContent = LP.busy ? "Leggo…" : "Aggiorna";
-  if (!LP.busy) { st.textContent = LP.err ? "Non riesco a leggere le posizioni: " + LP.err : R ? `Letto ${when(R.at)}.` : ""; st.className = "small " + (LP.err ? "bad" : "quiet"); st.hidden = !st.textContent; }
+  if (!LP.busy) { st.textContent = LP.err ? `Non riesco ${R ? "ad aggiornare" : "a leggere le posizioni"}: ${LP.err.replace(/\.$/, "")}.${R ? ` Quello che vedi è stato letto ${when(R.at)}.` : ""}` : R ? `Letto ${when(R.at)}.` : ""; st.className = "small " + (LP.err ? "bad" : "quiet"); st.hidden = !st.textContent; }
   $("lp-acts").hidden = !addrs.length;
   const say = (t, s) => { hero.classList.remove("facing"); hero.replaceChildren(el("h2", null, t), ...(s ? [el("p", { class: "quiet" }, s)] : [])); };
   drawBank();
   $("lp-shut").hidden = !shut.length; $("lp-shut-n").textContent = `: ${shut.length}`;
   redraw($("lp-shut-list"), shut.map(lpRow));
   if (!addrs.length) { $("lp-who").open = true; list.replaceChildren(); notes.replaceChildren(); return say("Le tue pool LP", "Scrivi qui sotto il wallet con cui fornisci liquidità, anche più di uno."); }
-  if (!R) { if (LP.busy) say("Leggo le tue pool LP…"); else say("Le tue pool LP"); return; }
+  if (!R) { list.replaceChildren(); notes.replaceChildren(); return say(LP.busy ? "Leggo le tue pool LP…" : "Le tue pool LP"); }
   const said = [];
   if (!R.pools.length) { if (LP.busy) say("Leggo le tue pool LP…"); else say("Nessuna posizione di liquidità", R.errs.length ? "Alcune reti non hanno risposto." : "Su Aero, con questo wallet, non ne ho trovate."); }
   else if (!R.T.n) {
@@ -2662,6 +2724,7 @@ function lpRender() {
     if (T.partial && R.done) said.push("Il profitto conta solo le pool con la storia completa; il valore di adesso conta tutte quelle con la spunta.");
   }
   redraw(list, R.pools.filter(x => !x.closed).map(lpRow));
+  for (const [c, at] of R.kept || []) said.push(`${c} non risponde: le pool lì sono quelle lette ${when(at)}.`);
   if (R.errs.length) said.push(`Non ${R.errs.length === 1 ? "risponde" : "rispondono"} ${R.errs.join(", ")}: se hai pool lì, qui mancano.`);
   if (R.noHist.length) said.push(`Non ho letto tutti i movimenti su ${R.noHist.join(", ")}: lì possono mancare depositi e pool già chiuse. Riprovo al prossimo aggiornamento.`);
   if (R.smart) said.push("Un wallet è uno smart contract: le pool che aveva già chiuso non si vedono.");
@@ -2720,7 +2783,7 @@ function lpMore(x, id) {
     if (R.pen > 0) box.append(el("p", { class: "small quiet" }, `Penalità di ritiro anticipato: ${lpTok(R.pen)} AERO, già fuori dalle emissioni pagate.`));
     if (x.approx) box.append(el("p", { class: "small warn" }, `${x.approx === 1 ? "Un movimento ha" : x.approx + " movimenti hanno"} il prezzo stimato: non c'è uno storico per quel momento.`));
   }
-  const np = lpNowPrices(LPJ, P, x.sp, x.rel), lines = [];
+  const np = x.at, lines = [];
   for (const p of x.pos.filter(q => q.basic)) {
     const mine = lpLive(p) ? p.wallet + p.staked : 0n, bits = ["LP" + (LP.res && LP.res.addrs.length > 1 ? " di " + p.a.slice(0, 6) + "…" + p.a.slice(-4) : "")];
     if (mine > 0n) {
@@ -2821,12 +2884,6 @@ $("lp-form").addEventListener("submit", ev => {
   lpRefresh(true);
 });
 $("lp-again").addEventListener("click", () => lpRefresh(true));
-/* the chains are read only while the section is on screen: the first time, then every ten minutes */
-let lpStarted = false;
-function lpMaybe() {
-  if (LP.busy) return;
-  if (!lpStarted || (LP.res && (Date.now() / 1000 - LP.res.at > 10 * 60 || LP.res.addrs.join() !== lpAddrs().join()))) { lpStarted = true; lpRefresh(false); }
-}
 
 /* ---- splits followed without voting them: saved on this device, checked on the pools' hourly history ---- */
 let WATCH = LS.json("alloc-watch") || [];
@@ -2944,6 +3001,7 @@ function drawHow() {
     "Poi impara dai suoi risultati: ogni 3 ore 1.000 varianti dell'algoritmo rifanno tutte le prove finite, e la scelta delle pool si sposta verso quelle che avrebbero incassato di più. Lo fa solo finché, giudicato su prove che non aveva ancora visto, così incassa di più. Che cosa ha imparato si vede qui sopra.",
     `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
     "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
+    "Da una pool con meno di 10.000 voti non si aspetta mai più del doppio di quanto ha pagato nelle ultime 48 ore: se è ferma, non la consiglia. E a uno stake piccolo promette meno: va dove votano in pochi, e lì arriva solo una parte di quello che ci si aspetta. Quanta lo misura sulle prove degli ultimi 30 giorni.",
     "Se hai più stake, li sposta uno alla volta: quello di turno sceglie le sue pool contando anche i voti che gli altri hanno già messo, perché nella stessa pool si toglierebbero incassi a vicenda. Quanto rende così lo misura ogni 3 ore sulle prove, e se smettesse di convenire tornerebbe a una divisione sola.",
     `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
     "In «Opzioni» puoi far calcolare la divisione sull'APR delle ultime ore, come faceva il Radar, con le sue regole. Le prove di questa sezione riguardano solo la previsione nuova.",
@@ -2969,7 +3027,7 @@ async function calls(datas) {
   } catch (e) { last = e; }
   throw last;
 }
-/* the sAERO of an address: number, votes, AERO staked */
+/* the sAERO of an address: number, votes as they weigh now (a stake with an end has fewer and fewer), AERO staked */
 async function readWallet(addr) {
   const n = Number(word((await calls(["0x70a08231" + hex(addr)]))[0], 0));
   if (n > 100) throw new Error(`${n} posizioni sono troppe da leggere qui`);
@@ -3017,7 +3075,7 @@ async function loadMine() {
       /* what the votes weigh when the pay is shared: all of them for a permanent stake, fewer and fewer as its end comes */
       const all = rows.reduce((t, c) => t + c[2], 0), wf = all > 0 ? rows.reduce((t, c) => t + c[2] * (c[8] ?? 1), 0) / all : 1;
       const at = rows.flatMap(c => c[5].map(([i, v]) => ({ k: s.keys[i], n: s.names[i], v: v * (c[8] ?? 1), net: (POSI.chains || {})[c[0]] || "", since: c[6] }))), placed = at.reduce((t, a) => t + a.v, 0);
-      const q = { ...p, raw: p.raw || all, aero: p.aero || p.raw || all, ap: p.raw ? p.raw * wf : placed, wf, placed, at: at.sort((a, b) => b.v - a.v), ends: Math.max(0, ...rows.map(c => c[1])), last: Math.max(0, ...rows.map(c => c[6])),
+      const q = { ...p, raw: p.raw || all, aero: p.aero || p.raw || all, ap: p.raw || placed, wf, placed, at: at.sort((a, b) => b.v - a.v), ends: Math.max(0, ...rows.map(c => c[1])), last: Math.max(0, ...rows.map(c => c[6])),
         r, born: r ? r[0] : 0, since: r && r[9] ? r[9] : null };
       q.segs = segments(rows, (s.l || {})[p.id], s, wf);
       /* files of before 30/12/2026 have no past allocations: then the hours are those since the last move */
@@ -3174,8 +3232,8 @@ $("to-monitor").addEventListener("click", async () => {
 });
 let wide = 0;
 addEventListener("resize", () => { clearTimeout(wide); wide = setTimeout(() => D && tab === "conti" && drawProof(), 200); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(true); if (tab === "lp") lpMaybe(); } });
-timers.push(setInterval(() => { if (!document.hidden) { load(true); if (tab === "lp") lpMaybe(); } }, 120000), setInterval(() => { if (D && !running) age(); }, 30000));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(true); });
+timers.push(setInterval(() => { if (!document.hidden) load(true); }, 120000), setInterval(() => { if (D && !running) age(); }, 30000));
 if ("serviceWorker" in navigator && location.hostname !== "raw.githubusercontent.com") navigator.serviceWorker.register("sw.js").catch(() => {});
 drawRunways();
 load(true);
