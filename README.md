@@ -282,7 +282,9 @@ della pagina su 39 divisioni in corso, il posto è lo stesso o quasi: di solito 
 
 Sul ramo `data`, a ogni giro: `alloc.json` (quello che legge la pagina), `alloclog.json` (le previsioni degli ultimi
 giorni, per confrontare una posizione con quello che ci si aspettava), `stays/` (quanto ha reso a ogni
-posizione ogni pool che ha votato, 35 giorni, e i posti in classifica), `engine.npz` (lo storico del motore, 75 giorni) ed `engine.log`. Se il motore si ferma con un errore, il monitor pubblica lo stesso e la pagina avvisa che i dati sono fermi.
+posizione ogni pool che ha votato, 35 giorni, e i posti in classifica), `last/` (quanto ha incassato ogni posizione in
+ognuna delle ultime 12 ore e in quella in corso, e quanto il voto medio: poco da scaricare, per i widget), `engine.npz`
+(lo storico del motore, 75 giorni) ed `engine.log`. Se il motore si ferma con un errore, il monitor pubblica lo stesso e la pagina avvisa che i dati sono fermi.
 
 Prima di cambiare la divisione, in Python o nella pagina:
 

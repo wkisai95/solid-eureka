@@ -153,7 +153,7 @@ def run(out, now=None, log=print, seed=None):
     write(out / "alloc.json", report)
     write(out / "alloclog.json", forecast_log(st, now))
     try:
-        SY.export(st, state, now, out, log)
+        SY.export(st, state, now, out, log, latest.get("aero_usd"))
     except Exception as e:                      # the page only loses «le volte che ci sei stato»
         log(f"engine: stays not written ({type(e).__name__}: {str(e)[:200]})")
     log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, "
