@@ -15,6 +15,9 @@ KS]]. live is 0 for the forecasts made again on the history before the engine we
 only on the days before it (redo). Then the previous radar at the same moment, when the monitor has it, and the
 correction the page was applying to the estimates at that time.
 
+Next to what the splits earned goes the place that they would have had among the positions of at least 100,000 votes,
+by what a vote made over the same hours (stays.Crowd).
+
 meta["open"]: the forecasts with hours to go, [time, live, size, [correction per KS], [[estimate, [pool, percent, pool,
 percent, ...], parts] per KS]]. parts is where the estimate comes from: the fees of pools with a tokenized stock, the
 fees of the others (each kind has its clock) and the incentives. The pools are numbers of the list meta["past"]["keys"].
@@ -138,19 +141,26 @@ def votes_of(st, at, size, splits):
     return X
 
 
-def follow(st, ft, now):
+def follow(st, ft, now, crowd=None):
     """Every forecast of the last 45 days, checked at every hour and now. Arrays: t, live, age [forecast]; est, the part
     of the estimate due by then, and got [forecast, KS, 48]; mkt, the average vote [forecast, 48]. The first 47 columns
     are the hours after t, NaN when still to come; the last one is `age` hours after it, the moment of this run, or the
-    end of the 47 hours when they are over."""
+    end of the 47 hours when they are over. at: the place among the big positions after 12 hours, after 47 and now
+    [forecast, KS, 3], of: how many they were [forecast, 3], NaN when not known."""
     rows = sorted((r for r in over(st)["rows"] + opened(st) if now - SHOWN <= r[0] and st.col(r[0]) >= 0), key=lambda r: r[0])
     at, n = places(st), len(rows)
     out = {"t": np.array([r[0] for r in rows], dtype=np.int64), "live": np.array([r[1] for r in rows], dtype=int),
-           "est": np.zeros((n, len(KS), W + 1)), "got": np.zeros((n, len(KS), W + 1)), "mkt": np.zeros((n, W + 1))}
+           "est": np.zeros((n, len(KS), W + 1)), "got": np.zeros((n, len(KS), W + 1)), "mkt": np.zeros((n, W + 1)),
+           "size": np.array([r[2] for r in rows], dtype=float), "at": np.full((n, len(KS), 3), np.nan), "of": np.full((n, 3), np.nan)}
     out["age"] = np.minimum(now - out["t"], W * HOUR) / HOUR
     for j, (t, live, size, cal, splits) in enumerate(rows):
         out["got"][j], vote = along(st, t, votes_of(st, at, size, splits), now)
         out["mkt"][j] = vote * size
+        for w, (h, x) in enumerate(((SOON, SOON - 1), (W, W - 1), (out["age"][j], W))):
+            if crowd and h > 0 and not np.isnan(vote[x]):
+                place, many = crowd.places(t, t + int(h * HOUR), out["got"][j][:, x] / size)
+                if many:
+                    out["at"][j, :, w], out["of"][j, w] = place, many
         hours = np.append(np.arange(1, W + 1), out["age"][j])
         gone = ft.gone(st.col(t), (t % HOUR) / HOUR, np.append(0, hours))
         clock = np.stack([gone[0, 1:] / gone[0, W], gone[1, 1:] / gone[1, W], hours / W])
@@ -274,14 +284,18 @@ def correction(st, now, prior=PRIOR):
     return [round(v, 4) for v, n in groups for _ in range(n)]
 
 
-def summary(st, ft, now):
+def summary(st, ft, now, crowd=None):
     """What the page shows: per number of pools and per day, estimated (as shown then), earned, market. p10, p50 and
-    p90 are earned over estimated with today's correction: the range around today's estimate."""
-    cal, checked = correction(st, now), follow(st, ft, now)
+    p90 are earned over estimated with today's correction: the range around today's estimate. at: the place among the
+    big positions, and how many they are."""
+    cal, checked = correction(st, now), follow(st, ft, now, crowd)
     rows = [r for r in st.track if r[0] >= now - SHOWN]
     recent = [r for r in rows if r[0] >= now - RECENT]
     w = stands([r[0] for r in recent])
     mean = lambda x, w=w: float(np.average(x, weights=w))
+    row = {int(t): j for j, t in enumerate(checked["t"])}
+    at, of = (np.array([x[row[r[0]]] for r in rows]) for x in (checked["at"][:, :, 1], checked["of"][:, 1]))
+    new = np.array([r[0] >= now - RECENT for r in rows], dtype=bool)
     by_k = []
     for i, k in enumerate(KS):
         if not recent:
@@ -291,18 +305,27 @@ def summary(st, ft, now):
         e, q = raw * was, quantile(g / np.maximum(raw * cal[i], 1e-9), w, [0.1, 0.5, 0.9])
         by_k.append({"k": k, "est": round(mean(e), 2), "got": round(mean(g), 2), "mkt": round(mean(m), 2),
                      "under": round(mean(g < m), 3), "close": round(mean(np.abs(g / np.maximum(e, 1e-9) - 1) < 0.25), 3),
-                     "p10": round(q[0], 3), "p50": round(q[1], 3), "p90": round(q[2], 3)})
+                     "p10": round(q[0], 3), "p50": round(q[1], 3), "p90": round(q[2], 3), "at": typical(at[new, i], of[new], w)})
     prev = [r for r in recent if r[5] is not None]
     was = stands([r[0] for r in prev])
-    return {"ks": list(KS), "cal": cal, "by_k": by_k, "days": per_day(rows), "n": len(recent),
+    there = [crowd.places(r[0], r[0] + W * HOUR, [r[6] / checked["size"][row[r[0]]]]) for r in prev] if crowd else []
+    there = [(place[0], many) if many else (np.nan, np.nan) for place, many in there]
+    return {"ks": list(KS), "cal": cal, "by_k": by_k, "days": per_day(rows, at, of), "n": len(recent),
             "soon": soon(checked, now), "hours": by_hour(checked, now), "now": running(checked),
             "live": sum(1 for r in recent if r[1]), "open": len(opened(st)),
             "from": min((r[0] for r in recent), default=None), "live_from": st.meta.get("live_from"),
             "due": min((r[0] + W * HOUR for r in opened(st) if r[1]), default=None),
             "old": {"n": len(prev), "est": round(mean([r[5] for r in prev], was), 2), "got": round(mean([r[6] for r in prev], was), 2),
                     "under": round(mean([r[6] < r[2] for r in prev], was), 3),
-                    "close": round(mean([r[5] > 0 and abs(r[6] / r[5] - 1) < 0.25 for r in prev], was), 3)}
+                    "close": round(mean([r[5] > 0 and abs(r[6] / r[5] - 1) < 0.25 for r in prev], was), 3),
+                    "at": typical(*np.array(there).T, was) if there else None}
             if prev else None}
+
+
+def typical(at, of, w):
+    """[place, out of how many], the middle ones of some forecasts, each counting w; None when none is known."""
+    ok = ~np.isnan(at)
+    return [round(quantile(x[ok], np.asarray(w)[ok], [0.5])[0]) for x in (at, of)] if ok.any() else None
 
 
 def quantile(x, w, q):
@@ -313,17 +336,21 @@ def quantile(x, w, q):
     return np.interp(q, (at - at[0]) / max(at[-1] - at[0], 1e-12), x).tolist()
 
 
-def per_day(rows):
-    """[day, any live one, average vote, [estimated per KS], [earned per KS]], the averages of the day's forecasts."""
+def per_day(rows, at, of):
+    """[day, any live one, average vote, [estimated per KS], [earned per KS], [place per KS], out of how many], the
+    averages of the day's forecasts; the last two are not there when the places are not known. at, of: as in follow()."""
     days = {}
-    for r, w in zip(rows, stands([r[0] for r in rows])):
-        days.setdefault(r[0] // DAY * DAY, []).append((r, w))
+    for j, (r, w) in enumerate(zip(rows, stands([r[0] for r in rows]))):
+        days.setdefault(r[0] // DAY * DAY, []).append((r, w, j))
     out = []
     for d, day in sorted(days.items()):
-        rs, w = [r for r, _ in day], [w for _, w in day]
+        rs, w, j = ([x[i] for x in day] for i in range(3))
         est, got = np.array([r[3] for r in rs]) * np.array([r[7] for r in rs]), np.array([r[4] for r in rs])
         out.append([d, int(any(r[1] for r in rs)), round(float(np.average([r[2] for r in rs], weights=w)), 1),
                     *(np.average(x, 0, w).round(1).tolist() for x in (est, got))])
+        here = [typical(at[j, i], of[j], w) for i in range(len(KS))]
+        if all(here):
+            out[-1] += [[x[0] for x in here], here[0][1]]
     return out
 
 
@@ -334,10 +361,12 @@ def soon(ck, now):
     h = SOON - 1
     ok = ~np.isnan(ck["mkt"][:, h])
     est, got, mkt, t, live = ck["est"][ok, :, h], ck["got"][ok, :, h], ck["mkt"][ok, h], ck["t"][ok], ck["live"][ok]
+    at, of = ck["at"][ok, :, 0], ck["of"][ok, 0]
     new, waiting = t >= now - RECENT, ck["t"][~ok & (ck["live"] > 0)]
     mean = lambda x, w=stands(t[new]): np.average(x[new], 0, w).tolist()
-    by_k = [{"k": k, "est": round(e, 2), "got": round(g, 2), "mkt": round(mean(mkt), 2), "under": round(u, 3)}
-            for k, e, g, u in zip(KS, mean(est), mean(got), mean(got < mkt[:, None]))] if new.any() else []
+    by_k = [{"k": k, "est": round(e, 2), "got": round(g, 2), "mkt": round(mean(mkt), 2), "under": round(u, 3),
+              "at": typical(at[new, i], of[new], stands(t[new]))}
+             for i, (k, e, g, u) in enumerate(zip(KS, mean(est), mean(got), mean(got < mkt[:, None])))] if new.any() else []
     ended = ~np.isnan(ck["mkt"][:, W - 1])
     under, w = (ck["got"] < ck["mkt"][:, None])[ended], stands(ck["t"][ended])
     for i, r in enumerate(by_k):
@@ -345,7 +374,7 @@ def soon(ck, now):
         r["then"] = [round(float(w[x].sum())) for x in (a, a & b, ~a, ~a & b)]
     ones = [1.0] * len(KS)
     return {"hours": SOON, "by_k": by_k, "n": int(new.sum()), "live": int(live[new].sum()),
-            "days": per_day([[int(a), int(b), m, e, g, None, None, ones] for a, b, m, e, g in zip(t, live, mkt, est, got)]),
+            "days": per_day([[int(a), int(b), m, e, g, None, None, ones] for a, b, m, e, g in zip(t, live, mkt, est, got)], at, of),
             "due": int(waiting.min()) + SOON * HOUR if len(waiting) else None}
 
 
@@ -360,10 +389,12 @@ def by_hour(ck, now):
 
 def running(ck):
     """The live forecasts with hours to go, as they stand now, the newest first: [time, hours gone, [part of the
-    estimate due so far per KS], [earned so far per KS], average vote so far]."""
+    estimate due so far per KS], [earned so far per KS], average vote so far, [place per KS], out of how many], without
+    the last two when the places are not known."""
     on, brief = (ck["live"] > 0) & (ck["age"] > 0) & (ck["age"] < W), lambda x: float(f"{x:.3g}")
     return [[int(ck["t"][j]), round(float(ck["age"][j]), 1), [brief(x) for x in ck["est"][j, :, W]],
-             [brief(x) for x in ck["got"][j, :, W]], brief(ck["mkt"][j, W])] for j in np.flatnonzero(on)[::-1]]
+             [brief(x) for x in ck["got"][j, :, W]], brief(ck["mkt"][j, W])]
+            + ([ck["at"][j, :, 2].astype(int).tolist(), int(ck["of"][j, 2])] if ck["of"][j, 2] > 0 else []) for j in np.flatnonzero(on)[::-1]]
 
 
 def reliability(st, now, share, days=14):

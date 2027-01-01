@@ -34,7 +34,7 @@ def main():
     html = (ROOT / "site" / "index.html").read_text()
     code = "\n".join(re.search(rf"^{h}.*?^}}\n", html, re.S | re.M).group(0) for h in
                      (r"function segments\(", r"function hoursOf\(", r"let MKT = null;\nfunction market\(", r"function inLast\("))
-    code = "const yearly = (d, s, a) => d / s * YEAR / (a * D.aero_usd) * 100;\n" + code
+    code = "const yearly = (d, s, a) => d / s * YEAR / (a * D.aero_usd) * 100, aDay = () => null;\n" + code
     Path("/tmp/hours.js").write_text(RUN.replace("CODE", code))
     rows = json.loads(subprocess.run(["node", "/tmp/hours.js", sys.argv[1]], capture_output=True, text=True, check=True).stdout)
     for name, a, b in (("last 24 hours", 2, 3), ("three days ago", 4, 5)):

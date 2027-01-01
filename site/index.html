@@ -74,7 +74,8 @@ a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items
 .tab > .wrap { width: 100%; }
 .stack { display: grid; gap: 14px; min-width: 0; }
 .stack.far { gap: 34px; }
-.two { display: grid; gap: 30px; }
+.two, .pair { display: grid; gap: 14px; } .two .rest { margin-top: 16px; }
+.prose p { margin-bottom: 14px; }
 .panel { border-radius: 6px; padding: 16px; display: grid; gap: 14px; min-width: 0; }
 .banner { background: var(--mine); color: var(--on-mine); padding: 10px 0; }
 
@@ -86,19 +87,22 @@ a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items
 .nav button[aria-current] { background: var(--mine); color: var(--on-mine); font-weight: 600; }
 .nav button:focus-visible { outline: 3px solid var(--others); outline-offset: -4px; }
 
-/* a position on one line: its number, then for each period a small stripe, the APR and the place in the ranking */
-.runways { display: grid; }
+/* a position: its number, then for each period a small stripe and the APR; under them, one line each, the dollars a day, how
+   many times the average vote and the place in the ranking */
+.runways { display: grid; --no: 78px; --gap: 12px; }
 .runway { display: grid; gap: 14px; padding: 13px 0 12px; border-top: 1px solid var(--seam); } .runways h2 { margin-bottom: 11px; } .runways > p { border-top: 1px solid var(--seam); padding-top: 10px; }
-.mark { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 78px repeat(3, minmax(0, 1fr)); gap: 0 12px; border-radius: 4px; }
+.mark { all: unset; cursor: pointer; border-radius: 4px; }
+.mark, .total { box-sizing: border-box; width: 100%; display: grid; grid-template-columns: var(--no) repeat(3, minmax(0, 1fr)); gap: 0 var(--gap); }
 .mark:focus-visible { outline: 3px solid var(--others); outline-offset: 4px; }
-.mark .no { display: grid; align-content: start; justify-items: start; gap: 9px; } .mark .no b { font-size: 34px; line-height: 1; font-weight: 800; font-stretch: 64%; font-variant-numeric: lining-nums; } .mark .no.long b { font-size: 26px; line-height: 34px; } .mark .no small { font-size: 13px; color: var(--worn); margin-top: 8px; }
+.mark .no { display: grid; align-content: start; justify-items: start; gap: 9px; } .mark .no b { font-size: 34px; line-height: 1; font-weight: 800; font-stretch: 64%; font-variant-numeric: lining-nums; } .mark .no.long b { font-size: 26px; line-height: 34px; }
+.mark .k, .total .k { font-size: 13px; line-height: 1.35; color: var(--worn); } .mark .k, .mark .v { padding-top: 5px; align-self: baseline; } .mark .v { font-size: 16px; line-height: 1.3; font-weight: 700; font-stretch: 84%; } .mark .v small, .total .v small { font-size: 12px; font-weight: 400; color: var(--worn); }
+.total { border-top: 1px solid var(--seam); padding: 9px 0 10px; } .total .v { display: grid; font-size: 19px; line-height: 1.15; font-weight: 700; font-stretch: 74%; } .total .v small { font-stretch: 94%; line-height: 1.4; }
 .sign { display: grid; place-items: center; width: 34px; height: 22px; background: var(--mine); color: var(--on-mine); border-radius: 3px; }
 .sign svg { width: 13px; height: 13px; transition: transform .2s; }
 [aria-expanded="true"] .sign svg { transform: rotate(180deg); }
 .win { display: grid; grid-template-rows: 26px auto; align-content: start; min-width: 0; line-height: 1.25; } .win .idle { grid-column: 1 / -1; }
 .win i { align-self: end; width: 100%; max-width: 74px; height: max(2px, calc(var(--h) * 26px)); background: repeating-linear-gradient(90deg, var(--paint) 0 17.5%, transparent 17.5% 27.5%); }
 .win > b { font-size: 23px; line-height: 1; font-weight: 800; font-stretch: 66%; padding: 6px 0 3px; } .win small { font-size: 13px; color: var(--worn); white-space: nowrap; }
-.win .at { display: grid; margin-top: 7px; } .win .at b { font-size: 16px; line-height: 1.2; font-weight: 700; font-stretch: 84%; } .win .at small { font-size: 12px; }
 .mark .idle { grid-column: 2 / -1; align-self: center; color: var(--worn); }
 .old { display: grid; gap: 16px; border-left: 3px solid var(--mine); padding-left: 12px; }
 .tick span small { display: block; font-size: 13px; line-height: 1.4; color: var(--ink2); }
@@ -133,8 +137,8 @@ button.lamps > span:last-child { padding-right: 6px; font-weight: 600; }
 
 /* stay or move */
 .duel { display: grid; gap: 9px; }
-.duel > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) 62px; gap: 10px; align-items: center; font-size: 14px; }
-.duel b { text-align: right; font-size: 17px; }
+.duel > div { display: grid; grid-template-columns: 78px minmax(0, 1fr) 84px; gap: 10px; align-items: center; font-size: 14px; line-height: 1.3; }
+.duel > div > span:last-child { text-align: right; } .duel b { font-size: 17px; } .duel small { display: block; font-size: 12px; color: var(--worn); white-space: nowrap; }
 .track { position: relative; height: 22px; }
 .track i { position: absolute; inset: 0 auto 0 0; background: var(--c); }
 .track s { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--paint); box-shadow: 0 0 0 1.5px var(--tar); }
@@ -173,6 +177,8 @@ button.lamps > span:last-child { padding-right: 6px; font-weight: 600; }
 .cols .bar u { position: absolute; left: -2px; right: -2px; height: 3px; margin-bottom: -1px; background: var(--others); box-shadow: 0 0 0 1.5px var(--tar); }
 .seg { display: flex; } .seg button { background: none; border: 1px solid var(--seam); color: var(--worn); padding: 5px 11px; min-height: 36px; font-size: 13px; } .seg button:first-child { border-radius: 4px 0 0 4px; border-right: 0; } .seg button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
 .seg button[aria-pressed="true"] { background: var(--paint); border-color: var(--paint); color: #1e2225; font-weight: 600; }
+td small { display: block; font-size: 12px; line-height: 1.35; font-weight: 400; color: var(--ink2); }
+table.facts th[scope="row"] { text-align: left; padding-left: 0; } table.facts th, table.facts td { vertical-align: baseline; } table.facts tbody th { border-top: 1px solid var(--joint); } table.facts td:first-child { border: 0; }
 table.tight { font-size: 13px; } table.tight td { padding: 6px 0 6px 10px; } table.tight td:first-child { white-space: nowrap; padding-left: 0; }
 tr.tap { cursor: pointer; } tr.tap .link { padding: 0; font-size: inherit; color: inherit; text-decoration-color: var(--ink2); } tr.run td { border-top: 0; padding-top: 3px; padding-bottom: 3px; color: var(--ink2); } tr.run td:first-child { padding-left: 14px; }
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; font-size: 14px; max-width: 560px; } .kv dt { color: var(--ink2); } .kv dd { text-align: right; }
@@ -241,18 +247,27 @@ textarea { background: var(--slab); border: 1px solid var(--joint); border-radiu
 footer { display: grid; gap: 8px; }
 .toast { position: fixed; left: 16px; right: 16px; bottom: calc(var(--nav) + env(safe-area-inset-bottom, 0px) + 12px); margin: 0 auto; max-width: 460px; background: var(--paint); color: #1e2225; border-radius: 4px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; z-index: 5; box-shadow: 0 3px 16px rgb(0 0 0 / .35); }
 .toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
+/* from 600 px, as on the inner screen of a folding phone, what is one under the other goes side by side */
+@media (min-width: 600px) {
+  :root { --nav: 54px; --col: 28px; }
+  .nav > div { max-width: none; } .nav button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 9px; font-size: 15px; } .nav svg { width: 21px; height: 21px; }
+  .two, .pair, .pool.open .more, .lp.open .more, .facing { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--col); align-items: start; }
+  .two .share { grid-area: 1 / 2 / span 2; } .two .rest { grid-area: 2 / 1; } .two { grid-template-rows: auto 1fr; }
+  .pair > .stack { grid-area: 1 / 1 / span 2; } .pair > .note { grid-area: 2 / 2; } .pair > .all { grid-area: 3 / 1 / auto / -1; } .pair { grid-template-rows: auto 1fr; }
+  .runways:not(.many) { max-width: 600px; }
+  .runways.many, .list, #lp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--col); align-items: start; grid-auto-flow: dense; } #lp-list { display: grid; } .facing { align-items: center; }
+  .runways.many > h2 { align-self: center; margin: 0; } .runways.many > .total { border: 0; } .runways.many > p, .runway.open, .pool.open, .lp.open { grid-column: 1 / -1; }
+  .runway.open .hours { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--col); align-items: start; } .runway.open .hours > * { grid-column: 1; margin-bottom: 26px; } .runway.open .hours > .hourly { grid-area: 1 / 2 / span 8; }
+  .prose { columns: 2; column-gap: var(--col); } .prose p { break-inside: avoid; }
+}
 @media (min-width: 900px) {
-  :root { --nav: 58px; --pad: 24px; }
+  :root { --nav: 58px; --pad: 24px; --col: 48px; }
   body { padding-bottom: 60px; display: flex; flex-direction: column; } .top { order: 0; } .banner { order: 1; } .nav { order: 2; } main { order: 3; }
   .nav { position: static; border-top: 0; border-bottom: 1px solid var(--seam); } .nav > div { max-width: 1080px; padding: 0 var(--pad); grid-template-columns: repeat(4, 150px); }
-  .nav button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 9px; font-size: 15px; } .nav svg { width: 20px; height: 20px; }
   .toast { bottom: 20px; }
-  .runways { width: 100%; max-width: 560px; margin: 0 auto; }
-  .two { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 34px 48px; align-items: start; }
   .lamps i { width: 14px; }
-  .narrow { max-width: 760px; }
 }
-@media (max-width: 360px) { .mark { grid-template-columns: 68px repeat(3, minmax(0, 1fr)); gap: 0 10px; } .howmany { gap: 4px; } .howmany .v { font-size: 11px; } .lamps, button.lamps { grid-template-columns: 47px repeat(24, minmax(0, 1fr)) 42px; } button.lamps { font-size: 12.5px; } button.lamps > span:first-child { padding-left: 5px; } }
+@media (max-width: 360px), (min-width: 600px) and (max-width: 719px) { .runways { --no: 68px; --gap: 10px; } .howmany { gap: 4px; } .howmany .v { font-size: 11px; } .lamps, button.lamps { grid-template-columns: 47px repeat(24, minmax(0, 1fr)) 42px; } button.lamps { font-size: 12.5px; } button.lamps > span:first-child { padding-left: 5px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -274,7 +289,7 @@ footer { display: grid; gap: 8px; }
       </form>
     </div></div>
     <div class="wrap two" id="next" hidden>
-      <div class="stack">
+      <div class="stack choice">
         <h2>Prossime 47 ore</h2>
         <div class="tar panel">
           <h3 id="say"></h3>
@@ -304,6 +319,8 @@ footer { display: grid; gap: 8px; }
             <label class="tick" style="justify-self:start"><input type="checkbox" id="blue"> Solo pool bluechip: ETH, BTC e stablecoin principali</label>
           </div></details>
         </div>
+      </div>
+      <div class="stack share">
         <p class="small quiet" id="split-note" hidden></p>
         <div class="split nums" id="column"></div>
         <details class="each" id="out-box" hidden><summary id="out-n"></summary><div class="who" id="out" style="padding-top:6px"></div></details>
@@ -314,7 +331,7 @@ footer { display: grid; gap: 8px; }
           <a class="btn" href="https://app.aero.xyz" target="_blank" rel="noopener">Apri Aero</a>
         </div>
       </div>
-      <div class="stack far">
+      <div class="stack far rest">
         <div class="tar panel">
           <h3 id="hm-t">Quante pool usare al massimo</h3>
           <div class="howmany nums" id="howmany" role="group" aria-labelledby="hm-t"></div>
@@ -363,7 +380,7 @@ footer { display: grid; gap: 8px; }
   </section>
 
   <section class="tab" id="t-pool" aria-label="Tutte le pool" hidden>
-    <div class="wrap stack narrow" style="padding-top:20px">
+    <div class="wrap stack" style="padding-top:20px">
       <h2>Tutte le pool</h2>
       <div class="bar-in">
         <input type="search" id="q" aria-label="Cerca una pool" placeholder="Token, rete o tipo">
@@ -384,18 +401,21 @@ footer { display: grid; gap: 8px; }
   </section>
 
   <section class="tab" id="t-conti" aria-label="Quanto ci prende" hidden>
-    <div class="wrap stack narrow" id="proof" style="padding-top:20px">
-      <h2>Quanto ci prende</h2>
-      <p id="proof-text"></p>
-      <div class="scroll"><table id="proof-t"></table></div>
-      <p class="small" id="proof-w" hidden></p>
+    <div class="wrap pair" id="proof" style="padding-top:20px">
+      <div class="stack">
+        <h2>Quanto ci prende</h2>
+        <p id="proof-text"></p>
+        <div class="scroll"><table class="facts" id="proof-t"></table></div>
+        <p class="small" id="proof-w" hidden></p>
+      </div>
       <div class="tar panel">
         <div class="whose" style="align-items:center;row-gap:8px"><h3 id="proof-ct"></h3><div class="seg" id="proof-h" role="group" aria-label="Quando controlla"></div></div>
         <div class="legend"><span><i class="k-bar"></i>incassato</span><span><i class="k-tick"></i>stimato</span><span><i class="k-line"></i>voto medio di Aero</span></div>
         <div class="chart" id="proof-c"></div>
       </div>
+      <div class="all">
       <details class="fold" id="proof-now" hidden><summary><span>Le allocazioni in verifica<span class="quiet" id="proof-nn"></span></span></summary><div>
-        <p class="small quiet">Una per ogni raccolta di dati, e a ogni raccolta si ricontrollano tutte: quanto dovevano aver preso finora e quanto hanno preso. Tocca una riga per vederle una per una.</p>
+        <p class="small quiet">Una per ogni raccolta di dati, e a ogni raccolta si ricontrollano tutte: quanto hanno preso finora, quante volte il voto medio e che posto avrebbero tra gli stakes sopra 100 mila nelle stesse ore. Tocca una riga per vederle una per una.</p>
         <div class="scroll"><table class="tight" id="proof-nt"></table></div>
       </div></details>
       <details class="fold" id="learn" hidden><summary>Che cosa ha imparato dalle prove</summary><div>
@@ -410,10 +430,11 @@ footer { display: grid; gap: 8px; }
         <p class="small" id="when-b"></p>
         <p class="small" id="when-c"></p>
       </div></details>
-      <p class="small quiet" id="proof-n"></p>
+      </div>
+      <p class="small quiet note" id="proof-n"></p>
     </div>
-    <div class="wrap narrow stack far">
-      <div class="stack"><h2>Come calcola</h2><div id="how" class="stack"></div></div>
+    <div class="wrap stack far">
+      <div class="stack"><h2>Come calcola</h2><div id="how" class="prose"></div></div>
       <footer class="small quiet">
         <span>Gli altri dati raccolti, con le tabelle complete: <button type="button" class="link small" id="to-monitor">apri il Monitor</button></span>
         <span>Stime dai dati pubblici della chain. Non è una consulenza finanziaria.</span>
@@ -873,6 +894,7 @@ let openPos = null, dayOpen = null, hourOpen = null, editing = false, reading = 
 const FD = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }), FH = fmt({ hour: "2-digit", hourCycle: "h23" }), FW = fmt({ weekday: "short", day: "numeric" });
 const dayKey = t => FD.format(new Date(t * 1000)), hourOf = t => +FH.format(new Date(t * 1000)) % 24;
 const yearly = (dollars, secs, aero) => D && D.aero_usd > 0 && aero > 0 && secs > 600 ? dollars / secs * YEAR / (aero * D.aero_usd) * 100 : null;
+const aDay = (dollars, secs) => secs > 600 ? dollars / secs * 86400 : null, ratio = (a, b) => a != null && b > 0 ? nf(2, 2).format(a / b) + "×" : null;
 const pctA = a => a == null ? "–" : pct(a, a < 9.95 ? 1 : 0), pct1 = a => a == null ? "–" : pct(a, a < 99.95 ? 1 : 0);
 const since = t => { const k = dayKey(t), now = Date.now() / 1000; return (k === dayKey(now) ? "oggi" : k === dayKey(now - 86400) ? "ieri" : FW.format(new Date(t * 1000))) + " alle " + clock(t); };
 
@@ -924,17 +946,17 @@ function market() {
   for (const k in HIST.p) { const [a, r, v] = HIST.p[k]; for (let j = 0; j < v.length; j++) if (a + j < HIST.n) { paid[a + j] += r[j] || 0; votes[a + j] += v[j] || 0; } }
   return MKT = { for: HIST.generated, per: paid.map((x, i) => votes[i] ? x / votes[i] : 0) };
 }
-/* the last n hours of a position: dollars, seconds they were made in, yearly rate; and the average vote's */
+/* the last n hours of a position: dollars, in all and a day, yearly rate; and the average vote's rate */
 function inLast(p, n) {
   const r = p.r;
   if (!p.hours) {
     const w = r && n === 24 ? [r[2], r[3]] : r && n === 168 ? [r[4], r[5]] : null;
-    return w && w[1] > 0 ? { usd: w[0], apr: yearly(w[0], w[1], p.aero), avg: null } : { usd: null, apr: null, avg: null };
+    return w && w[1] > 0 ? { usd: w[0], day: aDay(w[0], w[1]), apr: yearly(w[0], w[1], p.aero), avg: null } : { usd: null, day: null, apr: null, avg: null };
   }
   const now = HIST.generated, a = Math.max(now - n * H, p.born), M = market().per;
   let usd = 0, m = 0;
   p.hours.forEach((h, i) => { const f = Math.max(0, h.end - Math.max(h.t, a)) / (h.end - h.t); usd += h.usd * f; m += M[i] * f; });
-  return { usd, apr: yearly(usd, now - a, p.aero), avg: yearly(m, now - a, 1) };
+  return { usd, day: aDay(usd, now - a), apr: yearly(usd, now - a, p.aero), avg: yearly(m, now - a, 1) };
 }
 
 function drawRunways() {
@@ -946,20 +968,35 @@ function drawRunways() {
   if (!addr) return say("Quanto rendono davvero i tuoi sAERO", "Scrivi l'indirizzo del wallet: compare l'APR effettivo di ogni posizione. L'indirizzo resta su questo dispositivo.");
   if (!has) return meErr ? say("Non riesco a leggere i tuoi sAERO", meErr) : say("Leggo i tuoi sAERO…");
   if (!ME.pos.length) return say("Questo wallet non ha sAERO", "Prova con un altro indirizzo.");
-  redraw(box, [el("h2", { style: "font-size:17px;font-stretch:94%;font-weight:600" }, ME.pos.length > 1 ? "APR effettivo dei tuoi stakes" : "APR effettivo dei tuoi sAERO"), ...ME.pos.map(runway),
-    ME.pos.some(p => p.rank && p.placed) && el("p", { class: "small quiet" }, "Il posto è tra gli stakes con almeno 10 mila sAERO, per quanto ha reso ogni voto." + (ME.pos.some(p => p.placed && p.placed < 10000) ? " Per uno più piccolo è il posto che avrebbe." : ""))].filter(Boolean));
+  const ranked = ME.pos.filter(p => p.rank && p.placed), least = ranked.length ? ranked[0].rank.least[big(ranked[0].rank)] : 0, small = ranked.filter(p => p.placed < least);
+  box.classList.toggle("many", ME.pos.length > 1);
+  redraw(box, [el("h2", { style: "font-size:17px;font-stretch:94%;font-weight:600" }, ME.pos.length > 1 ? "APR effettivo dei tuoi stakes" : "APR effettivo dei tuoi sAERO"), total(), ...ME.pos.map(runway),
+    ranked.length && el("p", { class: "small quiet" }, `Il posto è tra gli stakes con almeno ${int(least / 1000)} mila sAERO, per quanto ha reso ogni voto.` + (small.length ? ` ${small.length === ME.pos.length ? "Il tuo è più piccolo" : small.map(p => "#" + p.id).join(", ") + (small.length > 1 ? " sono più piccoli" : " è più piccolo")}: è il posto che ${small.length > 1 ? "avrebbero" : "avrebbe"}.` : ""))].filter(Boolean));
 }
+/* what all of them together make a day */
+function total() {
+  if (ME.pos.length < 2) return null;
+  const days = WINS.map(([n]) => ME.pos.map(p => inLast(p, n).day));
+  return days.every(l => l.every(v => v == null)) ? null : el("div", { class: "total" }, el("span", { class: "k" }, "In tutto, al giorno"),
+    ...WINS.map(([, label], i) => el("span", { class: "v" }, usd(days[i].reduce((t, v) => t + (v || 0), 0)), el("small", null, label))));
+}
+/* the ranking shown next to the APR: the one of the biggest positions */
+const big = R => R.least.length - 1;
 const standing = (p, g, w) => { const n = p.rank && p.rank.at[g][w]; return n == null ? null : int(n) + "ª"; };
 function runway(p) {
-  const w = WINS.map(([n, label]) => ({ n, label, ...inLast(p, n) })), idle = !p.placed && !w.some(x => x.apr > 0), top = Math.max(...w.map(x => x.apr || 0), 1e-9), isOpen = openPos === p.id, id = "h-" + p.id;
-  const cell = x => { const k = p.rank ? p.rank.hours.indexOf(x.n) : -1, at = k < 0 ? null : standing(p, 0, k);
-    return el("span", { class: "win", style: `--h:${((x.apr || 0) / top).toFixed(4)}` }, el("i"), el("b", null, pct1(x.apr)), el("small", null, x.label), at && el("span", { class: "at" }, el("b", null, at), el("small", null, `su ${int(p.rank.groups[0][k][0])}`))); };
-  const box = el("article", { class: "runway" },
+  const w = WINS.map(([n, label]) => {
+    const k = p.rank ? p.rank.hours.indexOf(n) : -1, g = k < 0 ? 0 : big(p.rank), x = inLast(p, n);
+    return { label, ...x, times: ratio(x.apr, x.avg), at: k < 0 ? null : standing(p, g, k), of: k < 0 ? 0 : p.rank.groups[g][k][0] };
+  }), idle = !p.placed && !w.some(x => x.apr > 0), top = Math.max(...w.map(x => x.apr || 0), 1e-9), isOpen = openPos === p.id, id = "h-" + p.id;
+  const line = (name, f) => w.some(x => f(x) != null) ? [el("span", { class: "k" }, name), ...w.map(x => el("span", { class: "v" }, ...[].concat(f(x) ?? "–")))] : [];
+  const box = el("article", { class: "runway" + (isOpen ? " open" : "") },
     el("button", { type: "button", class: "mark", "aria-expanded": String(isOpen), "aria-controls": id,
-      "aria-label": `Stake ${p.id}. ` + (idle ? "Non vota nessuna pool. " : w.map(x => { const k = p.rank ? p.rank.hours.indexOf(x.n) : -1, at = k < 0 ? null : standing(p, 0, k); return `${x.label}: APR ${pct1(x.apr)}${at ? `, ${at} in classifica` : ""}. `; }).join("")) + (isOpen ? "Chiudi i dettagli" : "Apri i dettagli ora per ora"),
+      "aria-label": `Stake ${p.id}. ` + (idle ? "Non vota nessuna pool. " : w.map(x => `${x.label}: APR ${pct1(x.apr)}, ${usd(x.day)} al giorno${x.times ? `, ${x.times} il voto medio` : ""}${x.at ? `, ${x.at} su ${int(x.of)} in classifica` : ""}. `).join("")) + (isOpen ? "Chiudi i dettagli" : "Apri i dettagli ora per ora"),
       onclick: () => { openPos = isOpen ? null : p.id; dayOpen = hourOpen = null; drawRunways(); } },
-      el("span", { class: "no" + (String(p.id).length > 4 ? " long" : "") }, el("b", null, String(p.id)), el("span", { class: "sign" }, chevron()), !idle && p.rank && el("small", null, "Classifica")),
-      ...(idle ? [el("span", { class: "idle" }, "Non vota nessuna pool: non sta rendendo.")] : w.map(cell))));
+      el("span", { class: "no" + (String(p.id).length > 4 ? " long" : "") }, el("b", null, String(p.id)), el("span", { class: "sign" }, chevron())),
+      ...(idle ? [el("span", { class: "idle" }, "Non vota nessuna pool: non sta rendendo.")] : [
+        ...w.map(x => el("span", { class: "win", style: `--h:${((x.apr || 0) / top).toFixed(4)}` }, el("i"), el("b", null, pct1(x.apr)), el("small", null, x.label))),
+        ...line("Al giorno", x => x.day == null ? null : usd(x.day)), ...line("Voto medio", x => x.times), ...line("Posto", x => x.at && [x.at + " ", el("small", null, `su\u00a0${int(x.of)}`)])])));
   if (isOpen) box.append(details(p, id));
   return box;
 }
@@ -982,8 +1019,8 @@ function ranking(p) {
   const line = (t, f) => el("tr", null, el("td", null, t), ...R.hours.map((_, w) => el("td", null, f(w))));
   return el("div", { class: "stack", style: "gap:6px" }, el("h3", null, "In classifica"), el("div", { class: "scroll" }, el("table", null,
     el("thead", null, el("tr", null, el("th", { scope: "col" }), ...R.hours.map(n => el("th", { scope: "col" }, WINS.find(x => x[0] === n)[1])))),
-    ...R.least.map((least, g) => el("tbody", null, el("tr", null, el("th", { scope: "colgroup", colspan: 1 + R.hours.length, style: "text-align:left;padding-top:10px" }, `Stakes sopra ${int(least / 1000)} mila sAERO` + (p.placed < least ? ": è il posto che avresti" : ""))),
-      line("Posto", w => el("b", null, standing(p, g, w) ? `${standing(p, g, w)} su ${int(R.groups[g][w][0])}` : "–")),
+    ...R.least.map((least, g) => [least, g]).reverse().map(([least, g]) => el("tbody", null, el("tr", null, el("th", { scope: "colgroup", colspan: 1 + R.hours.length, style: "text-align:left;padding-top:10px" }, `Stakes sopra ${int(least / 1000)} mila sAERO` + (p.placed < least ? ": è il posto che avresti" : ""))),
+      line("Posto", w => el("b", null, standing(p, g, w) || "–")), line("Su quanti", w => int(R.groups[g][w][0])),
       line("Ne batte", w => R.at[g][w] == null ? "–" : pct(Math.max(0, R.groups[g][w][0] - R.at[g][w]) / R.groups[g][w][0] * 100)),
       line("APR di chi sta a metà", w => v(R.groups[g][w][1])), line("Il primo 10% parte da", w => v(R.groups[g][w][2])))))),
     el("p", { class: "small quiet" }, "Conta quanto ha reso ogni voto allocato. Chi vota da meno di metà del periodo non c'è."));
@@ -1012,7 +1049,7 @@ function details(p, id) {
   /* the hours, one by one */
   const day = days.find(d => d.k === dayOpen), list = (day ? day.list : hs.slice(-25)).slice().reverse(), [u, a] = day ? total(day.list) : [inLast(p, 24).usd, inLast(p, 24).apr];
   const top = Math.max(...list.map(apr), 1e-9), two = h => String(h).padStart(2, "0");
-  box.append(el("div", { class: "stack", style: "gap:8px" }, el("h3", null, `${day ? dayOf(day.t)[0].toUpperCase() + dayOf(day.t).slice(1) : "Ultime 24 ore"}: ${usd(u)}, APR ${pctA(a)}`),
+  box.append(el("div", { class: "stack hourly", style: "gap:8px" }, el("h3", null, `${day ? dayOf(day.t)[0].toUpperCase() + dayOf(day.t).slice(1) : "Ultime 24 ore"}: ${usd(u)}, APR ${pctA(a)}`),
     el("div", { class: "key" }, el("span", { style: "display:inline-block;width:3px;height:14px;background:var(--others)" }), "il voto medio di Aero nella stessa ora"),
     el("div", null, ...list.flatMap(h => [el("button", { type: "button", class: "hour", "aria-expanded": String(hourOpen === h.t), onclick: () => { hourOpen = hourOpen === h.t ? null : h.t; drawRunways(); } }, el("span", null, `${two(hourOf(h.t))}–${two(hourOf(h.t + H))}`),
       el("span", { class: "hbar" }, el("i", { style: `width:${(apr(h) / top * 100).toFixed(1)}%` }), avg.get(h.t) <= top && el("u", { style: `left:${(avg.get(h.t) / top * 100).toFixed(1)}%` })),
@@ -1066,8 +1103,8 @@ function drawNext() {
   const s = sol[O.pools], b = band(), avg = D.market.next * s.size, c = chosen(), now = Date.now() / 1000;
   const placed = Object.keys(own()).length > 0, stay = c.length && placed ? staying() : null, a = apr(s.usd, s.size);
   const lo = b ? s.usd * b.p10 : null, hi = b ? s.usd * b.p90 : null, top = Math.max(hi || 0, s.usd, stay || 0, avg, 1);
-  const bar = (label, v, color, range) => el("div", null, el("span", null, label), el("span", { class: "track" }, el("i", { style: `--c:${color};width:${(v / top * 100).toFixed(1)}%` }),
-    range && el("s", { style: `left:${(lo / top * 100).toFixed(1)}%;width:${((hi - lo) / top * 100).toFixed(1)}%` })), el("b", null, usd(v)));
+  const bar = (label, v, color, range) => el("div", null, el("span", null, label, v !== avg && el("small", null, `${ratio(v, avg) || "–"} il medio`)), el("span", { class: "track" }, el("i", { style: `--c:${color};width:${(v / top * 100).toFixed(1)}%` }),
+    range && el("s", { style: `left:${(lo / top * 100).toFixed(1)}%;width:${((hi - lo) / top * 100).toFixed(1)}%` })), el("span", null, el("b", null, usd(v)), el("small", null, `${usd(v / D.hours * 24)} al giorno`)));
   $("duel").replaceChildren(...[stay != null && bar("Restando", stay, "var(--paint)"), s.rows.length && bar(stay != null ? "Spostando" : "Votando così", s.usd, "var(--mine)", !!b), bar("Voto medio", avg, "var(--others)")].filter(Boolean));
   let say = "", why = "";
   const range = `${stay != null ? "Spostando" : "Così"} ${a ? `renderebbe ${ilP(pct(a))} l'anno` : "farebbe " + usd(s.usd)}${b ? `; di solito finisce tra ${int(lo)} e ${usd(hi)}, la riga sottile` : ""}.`;
@@ -1210,12 +1247,22 @@ function figure(p, x, r) {
 }
 /* one bar per hour, or per three hours; the blue line is the average vote of Aero. A bar cut at the top goes on */
 function barsChart(p, bars, span) {
-  const W = matchMedia("(min-width: 900px)").matches ? 505 : 340, HH = 136, L = 34, B = 18, n = bars.length, bw = (W - L) / n, mean = bars.reduce((t, b) => t + b.apr, 0) / n, peak = Math.max(...bars.map(b => b.apr));
+  const wrap = el("div", { class: "chart" });
+  fitted(wrap, W => barsIn(wrap, p, bars, span, W));
+  return wrap;
+}
+/* draws in a box again every time its width changes: at first, and when a folding phone opens or closes */
+function fitted(box, draw) {
+  let last = 0;
+  new ResizeObserver(() => { const w = Math.round(box.clientWidth); if (w > 0 && Math.abs(w - last) > 2) { last = w; draw(Math.max(w, 260)); } }).observe(box);
+}
+function barsIn(wrap, p, bars, span, W) {
+  const HH = 136, L = 34, B = 18, n = bars.length, bw = (W - L) / n, mean = bars.reduce((t, b) => t + b.apr, 0) / n, peak = Math.max(...bars.map(b => b.apr));
   const usual = Math.max(...bars.map(b => Math.max(b.avg, b.due || 0)));
   let top = Math.max(usual * 1.1, Math.min(peak, span === 12 ? usual * 4 : mean * 4));
   const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2500].find(s => top / s <= 3.2) || 10000;
   top = Math.ceil(top / step - 0.05) * step;
-  const y = v => HH - B - Math.min(v, top) / top * (HH - B - 8), wrap = el("div", { class: "chart" });
+  const y = v => HH - B - Math.min(v, top) / top * (HH - B - 8);
   const g = sv("svg", { viewBox: `0 0 ${W} ${HH}`, role: "img", "aria-label": `APR in ${p.n} ${span === 168 ? "ogni tre ore negli ultimi 7 giorni" : `ora per ora nelle ultime ${span} ore`}, contro ${span === 12 ? "l'atteso e " : ""}il voto medio di Aero` });
   const txt = (x, yy, a, s) => { const e = sv("text", { x, y: yy, "text-anchor": a, "font-size": 11.5, fill: "var(--worn)" }); e.textContent = s; g.append(e); };
   for (let v = 0; v <= top + 1e-9; v += step) { g.append(sv("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--seam)" })); txt(L - 5, y(v) + 4, "end", pct(v)); }
@@ -1232,29 +1279,27 @@ function barsChart(p, bars, span) {
   g.append(sv("path", { d: line, fill: "none", stroke: "var(--tar)", "stroke-width": 5 }), sv("path", { d: line, fill: "none", stroke: "var(--others)", "stroke-width": 2.2 }));
   const hoped = bars.map((b, i) => b.due == null ? "" : `M${(L + i * bw + 1.5).toFixed(1)},${y(b.due).toFixed(1)}h${(bw - 3).toFixed(1)}`).join("");
   if (hoped) g.append(sv("path", { d: hoped, fill: "none", stroke: "var(--tar)", "stroke-width": 7 }), sv("path", { d: hoped, fill: "none", stroke: "var(--mine)", "stroke-width": 3.4 }));
-  wrap.append(g);
+  wrap.replaceChildren(g);
   if (bars.some(b => b.apr > top * 1.02)) wrap.append(el("p", { class: "small quiet" }, `Le barre tagliate in cima vanno oltre, fino al ${pct(peak)}.`));
   hover(wrap, g, n, i => [hoursText(bars[i]), [`APR ${pctA(bars[i].apr)}, ${bars[i].due == null ? "" : `atteso ${pctA(bars[i].due)}, `}voto medio ${pctA(bars[i].avg)}`, `ha pagato ${usd(bars[i].paid)} a ${votesText(bars[i].votes)}${bars[i].votes >= 1e6 ? " di" : ""} voti`]], L / W);
-  return wrap;
 }
 
 /* what is known of a pool */
 function detail(p, id, r) {
-  const box = el("div", { class: "more", id }), s = sol[O.pools], x = r ? r.x : Math.round(mySize() / 10), list = [], add = (k, v) => list.push([k, v]);
-  box.append(figure(p, x, r));
+  const side = el("div", { class: "stack" }), box = el("div", { class: "more", id }, figure(p, r ? r.x : Math.round(mySize() / 10), r), side), s = sol[O.pools], x = r ? r.x : Math.round(mySize() / 10), list = [], add = (k, v) => list.push([k, v]);
   /* why what is expected is not what it made lately */
   if (HIST) {
     const o = rivals(p, own()), c = fix(s.rows.length || 1), day = wouldRate(p.k, x, 24), exp = apr(ALLOC.earned(p.p, o, x) * c, x) || 0, usual = apr(ALLOC.earned(p.l, o, x) * c, x) || 0;
-    if (day.apr > day.avg * 1.5 && exp < day.apr * 0.9) box.append(el("p", { class: "small" }, `Nelle ultime 24 ore ha reso ${times(day.apr / day.avg)} il voto medio di Aero. Quando una pool rende così tanto, in due giorni quasi tutto l'eccesso sparisce: il picco finisce e arrivano altri voti.`));
-    else if (OLD) {} else if (exp > (day.apr || 0) * 1.1 && p.i > p.p * 0.3) box.append(el("p", { class: "small" }, "La stima è più alta delle ultime 24 ore perché ci sono incentivi già in programma."));
-    else if (exp > (day.apr || 0) * 1.1 && usual > exp) box.append(el("p", { class: "small" }, `La stima è più alta delle ultime 24 ore perché nelle ultime settimane rendeva di più, in media ${ilP(pctA(usual))}: in genere una pool così risale un po'.`));
+    if (day.apr > day.avg * 1.5 && exp < day.apr * 0.9) side.append(el("p", { class: "small" }, `Nelle ultime 24 ore ha reso ${times(day.apr / day.avg)} il voto medio di Aero. Quando una pool rende così tanto, in due giorni quasi tutto l'eccesso sparisce: il picco finisce e arrivano altri voti.`));
+    else if (OLD) {} else if (exp > (day.apr || 0) * 1.1 && p.i > p.p * 0.3) side.append(el("p", { class: "small" }, "La stima è più alta delle ultime 24 ore perché ci sono incentivi già in programma."));
+    else if (exp > (day.apr || 0) * 1.1 && usual > exp) side.append(el("p", { class: "small" }, `La stima è più alta delle ultime 24 ore perché nelle ultime settimane rendeva di più, in media ${ilP(pctA(usual))}: in genere una pool così risale un po'.`));
   }
   if (p.hr && !OLD) {
     const [lift, more] = p.hr, pts = Math.round(Math.abs(lift - 1) * 100), by = pts > 1 ? pts : 0, up = lift > 1, few = more < 6;
-    box.append(el("p", { class: "small" }, `${more ? `Ha superato l'atteso ${few ? "solo " : ""}in ${more === 1 ? "una" : more} delle ultime 12 ore` : "Nelle ultime 12 ore non ha mai superato l'atteso"}${by && few === up ? `, ma l'ultima è andata ${up ? "bene" : "male"}` : ""}: ${by ? `la previsione ${up ? "sale" : "scende"} ${dellP(pct(by))}` : "la previsione resta com'era"}.`));
+    side.append(el("p", { class: "small" }, `${more ? `Ha superato l'atteso ${few ? "solo " : ""}in ${more === 1 ? "una" : more} delle ultime 12 ore` : "Nelle ultime 12 ore non ha mai superato l'atteso"}${by && few === up ? `, ma l'ultima è andata ${up ? "bene" : "male"}` : ""}: ${by ? `la previsione ${up ? "sale" : "scende"} ${dellP(pct(by))}` : "la previsione resta com'era"}.`));
   }
   const seen = visitsTable(p.k);
-  if (seen) box.append(seen);
+  if (seen) side.append(seen);
   if (r) { add("Voti da mettere", int(r.x)); add("La tua parte della pool", pct(r.x / (r.o + r.x) * 100, 1)); }
   add("Voti nella pool", votesText(held(p)));
   add("Entrati o usciti in 24 ore", p.dv[1] ? signed(p.dv[1], votesText) : "nessuno");
@@ -1264,15 +1309,15 @@ function detail(p, id, r) {
   if (!OLD && Math.abs((p.u || 1) - 1) >= 0.015) add("Nella scelta conta, per quello che ha imparato dalle prove", `${p.u > 1 ? "+" : "−"}${pct(Math.abs(p.u - 1) * 100)}`);
   if (p.q) add("Voti del protocollo", pct(p.q * 100));
   if (p.a != null) add("AERO alle LP per ogni $ di fee", nf(2, 2).format(p.a) + "\u00a0$" + (p.m ? ", al tetto" : ""));
-  box.append(rows2({ class: "kv" }, list));
+  side.append(rows2({ class: "kv" }, list));
   const w = whyOut(p), acts = el("div", { class: "acts" });
   if (!w && id !== "p-" + p.k) acts.append(el("button", { type: "button", class: "btn", onclick: () => exclude(p) }, "Escludi questa pool"));
   else if (O.keys.includes(p.k)) acts.append(el("button", { type: "button", class: "btn", onclick: () => include(p) }, "Riprendila"));
   if (!r && !w && s.rows.length) {
     const o = rivals(p, own()), edge = worth(p) * o / (o + 1) ** 2;
-    box.append(el("p", { class: "small quiet" }, edge <= s.last ? "Non è nella divisione perché un voto qui rende meno dell'ultimo voto messo nelle altre." : "Non è nella divisione perché le pool scelte, tutte insieme, rendono di più entro i tuoi limiti."));
-  } else if (w && !O.keys.includes(p.k)) box.append(el("p", { class: "small quiet" }, `Fuori dalla divisione: ${w}.`));
-  if (acts.childNodes.length) box.append(acts);
+    side.append(el("p", { class: "small quiet" }, edge <= s.last ? "Non è nella divisione perché un voto qui rende meno dell'ultimo voto messo nelle altre." : "Non è nella divisione perché le pool scelte, tutte insieme, rendono di più entro i tuoi limiti."));
+  } else if (w && !O.keys.includes(p.k)) side.append(el("p", { class: "small quiet" }, `Fuori dalla divisione: ${w}.`));
+  if (acts.childNodes.length) side.append(acts);
   return box;
 }
 function hover(wrap, svg, n, text, l = 0) {                // l: the part of the width taken by the scale on the left
@@ -1297,9 +1342,12 @@ function drawProof() {
   $("proof").hidden = !b;
   if (!b) return;
   $("proof-text").textContent = `A ogni raccolta di dati segna l'allocazione che consiglia e quanto si aspetta. Poi la segue per ${D.hours} ore: a ogni raccolta la confronta con quello che quei voti hanno incassato davvero. Ultimi 30 giorni, ${int(D.size)} voti, ${O.pools === 1 ? "una pool" : "fino a " + O.pools + " pool"}.`;
-  const row = (n, x, m) => el("tr", null, el("td", { style: "white-space:nowrap" }, n), el("td", null, usd(x.est)), el("td", null, el("b", null, usd(x.got))), el("td", null, usd(m)), el("td", null, pct(x.under * 100)));
-  $("proof-t").replaceChildren(el("thead", null, el("tr", null, ...["", "Stimato", "Incassato", "Voto medio", "Volte sotto il medio"].map(x => el("th", { scope: "col" }, x)))),
-    el("tbody", null, ...[q && row(`Dopo ${H12} ore`, q, q.mkt), row(`Dopo ${D.hours} ore`, b, b.mkt), T.old && row(`Radar, ${D.hours} ore`, T.old, b.mkt)].filter(Boolean)));
+  /* a column for each check. The place: the typical one that the split would have had among the big positions, over the same hours */
+  const checks = [q && { ...q, t: `Dopo ${H12}\u00a0ore`, h: H12 }, { ...b, t: `Dopo ${D.hours}\u00a0ore`, h: D.hours }, T.old && { ...T.old, t: `Radar, ${D.hours}\u00a0ore`, h: D.hours, mkt: b.mkt }].filter(Boolean);
+  const row = (n, f, strong) => el("tr", null, el("th", { scope: "row" }, n), ...checks.map(c => el("td", null, strong ? el("b", null, f(c)) : f(c))));
+  $("proof-t").replaceChildren(el("thead", null, el("tr", null, el("td"), ...checks.map(c => el("th", { scope: "col" }, c.t)))),
+    el("tbody", null, row("Stimato", c => usd(c.est)), row("Incassato", c => usd(c.got), true), row("Al giorno", c => usd(c.got / c.h * 24), true), row("Voto medio", c => usd(c.mkt)), row("Rispetto al voto medio", c => ratio(c.got, c.mkt) || "–", true),
+      checks.some(c => c.at) && row("Posto sopra 100 mila", c => c.at ? el("span", null, el("b", null, int(c.at[0]) + "ª"), el("small", null, `su ${int(c.at[1])}`)) : "–"), row("Volte sotto il voto medio", c => pct(c.under * 100))));
   /* what the first hours say of the end, in cases: they are few */
   const [low, bad, high, worse] = q && q.then || [0, 0, 0, 0];
   $("proof-w").hidden = low < 10 || high < 10;
@@ -1308,13 +1356,13 @@ function drawProof() {
   const views = [hrs && ["h", "Ogni ora"], q && ["s", `${H12} ore`], (hrs || q) && ["e", `${D.hours} ore`]].filter(Boolean), v = views.some(x => x[0] === view) ? view : "e";
   $("proof-ct").textContent = v === "h" ? "Ora per ora, in media" : `Giorno per giorno, dopo ${v === "s" ? H12 : D.hours} ore`;
   $("proof-h").replaceChildren(...views.map(([k, t]) => el("button", { type: "button", "aria-pressed": String(v === k), onclick: () => { view = k; drawProof(); $("proof-h").querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); } }, t)));
-  if (v === "h") chart($("proof-c"), hrs.mkt.map((m, h) => ({ mkt: m, est: hrs.est[i][h], got: hrs.got[i][h], title: `Dopo ${h ? h + 1 + " ore" : "un'ora"}`, mark: (h + 1) % 12 ? "" : h === 11 ? "12 ore" : String(h + 1) })), "Dollari incassati e stimati a ogni ora dalla previsione, in media, contro il voto medio di Aero");
-  else chart($("proof-c"), (v === "s" ? T.soon : T).days.slice(-34).map((d, j) => ({ mkt: d[2], est: d[3][i], got: d[4][i], title: `${dayOf(d[0] + 43200)}${d[1] ? "" : ", prova sullo storico"}`, mark: j % 7 ? "" : shortDay(d[0] + 43200) })), "Dollari incassati e stimati giorno per giorno, contro il voto medio di Aero");
+  if (v === "h") chart($("proof-c"), hrs.mkt.map((m, h) => ({ mkt: m, est: hrs.est[i][h], got: hrs.got[i][h], h: h + 1, title: `Dopo ${h ? h + 1 + " ore" : "un'ora"}`, mark: (h + 1) % 12 ? "" : h === 11 ? "12 ore" : String(h + 1) })), "Dollari incassati e stimati a ogni ora dalla previsione, in media, contro il voto medio di Aero");
+  else chart($("proof-c"), (v === "s" ? T.soon : T).days.slice(-34).map((d, j) => ({ mkt: d[2], est: d[3][i], got: d[4][i], h: v === "s" ? H12 : D.hours, at: d[5] && [d[5][i], d[6]], title: `${dayOf(d[0] + 43200)}${d[1] ? "" : ", prova sullo storico"}`, mark: j % 7 ? "" : shortDay(d[0] + 43200) })), "Dollari incassati e stimati giorno per giorno, contro il voto medio di Aero");
   drawRunning(T.now || [], i);
   drawLearn(); drawWhen();
   const closed = (t, h) => t.live ? `${h} ore ${t.live === 1 ? "una già controllata" : t.live + " già controllate"}` : `${h} ore la prima si chiude ${when(t.due || lf + h * H)}`;
   $("proof-n").textContent = (lf ? `Fino al ${shortDay(lf)} sono prove rifatte con il calcolo di adesso, una ogni 3 ore, con i soli dati dei giorni prima. Da allora sono allocazioni vere: ${q ? `a ${closed(T.soon, H12)}, ` : ""}a ${closed(T, D.hours)}. ` : "") +
-    `A ${D.hours} ore le stime entro il 25% del reale sono state ${ilP(pct(b.close * 100))}${T.old ? `, col radar di prima ${ilP(pct(T.old.close * 100))}` : ""}.`;
+    `A ${D.hours} ore le stime entro il 25% del reale sono state ${ilP(pct(b.close * 100))}${T.old ? `, col radar di prima ${ilP(pct(T.old.close * 100))}` : ""}.` + (b.at ? " Il posto è quello che la divisione avrebbe avuto nelle stesse ore tra gli stakes con almeno 100 mila voti: metà delle volte è andata meglio, metà peggio." : "");
 }
 /* the live ones with hours to go, one per run: three hours in a row, the runs under the one that is open. In the
    averages a run counts for the time until the next one, as in engine/track.py */
@@ -1322,23 +1370,25 @@ let runsOpen = null;
 function drawRunning(now, i) {
   $("proof-now").hidden = !now.length;
   $("proof-nn").textContent = `: ${int(now.length)}`;
-  const at = fmt({ month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }), groups = new Map();
-  now.forEach(([t, h, e, g, m], j) => {
+  const at = fmt({ month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }), groups = new Map(), ranked = now.some(r => r[5]);
+  now.forEach(([t, h, e, g, m, places, of], j) => {
     const [day, hour] = at.format(new Date(t * 1000)).split(", "), k = day + "-" + Math.floor(hour / 3) * 3;
     if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push({ t, w: Math.min(3 * H, j ? now[j - 1][0] - t : now.length > 1 ? t - now[1][0] : H), v: [h, e[i], g[i], m] });
+    groups.get(k).push({ t, w: Math.min(3 * H, j ? now[j - 1][0] - t : now.length > 1 ? t - now[1][0] : H), v: [h, e[i], g[i], m, places ? places[i] : null, of] });
   });
-  const mean = rs => [0, 1, 2, 3].map(q => rs.reduce((x, r) => x + r.w * r.v[q], 0) / rs.reduce((x, r) => x + r.w, 0));
-  const cells = ([h, e, g, m]) => [el("td", null, nf(1, 1).format(h)), el("td", null, usd(e)), el("td", null, el("b", null, usd(g))), el("td", null, usd(m))], body = [];
-  if (now.length > 1) body.push(el("tr", null, el("td", null, el("b", null, "In media")), ...cells(mean([...groups.values()].flat()))));
+  const mean = rs => [0, 1, 2, 3, 4, 5].map(q => { const on = rs.filter(r => r.v[q] != null); return on.length ? on.reduce((x, r) => x + r.w * r.v[q], 0) / on.reduce((x, r) => x + r.w, 0) : null; });
+  const hoursOn = h => el("small", null, `${nf(1, 1).format(h)} ore`), body = [];
+  const cells = ([h, e, g, m, place, of]) => [el("td", null, el("b", null, usd(g)), el("small", null, `attesi ${usd(e)}`)), el("td", null, h >= 1 ? usd(g / h * 24) : "–"), el("td", null, ratio(g, m) || "–"),
+    ranked && el("td", null, place == null ? "–" : int(place) + "ª", place != null && el("small", null, `su ${int(of)}`))];
+  if (now.length > 1) { const all = mean([...groups.values()].flat()); body.push(el("tr", null, el("td", null, el("b", null, "In media"), hoursOn(all[0])), ...cells(all))); }
   for (const [k, rs] of groups) {
-    if (rs.length === 1) { body.push(el("tr", null, el("td", null, when(rs[0].t)), ...cells(rs[0].v))); continue; }
-    const day = when(rs[0].t).split(" alle ")[0], hour = +k.split("-")[1], name = `${day.includes(" ") ? shortDay(rs[0].t) : day} ${hour}–${hour + 3}`, open = runsOpen === k;
+    if (rs.length === 1) { body.push(el("tr", null, el("td", null, when(rs[0].t), hoursOn(rs[0].v[0])), ...cells(rs[0].v))); continue; }
+    const day = when(rs[0].t).split(" alle ")[0], hour = +k.split("-")[1], name = `${day.includes(" ") ? shortDay(rs[0].t) : day} ${hour}–${hour + 3}`, open = runsOpen === k, all = mean(rs);
     const flip = () => { runsOpen = open ? null : k; drawRunning(now, i); $("proof-nt").querySelector(`[data-k="${k}"]`).focus({ preventScroll: true }); };
-    body.push(el("tr", { class: "tap", onclick: flip }, el("td", null, el("button", { type: "button", class: "link", "data-k": k, "aria-expanded": String(open), "aria-label": `${name}, ${rs.length} allocazioni` }, name), el("span", { class: "quiet" }, ` (${rs.length})`)), ...cells(mean(rs))));
-    if (open) body.push(...rs.map(r => el("tr", { class: "run" }, el("td", null, clock(r.t)), ...cells(r.v))));
+    body.push(el("tr", { class: "tap", onclick: flip }, el("td", null, el("button", { type: "button", class: "link", "data-k": k, "aria-expanded": String(open), "aria-label": `${name}, ${rs.length} allocazioni` }, name), el("span", { class: "quiet" }, ` (${rs.length})`), hoursOn(all[0])), ...cells(all)));
+    if (open) body.push(...rs.map(r => el("tr", { class: "run" }, el("td", null, clock(r.t), hoursOn(r.v[0])), ...cells(r.v))));
   }
-  $("proof-nt").replaceChildren(el("thead", null, el("tr", null, ...["Quando", "Ore", "Attesi", "Incassati", "Voto medio"].map(x => el("th", { scope: "col" }, x)))), el("tbody", null, ...body));
+  $("proof-nt").replaceChildren(el("thead", null, el("tr", null, ...["Quando", "Incassati", "Al giorno", "Voto medio", ranked && "Posto"].filter(Boolean).map(x => el("th", { scope: "col" }, x)))), el("tbody", null, ...body));
 }
 /* what the results of the trials have changed in the forecast (engine/learn.py). Each lever: above zero, below zero */
 const LEVERS = {
@@ -1390,11 +1440,11 @@ function drawLearn() {
   $("learn-c").textContent = !L.on ? "Per ora correggersi così non avrebbe fatto incassare di più, quindi sceglie con i calcoli di partenza." :
     moved.length ? `Adesso, rispetto ai calcoli di partenza, nella scelta ${moved.map(([k, z]) => LEVERS[k][z > 0 ? 0 : 1]).join("; ")}.` : "Per ora le correzioni sono piccole.";
 }
-/* rows: { mkt, est, got, title, mark }, a mark under the ones that have it */
+/* rows: { mkt, est, got, h, at, title, mark }: h hours, at the place and out of how many, a mark under the ones that have it */
 function chart(box, rows, label) {
   box.replaceChildren();
   if (!rows.length) return;
-  const W = Math.max(300, Math.round(box.clientWidth || 340)), HH = 190, L = 38, B = 20, n = rows.length;
+  const W = Math.max(260, Math.round(box.clientWidth || 340)), HH = innerWidth < 600 ? 190 : 240, L = 38, B = 20, n = rows.length;
   const max = Math.max(...rows.map(d => Math.max(d.est, d.got, d.mkt))), step = [25, 50, 100, 200, 250, 500, 1000, 2000].find(s => max / s <= 4) || 5000, top = Math.ceil(max / step) * step;
   const y = v => HH - B - v / top * (HH - B - 8), bw = (W - L) / n, g = sv("svg", { viewBox: `0 0 ${W} ${HH}`, role: "img", "aria-label": label });
   const txt = (x, yy, a, s) => { const e = sv("text", { x, y: yy, "text-anchor": a, "font-size": 12, fill: "var(--worn)" }); e.textContent = s; g.append(e); };
@@ -1413,10 +1463,11 @@ function chart(box, rows, label) {
   g.append(area); box.append(tip);
   const move = ev => {
     const b = g.getBoundingClientRect(), k = b.width / W, j = Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - b.left) / k - L) / bw))), d = rows[j];
-    tip.replaceChildren(el("div", null, d.title), el("div", null, el("b", null, usd(d.got)), " incassato"), el("div", null, el("b", null, usd(d.est)), " stimato"), el("div", null, el("b", null, usd(d.mkt)), " voto medio"));
+    tip.replaceChildren(el("div", null, d.title), el("div", null, el("b", null, usd(d.got)), ` incassato, ${usd(d.got / d.h * 24)} al giorno`), el("div", null, el("b", null, usd(d.est)), " stimato"),
+      el("div", null, el("b", null, ratio(d.got, d.mkt) || "–"), ` il voto medio, che ha preso ${usd(d.mkt)}`), ...(d.at ? [el("div", null, el("b", null, int(d.at[0]) + "ª"), ` su ${int(d.at[1])} sopra 100 mila`)] : []));
     tip.hidden = false;
     tip.style.left = Math.max(0, Math.min(b.width - tip.offsetWidth, (L + (j + 0.5) * bw) * k - tip.offsetWidth / 2)) + "px";
-    tip.style.top = "0px";
+    tip.style.top = -tip.offsetHeight - 4 + "px";
   };
   area.addEventListener("pointermove", move); area.addEventListener("pointerdown", move);
   g.addEventListener("pointerleave", () => { tip.hidden = true; });
@@ -2452,7 +2503,7 @@ function lpRender() {
   $("lp-again").textContent = LP.busy ? "Leggo…" : "Aggiorna";
   if (!LP.busy) { st.textContent = LP.err ? "Non riesco a leggere le posizioni: " + LP.err : R ? `Letto ${when(R.at)}.` : ""; st.className = "small " + (LP.err ? "bad" : "quiet"); st.hidden = !st.textContent; }
   $("lp-acts").hidden = !addrs.length;
-  const say = (t, s) => { hero.replaceChildren(el("h2", null, t), ...(s ? [el("p", { class: "quiet" }, s)] : [])); };
+  const say = (t, s) => { hero.classList.remove("facing"); hero.replaceChildren(el("h2", null, t), ...(s ? [el("p", { class: "quiet" }, s)] : [])); };
   drawBank();
   if (!addrs.length) { $("lp-who").open = true; list.replaceChildren(); notes.replaceChildren(); return say("Le tue pool LP", "Scrivi qui sotto il wallet con cui fornisci liquidità, anche più di uno."); }
   if (!R) { if (LP.busy) say("Leggo le tue pool LP…"); else say("Le tue pool LP"); return; }
@@ -2469,7 +2520,7 @@ function lpRender() {
         el("div", { class: "zero nums" }, ...[...parts, ["Profitto", T.net, true]].map(([k, v, last]) => el("div", null, el("span", null, last ? el("b", null, k) : k),
           el("span", { class: "axis", style: `--z:${z.toFixed(1)}%`, "aria-hidden": "true" }, el("i", { style: `--l:${(z + Math.min(0, v) / span * 100).toFixed(1)}%;--w:${(Math.abs(v) / span * 100).toFixed(1)}%;--c:${last ? "var(--mine)" : v < 0 ? "var(--down)" : "var(--up)"}` })), el("b", null, lpSigned(v))))));
     }
-    hero.replaceChildren(...kids);
+    hero.replaceChildren(...kids); hero.classList.toggle("facing", kids.length > 1);
     if (T.partial && R.done) said.push("Il profitto conta solo le pool con la storia completa; il valore di adesso le conta tutte.");
   }
   redraw(list, R.pools.map(lpRow));
@@ -2489,7 +2540,7 @@ function lpRow(x) {
     : P.basic ? [live.some(p => p.staked > 0n) ? (live.some(p => p.wallet > 0n) ? "in parte nel gauge" : "nel gauge") : "nel wallet", "var(--up)"]
     : [cl.length > 1 ? `${inR} su ${cl.length} in range` : inR ? "in range" : "fuori range", inR === cl.length ? "var(--up)" : inR ? "var(--mine)" : "var(--down)"];
   const won = x.priced && x.histOk ? el("span", { class: "won " + lpInk(R.net) }, lpSigned(R.net), el("small", null, lpPct(R.roi))) : el("span", { class: "won" }, x.priced ? usd(R.value) : "–", el("small", { class: "quiet" }, x.priced ? "valore" : "senza prezzo"));
-  const row = el("div", { class: "lp" }, el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { lpOpened = isOpen ? null : key; lpRender(); } },
+  const row = el("div", { class: "lp" + (isOpen ? " open" : "") }, el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { lpOpened = isOpen ? null : key; lpRender(); } },
     el("span", { class: "nm" }, `${P.s0}/${P.s1}`, el("small", null, `${lpName(P.cid)}, ${lpKind(P)}${P.nogauge ? ", senza gauge" : ""}`), el("small", null, el("span", { class: "state", style: `--c:${state[1]}` }, state[0]),
       x.priced && live.length ? `, vale ${usd(R.value)}` : "", x.priced && x.histOk && R.feeNow + R.emNow > 0.5 ? `, ${usd(R.feeNow + R.emNow)} da incassare` : "")), won,
     ...cl.slice(0, 3).map(p => lpRail(P, p, x.sp))));
@@ -2696,7 +2747,7 @@ function drawList() {
   $("all-note").textContent = tot ? `Quanto rende un voto, in un anno: «adesso» al ritmo delle ultime ore, «attesa» nelle prossime ${D.hours}. Il voto medio di Aero: ${mean()}.` : `Nessuna pool per «${q}». Prova con un solo token.`;
   redraw($("list"), rows.map(p => {
     const out = whyOut(p), isOpen = openRow === p.k, id = "l-" + p.k;
-    const row = el("div", { class: "pool" + (out ? " off" : "") });
+    const row = el("div", { class: "pool" + (out ? " off" : "") + (isOpen ? " open" : "") });
     row.append(el("button", { type: "button", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { openRow = isOpen ? null : p.k; drawList(); } },
       el("span", { class: "nm" }, p.n, inS[p.k] ? el("span", { class: "in" }, `${inS[p.k]}%`) : null, el("small", null, `${place(p)}, ${votesText(p.v)}${p.v >= 1e6 ? " di" : ""} voti${out ? ", " + out : ""}`)),
       el("span", { class: "n" }, rate(p.f, p.v), el("small", null, "adesso")), el("span", { class: "n" }, el("b", null, rate(p.p, p.v)), el("small", null, "attesa"))));

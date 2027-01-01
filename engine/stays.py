@@ -6,11 +6,13 @@ changes how many votes are there goes on with the same stay. The monitor keeps e
 hour, what the pool paid times the position's part of its votes; the hours of a day are then set to add up to what the
 monitor credited to the position in that day, run by run (monitor/earnings.py).
 
-Then the ranking of all the positions by what each of their allocated votes earned in the last 24 hours and in the last
-168: the monitor's hours and days, and for the day the seven days start in the hours found here.
+Then the ranking of all the positions by what each of their allocated votes earned in the last 24, 48 and 168 hours: the
+monitor's hours and days, and where these do not say enough (the 48 hours, the day the seven days start in) the hours
+found here. Written in out/stays/N.json, N the thousands of the position's number: the page shows, next to a pool about
+to be voted, what it paid the times before, and under a position's APR its place.
 
-Written in out/stays/N.json, N the thousands of the position's number: the page shows, next to a pool about to be
-voted, what it paid the times before, and under a position's APR its place.
+Crowd is the same ranking for any stretch of the last weeks: the place a split that was only suggested would have had
+among the real positions over the same hours (track.py).
 """
 import bisect
 import json
@@ -26,7 +28,8 @@ LEAST = 100             # votes: smaller positions are left out
 SINK = "0x2e67fe7bd6843e2d0095f5d02c60a7cd29a26902"      # a deallocation passes through it: nobody votes it
 SLACK = (0.6, 1.6)      # how far a day may be moved to match the monitor's total
 GROUPS = (10_000, 100_000)      # the rankings: positions with at least this many allocated sAERO
-WINDOWS = (24, 168)     # hours
+WINDOWS = (24, 48, 168) # hours
+KNOWN = 35 * DAY        # how long the monitor keeps every allocation: before that, only the last one
 SAME = 1e-4             # two positions that earned the same within this share have the same place
 
 
@@ -65,9 +68,10 @@ def decay(state):
 
 def stays(st, state, now):
     """({position: [[pool, from, to (0: still there), votes, USD, first second counted], ...]}, oldest first,
-    {position: the part of the day in which the last 168 hours begin, in earnings, that falls inside them})."""
+    {position: the part of the day in which the last 168 hours begin, in earnings, that falls inside them},
+    {position: USD of the last 48 hours})."""
     pay, votes_in, c1 = st.F + st.I, st.V, st.col(now)
-    start, late = now - WINDOWS[-1] * HOUR, {}
+    start, two, late, newer = now - WINDOWS[-1] * HOUR, now - WINDOWS[1] * HOUR, {}, {}
     credited, fading, out = (state.get("earnings") or {}).get("p") or {}, decay(state), {}
     for tid, chains in allocations(state).items():
         if max((sum(a.values()) for ev in chains.values() for _, a in ev), default=0) < LEAST:
@@ -91,7 +95,7 @@ def stays(st, state, now):
                 d = t // DAY
                 for x in np.unique(d):
                     days[int(x)] = days.get(int(x), 0.0) + float(usd[d == x].sum())
-                found.append([k, a, z, v, usd, d, lo, z == now and k in open_now])
+                found.append([k, a, z, v, usd, d, lo, z == now and k in open_now, usd * np.clip((end - two) / (end - t), 0, 1) if z > two else None])
                 if d[0] <= start // DAY <= d[-1]:
                     x = d == start // DAY
                     first += float(usd[x].sum())
@@ -101,9 +105,11 @@ def stays(st, state, now):
         # the monitor's total of each full day, against the one found here
         real = {int(x) // DAY: u for x, u in ((credited.get(tid) or {}).get("d") or {}).items()}
         fix = {x: min(SLACK[1], max(SLACK[0], real[x] / u)) for x, u in days.items() if u > 0 and real.get(x)}
-        rows = []
-        for k, a, z, v, usd, d, lo, live in sorted(found, key=lambda r: (r[1], r[0])):
-            got = float((usd * np.array([fix.get(int(x), 1.0) for x in d])).sum())
+        rows, recent = [], 0.0
+        for k, a, z, v, usd, d, lo, live, new in sorted(found, key=lambda r: (r[1], r[0])):
+            right = np.array([fix.get(int(x), 1.0) for x in d])
+            got = float((usd * right).sum())
+            recent += 0.0 if new is None else float((new * right).sum())
             last = next((r for r in reversed(rows) if r[0] == k), None)
             if last and last[2] == a:                          # the votes changed, the pool did not
                 span = z - last[5]
@@ -111,19 +117,20 @@ def stays(st, state, now):
                 last[2], last[4], last[6] = z, last[4] + got, live
             else:
                 rows.append([k, a, z, v, got, lo, live])
+        newer[tid] = recent
         if rows:
             out[tid] = [[k, a, 0 if live else z, round(v), round(got, 2), lo] for k, a, z, v, got, lo, live in rows]
-    return out, late
+    return out, late, newer
 
 
-def ranking(state, late, now):
+def ranking(state, late, two, now):
     """({position: [[place in each window], ...] per group}, [[[positions, half way, first tenth], ...] per window] per
     group). The place is by what an allocated sAERO earned per second, 1 the best, the same for who earned the same; a
     position smaller than the group gets the one it would have, and None is for who has been earning, or allocated, for
     less than half the window. The two amounts are what the position half way down and the last of the first tenth
     earned, in USD a year per sAERO."""
     from monitor import earnings as E
-    book, alloc, last = state.get("earnings") or {}, {}, {}
+    book, alloc, last = state.get("earnings") or {}, {}, {}        # two, late: what stays() found
     for cs in (state.get("chains") or {}).values():
         for tid, t in (cs.get("tokens") or {}).items():
             alloc[tid] = alloc.get(tid, 0.0) + sum((t.get("a") or {}).values())
@@ -140,6 +147,8 @@ def ranking(state, late, now):
                 usd = sum(v * (late.get(tid, 1 - start % DAY / DAY) if int(k) // DAY == d0 else 1)
                           for k, v in p["d"].items() if int(k) // DAY >= d0)
                 secs = now - max(start, int(p["s"]))
+            elif n == WINDOWS[1]:
+                usd, secs = two.get(tid, 0.0), now - max(now - n * HOUR, int(p["s"]))
             else:
                 usd, secs = E.windows(p, now, h0)[n]
             if secs >= n * HOUR / 2:
@@ -157,12 +166,76 @@ def ranking(state, late, now):
     return places, groups
 
 
+class Crowd:
+    """The positions of at least `least` votes, hour by hour in the last weeks: what they made, how many votes they had
+    and for how long, added up from the start, so that any stretch is the difference of two moments."""
+
+    def __init__(self, st, state, now, least=GROUPS[-1]):
+        chains = {tid: ch for tid, ch in allocations(state).items() if max((sum(a.values()) for ev in ch.values() for _, a in ev), default=0) >= least}
+        self.least, self.t0, self.now = least, st.t0, int(now)
+        self.start = max(st.t0, self.now - KNOWN)
+        n, c1, fading = len(chains), st.col(now), decay(state)
+        pay, votes_in = st.F[:, :c1 + 1] + st.I[:, :c1 + 1], st.V[:, :c1 + 1]
+        gone = (int(now) % HOUR) / HOUR
+        if gone:                                # the hour in progress as if it went on like this to its end, as in track.hourly
+            pay[:, c1] += st.F[:, c1] * (1 / gone - 1)
+        usd, held, on = (np.zeros((n, c1 + 2)) for _ in range(3))
+        self.born = np.full(n, float(now))
+        for j, (tid, ch) in enumerate(chains.items()):
+            for events in ch.values():
+                there = np.zeros(c1 + 1)
+                for m, (t, votes) in enumerate(events):
+                    end, mine = events[m + 1][0] if m + 1 < len(events) else now, sum(votes.values())
+                    if mine <= 0:
+                        continue
+                    self.born[j] = min(self.born[j], t)
+                    a, z = max(t, st.t0), min(end, now)
+                    if z <= a:
+                        continue
+                    h = np.arange(st.col(a), min(st.col(z - 1), c1) + 1)
+                    lo = st.t0 + h * HOUR
+                    part = np.clip(np.minimum(np.minimum(lo + HOUR, now), z) - np.maximum(lo, a), 0, None) / np.maximum(np.minimum(lo + HOUR, now) - lo, 1)
+                    there[h] += part
+                    held[j, h + 1] += mine * part
+                    for k, v in votes.items():
+                        i = st.idx.get(k)
+                        if i is None or v <= 0:
+                            continue
+                        x = np.full(len(h), float(v))
+                        if tid in fading:
+                            w, loss, read, had = fading[tid]
+                            x *= np.clip((w - loss * (lo - read)) / had, 0, 1)
+                        usd[j, h + 1] += pay[i, h] * x / np.maximum(np.maximum(votes_in[i, h], x), 1.0) * part
+                on[j, 1:] = np.maximum(on[j, 1:], np.minimum(there, 1.0))
+        self.usd, self.held, self.on = (np.cumsum(x, 1) for x in (usd, held, on))
+
+    def places(self, a, b, made):
+        """(the place of each of `made`, how many positions) from second a to second b. made: what one vote of a split
+        earned meanwhile. The place is by what an allocated vote earned per second, as in ranking(); only the positions
+        with enough votes then, and allocated for at least half of the time. None when the positions of then are not
+        known."""
+        if a < self.start or b <= a or b > self.now:
+            return None, 0
+        at = []
+        for t in (a, b):
+            c, part = int(t - self.t0) // HOUR, (int(t - self.t0) % HOUR) / HOUR
+            e = min(c + 1, self.usd.shape[1] - 1)
+            at.append([x[:, c] + part * (x[:, e] - x[:, c]) for x in (self.usd, self.held, self.on)])
+        usd, held, on = (y - x for x, y in zip(*at))
+        secs = b - np.maximum(a, self.born)
+        ok = (secs >= (b - a) / 2) & (on * HOUR >= (b - a) / 2)
+        ok &= held >= self.least * np.maximum(on, 1e-9) * (1 - 1e-6)      # exactly 100,000 is enough, whatever the rounding
+        line = np.sort(usd[ok] * on[ok] / held[ok] / secs[ok])
+        mine = np.asarray(made, dtype=float) / (b - a)
+        return len(line) - np.searchsorted(line, mine * (1 + SAME), side="right") + 1, len(line)
+
+
 def export(st, state, now, out, log=print):
     """Writes stays/N.json: {generated, keys: [pool, ...], p: {position: [[pool index, from, to, votes, USD], ...]}, k:
     {position: places}, rank: {least: [sAERO, ...], hours: [...], groups}} (ranking); a stay has a sixth number when the
     hours before it are not in the store."""
-    found, late = stays(st, state, now)
-    places, groups = ranking(state, late, now)
+    found, late, two = stays(st, state, now)
+    places, groups = ranking(state, late, two, now)
     files, rank = {}, {"least": GROUPS, "hours": WINDOWS, "groups": groups}
     new = lambda tid: files.setdefault(int(tid) // SHARD, {"generated": int(now), "keys": [], "p": {}, "k": {}, "rank": rank})
     for tid, at in places.items():

@@ -147,12 +147,13 @@ stacca davvero, lo scrive.
 Quattro sezioni, dalla barra in basso. La grafica è una pista d'atterraggio vista dall'alto: vernice bianca sull'asfalto
 per quello che è successo, giallo per quello che è tuo, blu per tutti gli altri.
 
-- **sAERO**. A schermo, una riga per stake: l'APR effettivo nelle ultime 24 ore, 48 ore e 7 giorni e il posto in
-  classifica nelle 24 ore e nei 7 giorni, tra gli stakes con almeno 10 mila sAERO. Toccando la riga escono la classifica
-  anche tra quelli sopra i 100 mila e i dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi,
-  APR e voto medio di Aero, ogni ora pool per pool (quanto ha pagato la pool, a quanti voti, la tua parte), quanto ha
-  reso ogni scelta degli ultimi 7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, le
-  opzioni, la divisione dei voti, quante pool usare. Consiglia di spostare solo se il guadagno atteso è almeno del
+- **sAERO**. A schermo, per ogni stake e per le ultime 24 ore, 48 ore e 7 giorni: l'APR effettivo, i dollari al giorno,
+  quante volte il voto medio e il posto in classifica tra gli stakes con almeno 100 mila sAERO. Con più stakes, in cima,
+  quanto fanno al giorno tutti insieme. Toccando uno stake escono la classifica anche tra quelli sopra i 10 mila e i
+  dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi, APR e voto medio di Aero,
+  ogni ora pool per pool (quanto ha pagato la pool, a quanti voti, la tua parte), quanto ha reso ogni scelta degli ultimi
+  7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, in tutto, al giorno e rispetto al voto
+  medio, le opzioni, la divisione dei voti, quante pool usare. Consiglia di spostare solo se il guadagno atteso è almeno del
   15%, perché spostando resti bloccato altre 47 ore. «Segui senza votare» salva la divisione di adesso e dopo 47 ore
   dice quanto avrebbe reso.
 
@@ -174,8 +175,16 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del protocollo e gli
   AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
 - **Verifica**. Quanto ci prende il calcolo: ora per ora dalla previsione alla fine, giorno per giorno dopo 12 ore e dopo
-  47, le previsioni vere ancora in corso, che cosa ha imparato dalle prove, quando conviene riallocare, e come funziona. La parte di stima attesa a ogni ora segue l'orologio delle pool e
-  come sono arrivati i soldi nelle previsioni finite prima: nelle prime ore di più, perché i picchi sono ancora accesi.
+  47, le previsioni vere ancora in corso, che cosa ha imparato dalle prove, quando conviene riallocare, e come funziona.
+  Di ogni verifica dice anche i dollari al giorno, quante volte il voto medio e il posto che la divisione avrebbe avuto
+  tra gli stakes con almeno 100 mila voti nelle stesse ore. La parte di stima attesa a ogni ora segue l'orologio delle
+  pool e come sono arrivati i soldi nelle previsioni finite prima: nelle prime ore di più, perché i picchi sono ancora
+  accesi.
+
+Da 600 pixel in su, come sullo schermo interno di un telefono pieghevole, quello che sta uno sotto l'altro va in due
+colonne: gli stakes, la scelta accanto alla divisione, l'elenco delle pool, la tabella delle verifiche accanto al suo
+grafico. Aprendo o chiudendo il telefono la pagina si ridispone da sola e i grafici si ridisegnano. È provata a 369×905 e
+707×823, lo schermo esterno e quello interno di uno Z Fold6, a 823×707 e con lo zoom dello schermo più alto.
 
 In **Opzioni** ci sono quelle principali del Radar. «Calcola sull'APR» mette al posto della previsione nuova la stima che
 faceva lui: le fee delle ultime 48, 24, 12, 6 ore o dell'ultima, più gli incentivi programmati, con il tetto della media di
@@ -203,11 +212,17 @@ allora, senza i tuoi, e quelli che ci metteresti. Le volte che l'hai già votata
 35 giorni di voti di tutte le posizioni e gli incassi orari di ogni pool; quelle dell'ultima settimana la pagina le
 ricava dai propri conti. Su 8.555 permanenze i due conti differiscono di solito dello 0,9% (`tests/visits.py`).
 
-La classifica ordina gli stakes per quanto ha reso ogni voto allocato, sulle stesse 24 e 168 ore dell'APR: la calcola il
-motore (`stays.py`, funzione `ranking`) con ore e giorni del monitor, e con lo storico orario per il giorno in cui
-comincia la settimana. Contare i giorni di calendario, come fa la pagina Monitor, sposta anche centinaia di posti. Chi ha
-reso lo stesso ha lo stesso posto; chi vota da meno di metà del periodo non c'è. Il 30 dicembre 2026, su 3.900 stakes, i
-posti erano a 6 (24 ore) e 12 (7 giorni) di distanza tipica da quelli degli APR della pagina (`tests/places.py`).
+La classifica ordina gli stakes per quanto ha reso ogni voto allocato, sulle stesse 24, 48 e 168 ore dell'APR: la calcola
+il motore (`stays.py`, funzione `ranking`) con ore e giorni del monitor, e con lo storico orario per le 48 ore e per il
+giorno in cui comincia la settimana. Contare i giorni di calendario, come fa la pagina Monitor, sposta anche centinaia di
+posti. Chi ha reso lo stesso ha lo stesso posto; chi vota da meno di metà del periodo non c'è. Il primo gennaio 2027, sui
+777 stakes con almeno 100 mila sAERO, i posti erano a 1 di distanza tipica da quelli degli APR della pagina, sui 3.900 con
+almeno 10 mila a 5, 6 e 7 (`tests/places.py`).
+
+Il posto delle divisioni in verifica viene dalla stessa classifica, rifatta per le ore di ognuna (`stays.py`, `Crowd`): che
+cosa ha reso ora per ora ogni voto degli stakes grandi, con le pool e i voti di allora, contro quello che ha reso un voto
+della divisione. Nella tabella c'è quello di mezzo: metà delle volte è andata meglio, metà peggio. Rifatto con i conti
+della pagina, su 19 divisioni in corso, il posto è lo stesso o quasi (al massimo 6 posti su 776).
 
 ## I file
 
@@ -218,7 +233,7 @@ posti erano a 6 (24 ore) e 12 (7 giorni) di distanza tipica da quelli degli APR 
 | `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`, uguale nei due file: lo controlla `tests/lp.js`) |
 | `tests/test_allocate.py` | La divisione è davvero la migliore: la confronta con una ricerca completa su 250 mercati a caso |
 | `tests/parity.py` | La pagina e il motore danno la stessa divisione |
-| `tests/places.py` | I posti in classifica tornano con gli APR della pagina |
+| `tests/places.py` | I posti in classifica, degli stakes e delle divisioni in verifica, tornano con i conti della pagina |
 | `tests/visits.py` | Quanto ha reso una pool le volte che l'hai votata: i conti della pagina tornano con quelli del motore |
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `tests/check.py` | Il controllo di ogni ora: i conti tornano, e le stesse divisioni fatte senza rendono meno |

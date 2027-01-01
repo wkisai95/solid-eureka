@@ -134,7 +134,7 @@ def run(out, now=None, log=print, seed=None):
     done = TK.settle(st, now, old, read)
     TK.note(st, fc, net, allowed, size, now)
     ratio, miss = TK.reliability(st, now, share)
-    tracked = TK.summary(st, ft, now)
+    tracked = TK.summary(st, ft, now, crowd(st, state, now, log))
     st.save(here)
 
     book = export(st, names, fc, ft.due(c, fresh, frac), ratio, miss, allowed, c, now, state.get("ap") or {}, latest.get("lp") or {})
@@ -159,6 +159,14 @@ def run(out, now=None, log=print, seed=None):
     log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, "
         f"{tracked['open']} open, {time.time() - t0:.1f}s")
     return report
+
+
+def crowd(st, state, now, log):
+    """The big positions, to say which place a suggested split would have had among them."""
+    try:
+        return SY.Crowd(st, state, now)
+    except Exception as e:                      # the page shows the checks without the places
+        log(f"engine: no ranking for the checks ({type(e).__name__}: {str(e)[:200]})")
 
 
 def lessons(st, ft, model, size, votable, log):
