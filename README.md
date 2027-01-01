@@ -31,7 +31,9 @@ Il codice è in `engine/`, ed è tutto qui.
 3. **Quanto ne resta.** Una regressione di Poisson, rifatta a ogni giro su tutte le pool e su tutto lo storico, impara
    quanto di quella resa rimane nelle 47 ore dopo. Chi rende meno della media risale un po'; sopra una volta e mezza la
    media quasi tutto l'eccesso sparisce. Una seconda stima dice quanto i voti in arrivo diluiranno quelli di adesso. Gli
-   incentivi sono quelli già in programma.
+   incentivi sono quelli già in programma. Da una pool con meno di 10.000 voti non ci si aspetta mai più del doppio di
+   quanto ha pagato nelle ultime 48 ore: la memoria lunga tiene per giorni un colpo già finito, e per uno stake piccolo una
+   pool ferma e senza voti sembrava la migliore di tutte.
 4. **Il controllo di ogni ora.** A ogni giro, cioè a ogni raccolta di dati, confronta una per una le ultime 12 ore di ogni
    pool, contate all'indietro da quel minuto, con quello che la memoria corta si aspettava allora, tolto il movimento comune
    a tutte. Conta in quante la pool ha fatto meglio: se rende
@@ -40,14 +42,17 @@ Il codice è in `engine/`, ed è tutto qui.
 5. **La divisione** (`allocate.py`). La migliore entro i limiti: l'ultimo voto rende uguale in ogni pool. Con `p` gli
    incassi attesi di una pool, `o` i voti degli altri e `x` i tuoi, incassi `p·x/(o+x)`: per un gruppo di pool la
    soluzione è una formula, e la ricerca prova quali pool mettere nel gruppo. Percentuali intere; una rete in più entra
-   solo se aggiunge almeno 2 $.
+   solo se aggiunge almeno 2 $. Di partenza al massimo 10 pool e il 20% dei voti in ognuna, una sola per token e tre di
+   azioni: serve a non finire molto sotto il voto medio ([qui](#non-finire-molto-sotto-il-voto-medio) quanto).
 6. **La verifica** (`track.py`). A ogni giro il motore scrive l'allocazione che farebbe in quel momento con 1, 2, 3, 5, 8,
    10, 15 e 20 pool e quanto si aspetta. Da lì in poi, per 47 ore, ogni giro la confronta con quello che quei voti hanno
    incassato davvero fino a quel minuto e con il voto medio: in ogni momento ce ne sono quasi 600 in verifica. La pagina
    mostra il confronto, e il rapporto degli ultimi 30 giorni, a 47 ore finite (le chiude il primo giro dopo), corregge le
    stime nuove. Nelle medie ogni allocazione pesa il tempo fino alla successiva, al massimo tre ore: tante sono quelle tra
    una prova e l'altra rifatte sul passato. Quando il modello cambia (`VERSION` in `model.py`) le prove passate si rifanno
-   da sole, in pochi minuti; le stime fatte dal vivo restano come erano.
+   da sole, in una decina di minuti; le stime fatte dal vivo restano come erano. Con le stesse prove misura quanto arriva
+   di quello che si promette a stake di grandezze diverse, e la pagina corregge la stima: più lo stake è piccolo, più va in
+   pool dove votano in pochi e che pagano a strappi, e meno ne arriva.
 7. **Impara dalle prove** (`learn.py`). Ogni 3 ore finisce una prova nuova, e 1.000 varianti dell'algoritmo, ognuna con 19
    leve spostate a caso (il peso della memoria corta, il freno ai picchi, le azioni, i voti in arrivo…), rifanno tutte
    quelle già finite: la divisione con 3, 8 e 20 pool, poi le sue 47 ore come sono andate davvero. Chi avrebbe incassato di
@@ -63,23 +68,49 @@ Il codice è in `engine/`, ed è tutto qui.
 
 ## Quanto ci prende
 
-Prove rifatte sullo storico, 47 ore alla volta, dal 2 al 30 dicembre 2026, con 381.000 voti. Ogni previsione usa solo i
+Prove rifatte sullo storico, 47 ore alla volta, dal 3 al 30 dicembre 2026, con 381.000 voti. Ogni previsione usa solo i
 dati che c'erano in quel momento, un modello imparato solo sui giorni prima e quello che avevano insegnato le prove finite
 fino ad allora.
 
 | | Stimato | Incassato | Meno del voto medio | Stima entro il 25% |
 |---|---|---|---|---|
-| 1 pool | 250 $ | 240 $ | 22% delle volte | 51% |
-| 3 pool | 255 $ | 249 $ | 11% | 59% |
-| 8 pool (come parte la pagina) | 269 $ | **258 $** | 5% | 59% |
-| 15 pool | 276 $ | 263 $ | 3% | 63% |
-| Radar di prima | 328 $ | **218 $** | 28% | 48% |
-| Voto medio di Aero | | 165 $ | | |
+| 1 pool | 250 $ | 237 $ | 23% delle volte | 53% |
+| 3 pool | 253 $ | 242 $ | 11% | 59% |
+| 10 pool (come parte la pagina) | 270 $ | **260 $** | 1% | 67% |
+| 20 pool | 275 $ | 264 $ | meno dell'1% | 67% |
+| Radar di prima | 328 $ | **216 $** | 29% | 48% |
+| Voto medio di Aero | | 164 $ | | |
 
 Le impostazioni del modello (le due memorie, il punto oltre cui l'eccesso sparisce, il controllo delle ore) sono state scelte
 guardando gli stessi giorni, quindi dal vivo ci si può aspettare qualcosa di meno. I risultati veri si aggiungono da soli
 nella pagina, in «Quanto ci prende». Circa metà dell'errore che resta viene dal mercato intero: nessuno sa quante fee farà
 Aero nei prossimi due giorni.
+
+### Non finire molto sotto il voto medio
+
+Fino al primo gennaio 2027 la pagina partiva da 8 pool con al massimo il 40% dei voti in ognuna. Con poche pool basta che se
+ne spenga una. E molte pool non bastano, se si muovono insieme: la sera del 31 dicembre cinque pool con AERO o fBOMB rendevano
+da 2,7 a 7 volte la media, la divisione ne prendeva quattro, e nelle ore dopo sono scese tutte. Per questo ora non ne
+mette due con lo stesso token (ETH, BTC, dollari ed euro non contano: prezzano tutte le altre) e non più di tre di azioni.
+
+350.000 voti divisi a ogni ora dal 24 novembre al 30 dicembre 2026, con previsioni fatte solo sui giorni prima:
+
+| | Volte il voto medio | Meno del voto medio | Meno del 90% | Una volta su 20 peggio di | La peggiore |
+|---|---|---|---|---|---|
+| 1 pool | 1,38 | 25% | 16% | 0,73 | 0,06 |
+| 3 pool, al massimo il 40% in ognuna | 1,43 | 12% | 5% | 0,90 | 0,58 |
+| 8 pool, al massimo il 40% (come partiva la pagina) | 1,51 | 6% | 1% | 0,99 | 0,60 |
+| 10 pool, al massimo il 20% | 1,51 | 3% | 0,1% | 1,04 | 0,83 |
+| **10 pool, 20%, una per token e tre di azioni (come parte ora)** | 1,51 | 2% | 0,2% | 1,04 | 0,80 |
+| 15 pool, 20%, una per token e tre di azioni | 1,54 | 1,5% | 0,2% | 1,08 | 0,84 |
+
+Una per token cambia poco in un mese normale, e serve proprio nelle sere come quella: rifatta alle 19 del 31 dicembre, nelle
+26 ore dopo la divisione di prima ha reso 0,8 volte il voto medio, quella di adesso 1,0. Accanto a ogni numero di pool la
+pagina scrive quante volte su 100, negli ultimi 30 giorni, sarebbe finito sotto il voto medio.
+
+Provati e lasciati fuori, perché tolgono incasso più di quanto proteggano o cambiano poco: meno peso alle pool che in passato hanno
+deluso, a quelle che pagano a strappi, a quelle che stanno correndo adesso, una divisione che conta anche quanto è incerta
+ogni pool, un minimo per pool più alto (con il 3% ne restano sei, e il rischio torna al 6%).
 
 ### Il controllo di ogni ora
 
@@ -201,8 +232,10 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   l'elenco.
 - **LP**. Le tue posizioni di liquidità, concentrate e basic, su tutte le reti: profitto con e senza rewards, impermanent
   loss, prezzi dei token, dove sta il prezzo nel range. Le legge dal telefono, dai nodi pubblici: prima che cosa c'è
-  adesso, poi le transazioni del wallet, da cui vengono depositi, ritiri e rewards, anche delle pool già chiuse. Le pool nuove
-  compaiono da sole. I conti sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).
+  adesso, poi le transazioni del wallet, da cui vengono depositi, ritiri e rewards, anche delle pool già chiuse. Quello che
+  trova resta in memoria sul dispositivo: riaprendo si rivede subito, senza chiedere niente ai nodi, con scritto di quando
+  è. Si rilegge solo con «Aggiorna», e finché la lettura nuova non è finita resta sullo schermo quella di prima. I conti
+  sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).
 
   La spunta accanto a ogni pool dice se conta nel profitto in cima. All'inizio contano quelle dove c'è qualcosa adesso, e
   quelle chiuse stanno in un pannello, «Pool chiuse», senza spunta. Le scelte restano sul dispositivo.
@@ -229,8 +262,8 @@ In **Opzioni** ci sono quelle principali del Radar. «Calcola sull'APR» mette a
 faceva lui: le fee delle ultime 48, 24, 12, 6 ore o dell'ultima, più gli incentivi programmati, con il tetto della media di
 7 giorni, lo sconto delle fee fatte in poche ore, la concorrenza attesa, il peso del trend e il taglio dei picchi. I dati
 arrivano dal monitor, gli stessi che leggeva il Radar (`engine/radar.py`): con le stesse opzioni la divisione è la stessa,
-salvo qualche punto dove il calcolo nuovo riempie meglio. «Scarta le pool con APR instabile», il minimo, il massimo, le reti
-e «Solo pool bluechip» valgono con tutte e due le stime. Dal 24 novembre al 28 dicembre 2026, ogni tre ore e con al massimo
+salvo qualche punto dove il calcolo nuovo riempie meglio. «Scarta le pool con APR instabile», il minimo, il massimo, «Una
+sola pool per token», le reti e «Solo pool bluechip» valgono con tutte e due le stime. Dal 24 novembre al 28 dicembre 2026, ogni tre ore e con al massimo
 8 pool, tolti i tre giorni in cui una pool sola ha reso dieci volte le altre, le finestre hanno preso tra 1,31 e 1,37 volte
 il voto medio e la previsione nuova, con il controllo di ogni ora, 1,46. Negli ultimi dieci giorni però erano alla pari.
 

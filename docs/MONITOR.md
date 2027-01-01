@@ -130,10 +130,13 @@ monitor. Il monitor scrive in `lp.json` solo dati pubblici: i position manager (
 ogni rete sono due), i gauge, le pool con token, decimali e prezzo di adesso (`slot0`), le pool basic con il loro gauge, i prezzi dei
 token, gli RPC pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/lp.py`).
 
-- **Quali posizioni**: a ogni lettura (all'apertura, ogni 10 minuti, «Aggiorna») guarda tutte le pool di Aero, sulle reti
+- **Quando legge**: la prima volta, e poi solo con «Aggiorna». Quello che ha trovato resta sul dispositivo (`radar-lp-seen`):
+  riaprendo si rivede subito, senza nessuna domanda ai nodi. Se una rete non risponde restano le sue pool di prima, e la
+  pagina lo dice.
+- **Quali posizioni**: a ogni lettura guarda tutte le pool di Aero, sulle reti
   dove il wallet ha fatto almeno una transazione: le posizioni nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position
   manager), quelle nel gauge (`stakedValues` di ogni gauge) e le pool basic dove ha LP. Quelle già chiuse vengono dalla
-  storia. Una posizione nuova compare da sola, non c'è niente da cercare.
+  storia. Una posizione nuova compare alla lettura dopo, non c'è niente da cercare.
 - **Nodi**: quelli pubblici di `lp.json`. Ognuno rifiuta qualcosa a una pagina (tutto, lo stato passato, un metodo, i gruppi
   grandi, troppe domande), quindi la pagina passa al successivo quando uno rifiuta o ci mette più di due secondi e mezzo, e
   ricorda chi non fa che cosa. Le reti compaiono mano a mano che rispondono.

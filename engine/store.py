@@ -20,6 +20,8 @@ BOOKS = ("F", "V", "I", "N", "P")
 
 
 class Store:
+    kin = None      # for every pool, what it goes up and down with (run.Names.kin); set by the run, not saved
+
     def __init__(self, t0, keys, books, track=None, meta=None):
         self.t0 = int(t0)
         self.keys = list(keys)

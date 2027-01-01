@@ -52,7 +52,7 @@ MIN_ROWS = 4000
 VOTE_LAGS = (6, 24, 48, 168)   # recent moves of the votes, for the second line
 RIDGE = 0.01
 LIVES = (FAST, SLOW, 6.0, 24.0, 168.0)     # the two memories and the ones the levers compare them with
-VERSION = 5                    # changes with the model: the forecasts of the past are made again (track.redo)
+VERSION = 6                    # changes with the model: the forecasts of the past are made again (track.redo)
 
 # What learn.py may turn, and how far its variants go (one standard deviation). All at zero: the two lines as fitted.
 LEVERS = (

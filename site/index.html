@@ -172,7 +172,7 @@ button.lamps > span:last-child { padding-right: 6px; font-weight: 600; }
 .howmany .bar i { width: 100%; background: var(--worn); }
 .howmany [aria-pressed="true"] .bar i { background: var(--mine); }
 .howmany .k { font-weight: 700; font-size: 16px; line-height: 1.2; } .howmany [aria-pressed="true"] .k { color: var(--mine); }
-.howmany .v { font-size: 12px; color: var(--worn); line-height: 1.3; }
+.howmany .v, .howmany .r { font-size: 12px; color: var(--worn); line-height: 1.3; } .howmany .r.bad { color: var(--warn-ink); }
 
 /* a pool with your votes in it: seven columns, then every hour */
 .cols { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 8px minmax(0, 1fr); gap: 6px; text-align: center; } .cols .exp { grid-column: 8; }
@@ -273,7 +273,7 @@ footer { display: grid; gap: 8px; }
   .toast { bottom: 20px; }
   .lamps i { width: 14px; }
 }
-@media (max-width: 360px), (min-width: 600px) and (max-width: 719px) { .runways { --no: 68px; --gap: 10px; } .howmany { gap: 4px; } .howmany .v { font-size: 11px; } .lamps, button.lamps { grid-template-columns: 47px repeat(24, minmax(0, 1fr)) 42px; } button.lamps { font-size: 12.5px; } button.lamps > span:first-child { padding-left: 5px; } }
+@media (max-width: 360px), (min-width: 600px) and (max-width: 719px) { .runways { --no: 68px; --gap: 10px; } .howmany { gap: 4px; } .howmany .v, .howmany .r { font-size: 11px; } .lamps, button.lamps { grid-template-columns: 47px repeat(24, minmax(0, 1fr)) 42px; } button.lamps { font-size: 12.5px; } button.lamps > span:first-child { padding-left: 5px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -323,6 +323,7 @@ footer { display: grid; gap: 8px; }
               <label class="field"><span>Massimo per pool, %</span><input type="number" id="most" min="5" max="100" step="1" inputmode="numeric"></label>
               <label class="field"><span>Aggiungi una rete solo se vale almeno, $</span><input type="number" id="cost" min="0" max="50" step="0.5" inputmode="decimal"><span class="small quiet">Ogni rete è una transazione in più.</span></label>
             </div>
+            <label class="tick"><input type="checkbox" id="one"> <span>Una sola pool per token, e al massimo 3 di azioni<small>Le pool dello stesso token rendono bene tutte insieme e poi male tutte insieme. ETH, BTC e stablecoin non contano.</small></span></label>
             <fieldset><legend>Reti</legend><div class="who" id="nets-on"></div></fieldset>
             <label class="tick" style="justify-self:start"><input type="checkbox" id="blue"> Solo pool bluechip: ETH, BTC e stablecoin principali</label>
           </div></details>
@@ -521,7 +522,7 @@ const numIn = s => {
 
 /* ==== allocate ====  the same calculation as engine/allocate.py (tests/parity.py compares them) */
 const ALLOC = (() => {
-  const PER_NET = 20, SEEN = 150;
+  const PER_NET = 20, SEEN = 150, POOLS = 10, MOST = 0.2;
   const earned = (p, o, x) => x > 0 ? p * x / (o + x) : 0;
   function fill(p, o, size, top) {
     const n = p.length, x = new Array(n).fill(0);
@@ -581,8 +582,8 @@ const ALLOC = (() => {
         return t;
       }
     }
-    function bestAdd(s) {
-      let bj = 0, bv = -Infinity, P0 = 0, Q0 = 0, O0 = 0;
+    function bestAdd(s, floor = -Infinity) {
+      let bj = 0, bv = top == null ? -Infinity : floor, P0 = 0, Q0 = 0, O0 = 0;
       const inS = new Uint8Array(n);
       for (const j of s) { P0 += p[j]; Q0 += q[j]; O0 += o[j]; inS[j] = 1; }
       if (top == null) {
@@ -617,7 +618,7 @@ const ALLOC = (() => {
     s = [...s];
     let value = s.length ? worth(s) : 0;
     while (s.length < Math.min(pools, n)) {
-      const [v, j] = bestAdd(s), short = top != null && s.length * top < size * (1 - 1e-9);
+      const short = top != null && s.length * top < size * (1 - 1e-9), [v, j] = bestAdd(s, s.length && !short ? value * (1 + 1e-9) : -Infinity);
       if (s.length && !short && !(v > value * (1 + 1e-9))) break;
       s.push(j); value = v;
       if (!short) { const x = votes(s); s = s.filter((_, i) => x[i] > 0); }
@@ -625,7 +626,7 @@ const ALLOC = (() => {
     for (let it = 0; it < 200; it++) {
       let best = value * (1 + 1e-6), move = null;
       for (let a = 0; a < s.length; a++) {
-        const [v, j] = bestAdd(s.filter((_, b) => b !== a));
+        const [v, j] = bestAdd(s.filter((_, b) => b !== a), best);
         if (v > best) { best = v; move = [a, j]; }
       }
       if (!move) break;
@@ -675,15 +676,24 @@ const ALLOC = (() => {
     }
     return out;
   }
-  /* rows: [{pay, others, net}] in any order; returns whole percent per row */
-  function allocate(rows, size, { pools = 8, least = 0.01, most = 0.4, netCost = 2 } = {}) {
+  /* of the pools in order, the best first, the ones a split may use together: one of a kind (a token), three of stocks («*») */
+  function apart(order, rows) {
+    const seen = new Map();
+    return order.filter(j => {
+      const kin = rows[j].kin || [], ok = kin.every(k => (seen.get(k) || 0) < (k === "*" ? 3 : 1));
+      if (ok) for (const k of kin) seen.set(k, (seen.get(k) || 0) + 1);
+      return ok;
+    });
+  }
+  /* rows: [{pay, others, net, kin}] in any order; returns whole percent per row */
+  function allocate(rows, size, { pools = POOLS, least = 0.01, most = MOST, netCost = 2 } = {}) {
     most = Math.max(most, 1 / pools);
     const result = new Array(rows.length).fill(0);
     let i = rows.map((_, j) => j).filter(j => rows[j].pay > 0);
     if (!i.length || !(size > 0)) return result;
     const oth = j => Math.max(rows[j].others, 1);
     i.sort((a, b) => rows[b].pay / (oth(b) + size / 10) - rows[a].pay / (oth(a) + size / 10) || a - b);
-    i = i.slice(0, SEEN);
+    i = apart(i, rows).slice(0, SEEN);
     const p = i.map(j => rows[j].pay), o = i.map(oth), c = i.map(j => rows[j].net), nets = [...new Set(c)], on = [];
     let best = -Infinity, bx = null;
     while (on.length < nets.length) {
@@ -708,12 +718,12 @@ const ALLOC = (() => {
     whole(p, o, size, bx, most).forEach((k, b) => { result[i[b]] = k; });
     return result;
   }
-  return { allocate, earned };
+  return { allocate, earned, POOLS, MOST };
 })();
 /* ==== end allocate ==== */
 
 /* ---- options: kept on this device; the first time, what the old radar had saved here ---- */
-const DEF = { pools: 8, least: 1, most: 40, cost: 2, off: [], keys: [], rules: [], blue: false, size: null, win: 0, stb: false };
+const DEF = { pools: ALLOC.POOLS, least: 1, most: ALLOC.MOST * 100, cost: 2, one: true, off: [], keys: [], rules: [], blue: false, size: null, win: 0, stb: false };
 {
   const r = LS.json("radar-rd") || {}, num = (v, d) => { const x = numIn(v); return isFinite(x) ? x : d; };
   Object.assign(DEF, { wk: r.wk ?? true, pk: r.pk ?? true, comp: num(r.comp, 3), trend: num(r.trend, 0), spk: !!r.spk, spkK: num(r.spkK, 75), stbK: Math.max(1.1, num(r.stbK, 2)) });
@@ -724,6 +734,9 @@ if (!O) {
   O = { off: x.chainsOff || [], keys: x.keys || [], rules: x.rules || [], blue: !!r.blue, size: numIn(r.ap) > 0 ? Math.round(numIn(r.ap)) : null };
 }
 O = { ...DEF, ...O };
+/* since 2/1/2027, once: no fewer pools than the page starts from and no more than its limit in each. With three pools and 40% one
+   split in eight ended under the average vote, with these one in forty */
+if (!O.calm) Object.assign(O, { calm: 1, pools: Math.max(O.pools, DEF.pools), most: Math.min(O.most, DEF.most) });
 delete O.skip;                                                                 // until 1/1/2027: the stakes left out of the only split
 const save = () => LS.set("alloc-v1", O);
 
@@ -863,13 +876,13 @@ const mean = () => { const a = apr(D.market.next, 1); return a == null ? "1×" :
 let kept = {}, keptFor = "";
 function solve(k) {
   REST = rest();
-  const now = JSON.stringify([D.generated, mySize(), own(), REST, O.least, O.most, O.cost, O.off, O.keys, O.rules, O.blue, O.win, O.wk, O.pk, O.comp, O.trend, O.spk, O.spkK, O.stb, O.stbK]);
+  const now = JSON.stringify([D.generated, mySize(), own(), REST, O.least, O.most, O.cost, O.off, O.keys, O.rules, O.blue, O.win, O.wk, O.pk, O.comp, O.trend, O.spk, O.spkK, O.stb, O.stbK, O.one]);
   if (now !== keptFor) { kept = {}; keptFor = now; }
   return kept[k] || (kept[k] = split(k));
 }
 function split(k) {
   const mine = own(), size = mySize(), pools = D.pools.filter(p => !whyOut(p));
-  const share = ALLOC.allocate(pools.map(p => { const o = rivals(p, mine); return { pay: worth(p) * keeps(p, o), others: o, net: p.c }; }), size,
+  const share = ALLOC.allocate(pools.map(p => { const o = rivals(p, mine); return { pay: worth(p) * keeps(p, o), others: o, net: p.c, kin: O.one ? p.g : null }; }), size,
     { pools: k, least: O.least / 100, most: O.most / 100, netCost: O.cost });
   const rows = pools.map((p, i) => ({ p, pc: share[i], x: share[i] / 100 * size, o: rivals(p, mine) })).filter(r => r.pc > 0);
   const c = fixNew(rows.length);
@@ -922,7 +935,7 @@ function render() {
   if (!D) return;
   $("next").hidden = false;
   estimate();
-  if (!D.track.ks.includes(O.pools)) O.pools = 8;
+  if (!D.track.ks.includes(O.pools)) O.pools = DEF.pools;
   sol = { [O.pools]: solve(O.pools) };
   LS.set("alloc-last", { ap: Math.round(sol[O.pools].size), k: sol[O.pools].rows.map(r => r.p.k) });          // the Monitor marks these pools
   drawRunways(); drawNext(); drawWatch(); drawLimits(); drawHow(); age();
@@ -1185,7 +1198,7 @@ function drawNext() {
     range && el("s", { style: `left:${(lo / top * 100).toFixed(1)}%;width:${((hi - lo) / top * 100).toFixed(1)}%` })), el("span", null, el("b", null, usd(v)), el("small", null, `${usd(v / D.hours * 24)} al giorno`)));
   $("duel").replaceChildren(...[stay != null && bar("Restando", stay, "var(--paint)"), s.rows.length && bar(stay != null ? "Spostando" : "Votando così", s.usd, "var(--mine)", !!b), bar("Voto medio", avg, "var(--others)")].filter(Boolean));
   let say = "", why = "";
-  const range = `${stay != null ? "Spostando" : "Così"} ${a ? `renderebbe ${ilP(pct(a))} l'anno` : "farebbe " + usd(s.usd)}${b ? `; di solito finisce tra ${int(lo)} e ${usd(hi)}, la riga sottile` : ""}.`;
+  const range = `${stay != null ? "Spostando" : "Così"} ${a ? `renderebbe ${ilP(pct(a))} l'anno` : "farebbe " + usd(s.usd)}${b ? `; di solito finisce tra ${int(lo)} e ${usd(hi)}, la riga sottile` : ""}.${b && b.under != null ? " " + under(b) : ""}`;
   if (!s.rows.length) { say = "Con queste opzioni non resta nessuna pool"; why = "Allargali in «Opzioni»."; }
   else if (!c.length) { say = `Con ${int(s.size)} voti`; why = range; }
   else {
@@ -1230,14 +1243,18 @@ function drawSplit(s) {
   }));
 }
 
+/* how a split of k pools did in the trials of the last 30 days; from here up it ends too often under the average vote */
+const RISKY = 0.08, past = k => OLD ? null : D.track.by_k.find(x => x.k === k);
+const under = b => { const n = Math.round(b.under * 100); return `Sotto il voto medio finisce ${n ? `${n} ${n === 1 ? "volta" : "volte"} su 100` : "meno di una volta su 100"}.`; };
 function drawHowMany() {
   const top = Math.max(...D.track.ks.map(k => sol[k].usd), 1);
   redraw($("howmany"), D.track.ks.map(k => el("button", { type: "button", "aria-pressed": String(k === O.pools), "aria-label": `${k} pool, ${usd(sol[k].usd)}`,
     onclick: () => { O.pools = k; open = null; save(); render(); } },
-    el("span", { class: "bar" }, el("i", { style: `height:${Math.max(2, sol[k].usd / top * 78)}px` })), el("span", { class: "k" }, String(k)), el("span", { class: "v" }, sol[k].rows.length ? usd(sol[k].usd) : "–"))));
-  const b = OLD ? null : D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0], n = sol[O.pools].rows.length, top30 = OLD ? null : D.track.by_k.reduce((t, x) => !t || x.got > t.got ? x : t, null);
+    el("span", { class: "bar" }, el("i", { style: `height:${Math.max(2, sol[k].usd / top * 78)}px` })), el("span", { class: "k" }, String(k)), el("span", { class: "v" }, sol[k].rows.length ? usd(sol[k].usd) : "–"),
+    past(k) && el("span", { class: "r" + (past(k).under >= RISKY ? " bad" : "") }, pct(past(k).under * 100)))));
+  const b = past(O.pools), n = sol[O.pools].rows.length, top30 = OLD ? null : D.track.by_k.reduce((t, x) => !t || x.got > t.got ? x : t, null);
   $("hm-note").textContent = (n < O.pools && n ? `Ne bastano ${n}: altre non aggiungono abbastanza. ` : "") +
-    (b && one ? `Con ${O.pools === 1 ? "una pool sola" : "al massimo " + O.pools + " pool"} negli ultimi 30 giorni avrebbe reso meno del voto medio ${ilP(pct(b.under * 100))} delle volte${O.pools === 1 ? "" : `, con una sola ${ilP(pct(one.under * 100))}`}.` : "") +
+    (b ? "Sotto ogni numero, l'incasso previsto e quante volte su 100, negli ultimi 30 giorni, sarebbe finito sotto il voto medio." : "") +
     (b && top30 && top30.k > b.k && top30.got > b.got * 1.01 ? ` Con ${top30.k} avrebbe incassato ${ilP(pct((top30.got / b.got - 1) * 100))} in più.` : "");
 }
 
@@ -2968,14 +2985,14 @@ function drawLimits() {
   $("size").disabled = c.length > 0;
   $("size-n").textContent = !c.length ? "" : ME.pos.length > c.length ? `Quelli di #${c[0].id}.` : "Quelli delle tue posizioni.";
   for (const k of ["least", "most", "cost"]) if (document.activeElement !== $(k)) $(k).value = O[k];
-  for (const k of ["blue", "wk", "pk", "spk", "stb"]) $(k).checked = O[k];
+  for (const k of ["blue", "one", "wk", "pk", "spk", "stb"]) $(k).checked = O[k];
   for (const k of ["win", "comp"]) $(k).value = String(O[k]);
   for (const k of ["spkK", "stbK"]) if (document.activeElement !== $(k)) $(k).value = O[k];
   $("trend").value = O.trend; $("trend-v").textContent = O.trend + "%";
   $("old-way").hidden = !OLD; $("trend-f").hidden = $("spk-f").hidden = O.win !== 48;
-  const new8 = D.track.by_k.find(b => b.k === 8), peak = (D.radar || {}).peak;
+  const now = D.track.by_k.find(b => b.k === DEF.pools), peak = (D.radar || {}).peak;
   $("win-n").textContent = OLD ? `Le fee di ogni pool in quelle ore, più gli incentivi programmati. Nelle prove di dicembre, con 8 pool, ha reso tra 1,3 e 1,4 volte il voto medio, la previsione nuova quasi 1,5.`
-    : `Il calcolo nuovo: tiene già conto di picchi, media e concorrenza.${new8 && new8.mkt > 0 ? ` Negli ultimi 30 giorni, con 8 pool, avrebbe reso ${times(new8.got / new8.mkt)} il voto medio.` : ""}`;
+    : `Il calcolo nuovo: tiene già conto di picchi, media e concorrenza.${now && now.mkt > 0 ? ` Negli ultimi 30 giorni, con ${DEF.pools} pool, avrebbe reso ${times(now.got / now.mkt)} il voto medio.` : ""}`;
   $("pk-n").textContent = peak ? `Contano tutte finché le 6 ore migliori fanno meno ${dellP(pct((peak - 1) * 100))} delle 48, poi sempre meno, fino al 45%.` : "";
   $("spk-n").textContent = OLD && O.spk ? `Fee riportate al livello di prima in ${OLD.cut} pool, quelle salite più del mercato.` : "Riporta al livello di prima le fee delle pool salite più del mercato.";
   $("stb-n").textContent = O.stb ? `Ne scarta ${D.pools.filter(p => p.o && p.o[10] > O.stbK).length}: l'APR delle ultime 6-24 ore è troppo lontano da quello di 48.` : "Quelle con l'APR delle ultime 6-24 ore troppo lontano da quello di 48.";
@@ -3001,6 +3018,7 @@ function drawHow() {
     "Poi impara dai suoi risultati: ogni 3 ore 1.000 varianti dell'algoritmo rifanno tutte le prove finite, e la scelta delle pool si sposta verso quelle che avrebbero incassato di più. Lo fa solo finché, giudicato su prove che non aveva ancora visto, così incassa di più. Che cosa ha imparato si vede qui sopra.",
     `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
     "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
+    `Per non finire in divisioni che rendono pochissimo parte da ${DEF.pools} pool, con al massimo il ${DEF.most}% dei voti in ognuna, una sola per token e tre di azioni: le pool dello stesso token si accendono e si spengono insieme. Nelle prove di dicembre, con 3 pool e il 40%, una divisione su otto finiva sotto il voto medio; così una su quaranta, e in media rende anche un po' di più.`,
     "Da una pool con meno di 10.000 voti non si aspetta mai più del doppio di quanto ha pagato nelle ultime 48 ore: se è ferma, non la consiglia. E a uno stake piccolo promette meno: va dove votano in pochi, e lì arriva solo una parte di quello che ci si aspetta. Quanta lo misura sulle prove degli ultimi 30 giorni.",
     "Se hai più stake, li sposta uno alla volta: quello di turno sceglie le sue pool contando anche i voti che gli altri hanno già messo, perché nella stessa pool si toglierebbero incassi a vicenda. Quanto rende così lo misura ogni 3 ore sulle prove, e se smettesse di convenire tornerebbe a una divisione sola.",
     `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
@@ -3213,7 +3231,7 @@ for (const [k, lo, hi] of [["least", 1, 50], ["most", 5, 100], ["cost", 0, 50]])
   if (O.least > O.most) O[k === "least" ? "most" : "least"] = O[k];
   ev.target.value = O[k]; save(); render();
 });
-for (const k of ["blue", "wk", "pk", "spk", "stb"]) $(k).addEventListener("change", ev => { O[k] = ev.target.checked; save(); render(); });
+for (const k of ["blue", "one", "wk", "pk", "spk", "stb"]) $(k).addEventListener("change", ev => { O[k] = ev.target.checked; save(); render(); });
 for (const k of ["win", "comp"]) $(k).addEventListener("change", ev => { O[k] = +ev.target.value; open = null; save(); render(); });
 for (const [k, lo, hi] of [["spkK", 0, 1000], ["stbK", 1.1, 100]]) $(k).addEventListener("change", ev => { const v = numIn(ev.target.value); if (isFinite(v)) O[k] = Math.max(lo, Math.min(hi, v)); ev.target.value = O[k]; save(); render(); });
 $("trend").addEventListener("input", ev => { $("trend-v").textContent = ev.target.value + "%"; });

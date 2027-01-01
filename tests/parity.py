@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,7 @@ from engine import allocate as AL      # noqa: E402
 
 RUN = """
 const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-console.log(JSON.stringify(cases.map(c => ALLOC.allocate(c.pay.map((p, i) => ({ pay: p, others: c.others[i], net: c.net[i] })), c.size, c.o))));
+console.log(JSON.stringify(cases.map(c => ALLOC.allocate(c.pay.map((p, i) => ({ pay: p, others: c.others[i], net: c.net[i], kin: c.kin && c.kin[i] })), c.size, c.o))));
 """
 
 
@@ -36,27 +37,35 @@ def cases(path=None):
     if path:
         d = json.loads(Path(path).read_text())
         p = [x for x in d["pools"] if not x.get("x")]
-        pools.append(([x["p"] * x.get("u", 1) for x in p], [max(1, x["v"]) for x in p], [x["c"] for x in p]))
+        pools += [([x["p"] * x.get("u", 1) for x in p], [max(1, x["v"]) for x in p], [x["c"] for x in p], kin)
+                  for kin in (None, [x.get("g", []) for x in p])]
     for _ in range(25):
         n = int(rng.integers(1, 220))
         votes = np.exp(rng.normal(13, 2, n))
         pay = votes * 4e-4 * np.exp(rng.normal(0, .4, n))
-        pools.append((pay.tolist(), votes.tolist(), rng.choice(["a", "b", "c", "d"], n, p=[.7, .15, .1, .05]).tolist()))
-    for pay, votes, net in pools:
+        net = rng.choice(["a", "b", "c", "d"], n, p=[.7, .15, .1, .05]).tolist()
+        # a token or two in four pools out of five, some of them in many; one pool in four holds stocks
+        kin = [[f"T{t}" for t in set(rng.geometric(.07, rng.integers(0, 3)).tolist())] + ["*"] * int(rng.random() < .25)
+               for _ in range(n)]
+        pools += [(pay.tolist(), votes.tolist(), net, None), (pay.tolist(), votes.tolist(), net, kin)]
+    for pay, votes, net, kin in pools:
         for lim in limits:
-            out.append({"pay": pay, "others": votes, "net": net, "size": float(rng.choice([2e4, 381e3, 2e6])), "lim": lim})
+            out.append({"pay": pay, "others": votes, "net": net, "kin": kin,
+                        "size": float(rng.choice([2e4, 381e3, 2e6])), "lim": lim})
     return out
 
 
 def main():
     cs = cases(sys.argv[1] if len(sys.argv) > 1 else None)
-    send = [{**{k: c[k] for k in ("pay", "others", "net", "size")},
+    send = [{**{k: c[k] for k in ("pay", "others", "net", "kin", "size")},
              "o": {{"net_cost": "netCost"}.get(k, k): v for k, v in c["lim"].items()}} for c in cs]
     js = json.loads(subprocess.run(["node", "-e", page_code() + RUN], input=json.dumps(send), capture_output=True,
                                    text=True, check=True).stdout)
     same = worse = 0
     for c, j in zip(cs, js):
-        p = AL.allocate(c["pay"], c["others"], c["net"], c["size"], **c["lim"])
+        p = AL.allocate(c["pay"], c["others"], c["net"], c["size"], kin=c["kin"], **c["lim"])
+        held = Counter(k for i in np.flatnonzero(p) for k in (c["kin"] or [[]] * len(p))[i])
+        assert all(n <= (3 if k == "*" else 1) for k, n in held.items()), held
         assert sum(j) == p.sum() == 100, (sum(j), p.sum(), c["lim"])
         same += list(p) == j
         pay, oth = np.array(c["pay"]), np.maximum(np.array(c["others"]), 1.0)

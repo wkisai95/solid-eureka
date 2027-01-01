@@ -46,13 +46,13 @@ SIZES = ((100, 0.36), (300, 0.38), (1000, 0.40), (3000, 0.46), (10_000, 0.53), (
 LUCK = 3.0              # a pool that pays more than this times its estimate counts as if it had paid this
 
 
-def suggest(fc, net, allowed, size):
+def suggest(fc, net, allowed, size, kin=None):
     """[(estimate, percent per pool, parts)] for each of KS. What the trials taught (`pull`) is in the choice, not in
     the estimate."""
     pay, others = fc["fees"] + fc["inc"], np.maximum(fc["votes"], 1.0)
     out = []
     for k in KS:
-        share = AL.allocate(pay * fc["pull"], fc["votes"], net, size, allowed=allowed, pools=k)
+        share = AL.allocate(pay * fc["pull"], fc["votes"], net, size, allowed=allowed, pools=k, kin=kin)
         made = AL.earned(pay, others, share / 100 * size)
         fees = made * fc["fees"] / np.maximum(pay, 1e-12)
         out.append((float(made.sum()), share, [float(fees[fc["kind"] == 0].sum()), float(fees[fc["kind"] == 1].sum()),
@@ -202,7 +202,7 @@ def note(st, fc, net, allowed, size, now, live=1, prior=None):
     if logs and now <= logs[-1][0]:
         return False
     splits = []
-    for est, share, parts in suggest(fc, net, allowed, size):
+    for est, share, parts in suggest(fc, net, allowed, size, st.kin):
         splits.append([round(est, 4), numbers(st, {st.keys[i]: share[i] for i in np.flatnonzero(share)}), [round(p, 2) for p in parts]])
     logs.append([int(now), live, float(size), correction(st, now, PRIOR if prior is None else prior), splits])
     if not live or np.isnan(st.P[:, max(0, c + 1 - EVERY // HOUR):c + 1]).all():
@@ -287,7 +287,7 @@ def correction(st, now, prior=PRIOR):
     return [round(v, 4) for v, n in groups for _ in range(n)]
 
 
-def sizes(st, now, pools=8):
+def sizes(st, now, pools=AL.POOLS):
     """What comes of the estimate of a split, by the votes of the stake: [[votes, earned over estimated, the tenth and the
     ninetieth percentile of earned over the estimate so corrected], ...], from the forecasts of the last 30 days as they
     were (st.P), with ten days' worth of the figure found on the history. The average is of the middle half of them: a
@@ -302,8 +302,8 @@ def sizes(st, now, pools=8):
         came = []
         for c in past:
             pay, others = np.nan_to_num(st.P[:, c]), np.maximum(st.V[:, c], 1.0)
-            i = np.argsort(-pay / (others + size / 20), kind="stable")[:LN.LIVE]
-            i = i[pay[i] > 0]
+            i = np.argsort(-pay / (others + size / 20), kind="stable")
+            i = AL.apart(i[pay[i] > 0], st.kin)[:LN.LIVE]
             if len(i) < pools:
                 continue
             j, x = LN.split_many(pay[None, i], others[i], size, pools)

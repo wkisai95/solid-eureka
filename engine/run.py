@@ -8,9 +8,11 @@ import argparse
 import gzip
 import json
 import os
+import re
 import sys
 import time
 import traceback
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +29,7 @@ from . import track as TK
 ROOT = Path(__file__).resolve().parent
 CHAINS = {8453: "Base", 10: "OP", 1: "Ethereum", 42161: "Arbitrum", 57073: "Ink", 4663: "Robinhood", 5042: "Arc",
           99901: "Elysium"}
+MONEY = re.compile(r"USD|DAI$|GHO|EUR|ETH$|BTC$")       # the tokens that price the others
 SPARK = 28              # six-hour blocks of the last 7 days
 LOG_STEP = 6 * HOUR     # the forecasts exported for the positions' check
 LOG_SPAN = 5 * DAY
@@ -65,6 +68,12 @@ class Names:
 
     def stock(self, key):
         return any(t in self.stocks for t in self.tokens(key))
+
+    def kin(self, key):
+        """What makes a pool go up and down with others: its tokens, except the ones that price all of them, and «*»
+        when it holds a stock (allocate.apart)."""
+        own = {((self.e.get(t) or {}).get("sym") or t).upper() for t in self.tokens(key)}
+        return sorted(s for s in own if not MONEY.search(s)) + ["*"] * self.stock(key)
 
     def votable(self, key):
         return (self.g.get(key) or {}).get("ok") is not False
@@ -115,6 +124,7 @@ def run(out, now=None, log=print, seed=None):
     names = Names(state)
     stock = np.array([names.stock(k) for k in st.keys])
     net = np.array([chain_of(k) for k in st.keys])
+    st.kin = [names.kin(k) for k in st.keys]
 
     votable = np.array([names.votable(k) for k in st.keys])
     st.meta.setdefault("live_from", now)
@@ -236,8 +246,9 @@ def export(st, names, fc, due, ratio, miss, allowed, c, now, held, lp):
     votes at this very moment when they are not the same: a position that has just moved is only there in part in v; hr
     the check of the last 12 hours: the forecast next to what it would be without it, in how many of them the pool made
     more than expected, what was expected of each (USD, incentives included, the newest first) and of the hour in
-    progress up to now; a, m and q are snapshot()'s."""
+    progress up to now; a, m and q are snapshot()'s; g what it shares with other pools, when it does (Names.kin)."""
     spark = sparks(st, now, c)
+    many = Counter(x for i, kin in enumerate(st.kin) if allowed[i] for x in kin)
     past = {h: st.V[:, max(0, c - h)] for h in (6, 24, 48)}
     rows = []
     for i, k in enumerate(st.keys):
@@ -269,6 +280,9 @@ def export(st, names, fc, due, ratio, miss, allowed, c, now, held, lp):
             r["s"] = 1
         if k in names.blue:
             r["b"] = 1
+        kin = [x for x in st.kin[i] if many[x] > 1]
+        if kin:
+            r["g"] = kin
         if not allowed[i]:
             r["x"] = 1                                          # not votable, or nothing expected
         if ratio[i] == ratio[i]:

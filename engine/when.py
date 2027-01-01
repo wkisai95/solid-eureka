@@ -19,11 +19,12 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from . import W
+from . import allocate as AL
 from . import learn as LN
 from . import model as M
 
 ROME = ZoneInfo("Europe/Rome")
-K = 8                       # pools of the split
+K = AL.POOLS                # pools of the split
 LATE = (1, 3, 6, 12, 24)    # hours of wait
 AGES = (0, 6, 12, 24, 36, W, W + 24)
 BLOCK = 96                  # hours turned together
@@ -56,8 +57,8 @@ def splits(ft, pay, share, size, allowed=None):
             continue
         others = np.maximum(votes, 1.0)
         worth = due / (others + size / 20) * ((votes > 0) & (True if allowed is None else allowed))
-        i = np.argsort(-worth, kind="stable")[:LN.LIVE]
-        i = i[worth[i] > 0]
+        i = np.argsort(-worth, kind="stable")
+        i = AL.apart(i[worth[i] > 0], st.kin)[:LN.LIVE]
         hours = slice(c, c + long)
         average = (F[:, hours] + st.I[:, hours]).sum(0) / np.maximum(st.V[:, hours].sum(0), 1.0)
         if len(i) < K or not average[:W].sum() > 0:
@@ -72,13 +73,13 @@ def splits(ft, pay, share, size, allowed=None):
     return np.array(at, dtype=np.int64), np.array(made), np.array(mean)
 
 
-def pick(pay, votes, mine, size, allowed=None):
+def pick(pay, votes, mine, size, allowed=None, kin=None):
     """The split of one stake, K pools at most: its votes in every pool. mine: the votes the other stakes of the wallet
     have in each; what a new vote takes from them does not count."""
     others = np.maximum(votes, 1.0) + mine
     pay = pay * np.maximum(votes, 1.0) / others * ((votes > 0) & (True if allowed is None else allowed))
-    i = np.argsort(-pay / (others + size / 20), kind="stable")[:LN.LIVE]
-    i = i[pay[i] > 0]
+    i = np.argsort(-pay / (others + size / 20), kind="stable")
+    i = AL.apart(i[pay[i] > 0], kin)[:LN.LIVE]
     out = np.zeros(len(pay))
     if len(i) >= K:
         j, x = LN.split_many(pay[None, i], others[i], size, K)
@@ -96,7 +97,7 @@ def wallet(st, pay, sizes, later, start, end, allowed=None):
                    + [(c, k) for k in range(len(sizes)) for c in range(start + W + later * k, end, W)])
     for n, (c, k) in enumerate(moves):
         X[k] = 0.0
-        X[k] = pick(pay[c - M.WARMUP], st.V[:, c], X.sum(0), sizes[k], allowed)
+        X[k] = pick(pay[c - M.WARMUP], st.V[:, c], X.sum(0), sizes[k], allowed, st.kin)
         to = moves[n + 1][0] if n + 1 < len(moves) else end
         x = X.sum(0)
         i = np.flatnonzero(x)

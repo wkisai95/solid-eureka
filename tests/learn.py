@@ -127,7 +127,7 @@ def main():
             if np.isnan(st.P[:, c]).all():
                 continue
             pay, others, due, paid = np.nan_to_num(st.P[:, c]), np.maximum(st.V[:, c], 1.0), 0.0, 0.0
-            x = AL.allocate(pay, others, np.zeros(len(pay)), own, pools=8, least=0.0, net_cost=0.0) / 100 * own
+            x = AL.allocate(pay, others, np.zeros(len(pay)), own, pools=AL.POOLS, least=0.0, net_cost=0.0) / 100 * own
             for i in np.flatnonzero(x):
                 mine = pay[i] * x[i] / (others[i] + x[i])
                 due += mine

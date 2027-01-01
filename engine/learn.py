@@ -21,6 +21,7 @@ A pool that paid more than CAP times the average vote counts as if it had paid C
 import numpy as np
 
 from . import HOUR, W
+from . import allocate as AL
 from . import model as M
 
 KS = (3, 8, 20)             # pools of the splits each variant makes: a single one is mostly luck
@@ -44,7 +45,7 @@ def variants():
     return out
 
 
-def split_many(P, o, size, K, most=0.4, steps=18, near=None):
+def split_many(P, o, size, K, most=AL.MOST, steps=18, near=None):
     """The splits of many variants at once: (indexes [variant, K], votes [variant, K]). P: what each variant expects of
     each pool; o: the votes of the others. At a price for a vote, each pool takes votes until the last one earns that
     much, up to `most` of the position, and the K that make most above that price are kept; the price is the one that
@@ -109,8 +110,8 @@ class Trials:
             m = M.moment(ft, share, c)
             fees, inc = M.bend(model, m, share, np.zeros((1, len(M.LEVERS))))
             worth = (fees[0] + inc[0]) / (m["votes"] + size / 20) * ((m["votes"] > 0) & (True if allowed is None else allowed))
-            i = np.argsort(-worth, kind="stable")[:LIVE]
-            i = i[worth[i] > 0]
+            i = np.argsort(-worth, kind="stable")
+            i = AL.apart(i[worth[i] > 0], st.kin)[:LIVE]
             hours = slice(c, c + W)
             average = ((F[:, hours] + st.I[:, hours]).sum(0) / np.maximum(st.V[:, hours].sum(0), 1.0)).sum()
             if len(i) < max(KS) or not average > 0:

@@ -12,11 +12,16 @@ each time the one that adds most, and then every pool is tried against every oth
 
 Limits: at most `pools` pools and 20 per network (the contract's limit), each between `least` and `most` of the
 position, and a network joins only if it adds more than `net_cost` dollars. Shares are whole percent.
+
+And no two pools of a kind (apart): the pools of one token are paid well all together, and then badly all together.
+Few pools, or many that move as one, are how a split ends far below the average vote.
 """
 import numpy as np
 
 PER_NET = 20
 SEEN = 150              # pools considered: the ones a tenth of the position would earn most in
+POOLS, MOST = 10, 0.2   # what the page starts from
+KIN = {"*": 3}          # pools that hold stocks («*»): three at most. Of any other kind, one
 
 
 def earned(pay, others, x):
@@ -64,17 +69,46 @@ def best_set(p, o, size, pools, top=None):
 
 
 def _search(p, o, size, pools, top, s):
-    n = len(p)
+    n, cap = len(p), np.inf if top is None else top
     q, per = np.sqrt(p * o), np.sqrt(p / o)
+    P1, O1, Q1, R1 = p.tolist(), o.tolist(), q.tolist(), per.tolist()
+
+    def pour(s):
+        """fill() for a handful of pools, which numbers one by one do sooner: (the pools at the limit, the ones under it
+        that have votes, what the last vote of these earns, squared root, what they all earn)."""
+        if cap * len(s) <= size:
+            return list(s), [], 0.0, sum(P1[j] * (size / len(s)) / (O1[j] + size / len(s)) for j in s)
+        full, left, made = [], size, 0.0
+        while True:
+            use = [j for j in s if j not in full]
+            while True:
+                P = Q = O = 0.0
+                for j in use:
+                    P, Q, O = P + P1[j], Q + Q1[j], O + O1[j]
+                root = Q / (left + O)
+                out = [j for j in use if R1[j] <= root]
+                if not out:
+                    break
+                use = [j for j in use if R1[j] > root]
+            over = [j for j in use if Q1[j] / root - O1[j] > cap * (1 + 1e-12)]
+            if not over:
+                return full, use, root, made + P - Q * Q / (left + O)
+            full += over
+            left -= cap * len(over)
+            made += sum(P1[j] * cap / (O1[j] + cap) for j in over)
+            if left <= 0 or len(full) == len(s):
+                return full, [], 0.0, made
 
     def votes(s):
-        return fill(p[s], o[s], size, top)
+        full, use, root, _ = pour(s)
+        top = max(cap, size / len(s))               # too few pools to hold everything share it alike
+        return [top if j in full else Q1[j] / root - O1[j] if j in use else 0.0 for j in s]
 
     def worth(s):
-        return float(earned(p[s], o[s], votes(s)).sum())
+        return pour(s)[3]
 
-    def best_add(s):
-        """(what the set earns with the best other pool added, that pool)."""
+    def best_add(s, floor=-np.inf):
+        """(what the set earns with the best other pool added, that pool). Under `floor` it does not matter which."""
         P, Q, O = p[s].sum() + p, q[s].sum() + q, o[s].sum() + o
         if top is None:
             # exact: the pools that would lose all of their votes leave the formula, the worst paid first
@@ -92,14 +126,13 @@ def _search(p, o, size, pools, top, s):
         # with a limit per pool: a vote taken from the set costs at least what its last vote earns (L), so pool j can
         # add at most (sqrt(p) - sqrt(L o))^2; the ones that promise more are priced one by one
         if len(s) * top >= size * (1 - 1e-9):
-            x = votes(s)
-            use = [i for i, a in zip(s, x) if 0 < a < top * (1 - 1e-9)] or [i for i, a in zip(s, x) if a > 0]
-            edge = min(q[i] / (o[i] + a) for i, a in zip(s, x) if i in use)
-            v = float(earned(p[s], o[s], x).sum()) + np.maximum(0.0, np.sqrt(p) - edge * np.sqrt(o)) ** 2
+            full, use, root, now = pour(s)
+            edge = root if use else min(Q1[i] / (O1[i] + top) for i in full)
+            v = now + np.maximum(0.0, np.sqrt(p) - edge * np.sqrt(o)) ** 2
         else:
             v = P - Q * Q / (size + O)
         v[s] = -np.inf
-        best, bj = -np.inf, 0
+        best, bj = floor, 0
         for j in np.argsort(-v, kind="stable"):
             if v[j] <= best:
                 break
@@ -110,8 +143,8 @@ def _search(p, o, size, pools, top, s):
     s = list(s)
     value = worth(s) if s else 0.0
     while len(s) < min(pools, n):
-        v, j = best_add(s)
         short = top is not None and len(s) * top < size * (1 - 1e-9)     # not enough pools yet to hold it all
+        v, j = best_add(s, value * (1 + 1e-9) if s and not short else -np.inf)
         if s and not short and not v > value * (1 + 1e-9):
             break
         s.append(j)
@@ -121,7 +154,7 @@ def _search(p, o, size, pools, top, s):
     for _ in range(200):
         best, move = value * (1 + 1e-6), None
         for a in range(len(s)):
-            v, j = best_add(s[:a] + s[a + 1:])
+            v, j = best_add(s[:a] + s[a + 1:], best)
             if v > best:
                 best, move = v, (a, j)
         if move is None:
@@ -172,7 +205,22 @@ def whole(p, o, size, x, most=1.0):
     return out
 
 
-def allocate(pay, others, net, size, allowed=None, pools=8, least=0.01, most=0.4, net_cost=2.0):
+def apart(order, kin):
+    """The pools of `order`, the best first, that a split may use together. kin: for every pool, the names of what it
+    shares with others: its tokens (but not ether, bitcoin, dollars and euros, which price all the others), «*» for
+    stocks. None: any."""
+    if kin is None:
+        return order
+    seen, out = {}, []
+    for i in order:
+        if all(seen.get(k, 0) < KIN.get(k, 1) for k in kin[i]):
+            out.append(i)
+            for k in kin[i]:
+                seen[k] = seen.get(k, 0) + 1
+    return np.array(out, dtype=int)
+
+
+def allocate(pay, others, net, size, allowed=None, pools=POOLS, least=0.01, most=MOST, net_cost=2.0, kin=None):
     """Whole percent for every pool (sum 100, or all zero when nothing can be voted)."""
     pay, others, net = np.asarray(pay, float), np.maximum(np.asarray(others, float), 1.0), np.asarray(net)
     result = np.zeros(len(pay), dtype=int)
@@ -181,7 +229,8 @@ def allocate(pay, others, net, size, allowed=None, pools=8, least=0.01, most=0.4
     i = np.flatnonzero(live)
     if not len(i) or size <= 0:
         return result
-    i = i[np.argsort(-pay[i] / (others[i] + size / 10), kind="stable")[:SEEN]]
+    i = i[np.argsort(-pay[i] / (others[i] + size / 10), kind="stable")]
+    i = apart(i, kin)[:SEEN]
     p, o, c = pay[i], others[i], net[i]
     on, best, best_x = [], -np.inf, None
     nets = list(dict.fromkeys(c.tolist()))
