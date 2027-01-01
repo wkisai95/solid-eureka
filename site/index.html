@@ -1788,13 +1788,16 @@ async function lpJson(force) {
 // too long, and what a node refused is not asked to it again.
 // kinds: "now", the state of the latest block; "old", receipts and the state of past blocks; "tx", a transaction from
 // its sender and number
-const lpMark = new Map(), lpBest = {}, lpLate = {}, lpSlot = {}, lpMc = {}, MC3 = "0xca11bde05977b3631167028862be2a173976ca11";
+const lpMark = new Map(), lpGood = new Set(), lpLate = {}, lpSlot = {}, lpMc = {}, MC3 = "0xca11bde05977b3631167028862be2a173976ca11";
+const lpPace = u => /\/\/mainnet\.base\.org/.test(u) ? 42 : /drpc/.test(u) ? 90 : /tenderly/.test(u) ? 40 : 10;        // milliseconds a question: Base's own node takes 25 a second
 const lpPause = m => /rate|limit|too many|429|busy|capacity|exceed/i.test(m) ? 3e3
   : /archive|prun|histor|not (available|supported|found|allowed)|does not exist|whitelist|filter|reject|token|plan|method|core evm|state/i.test(m) ? 864e5 : 6e4;
 const lpShun = (kind, url, ms) => lpMark.set(kind + "|" + url, Date.now() + ms);
+/* the nodes for a kind of question, the best one first: one that has already answered it, not slow, with less to wait */
 function lpFit(cid, kind, skip) {
-  const now = Date.now(), at = u => (lpLate[u] > now ? 2 : 0) + (u === lpBest[cid + "|" + kind] ? 0 : 1);      // the slow ones last
-  return ((LPJ.chains[cid] || {}).rpcs || []).filter(u => !(skip && skip.has(u)) && !(lpMark.get(kind + "|" + u) > now)).sort((a, b) => at(a) - at(b));
+  const now = Date.now(), all = (LPJ.chains[cid] || {}).rpcs || [];
+  const cost = u => (lpLate[u] > now ? 5e3 : 0) + (lpGood.has(kind + "|" + u) ? 0 : 400 + 100 * all.indexOf(u)) + Math.max(0, (lpSlot[u] || 0) - now);
+  return all.filter(u => !(skip && skip.has(u)) && !(lpMark.get(kind + "|" + u) > now)).map(u => [cost(u), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 }
 async function lpEach(list, n, fn) {           // fn on every item, n at a time
   let i = 0;
@@ -1809,7 +1812,7 @@ async function lpSend(url, kind, calls) {       // one batch to one node: [{resu
   const cap = /drpc/.test(url) ? 3 : 100, out = [];
   for (let i = 0; i < calls.length; i += cap) {
     const part = calls.slice(i, i + cap), slot = Math.max(Date.now(), lpSlot[url] || 0);
-    lpSlot[url] = slot + 60 + 6 * part.length;                       // not too fast
+    lpSlot[url] = slot + 40 + lpPace(url) * part.length;
     if (slot > Date.now()) await lpSleep(slot - Date.now());
     let r;
     try {
@@ -1819,6 +1822,8 @@ async function lpSend(url, kind, calls) {       // one batch to one node: [{resu
     if (!Array.isArray(r.j)) { const m = (r.j && r.j.error && r.j.error.message) || "HTTP " + r.status; lpShun(kind, url, lpPause(m)); throw new Error(m.slice(0, 80)); }
     const at = [];
     for (const x of r.j) if (x && x.id != null) at[x.id] = x;
+    const no = part.map((_, k) => ((at[k] || {}).error || {}).message);
+    if (calls.length > cap && no.every(m => m && !/revert|invalid opcode/i.test(m) && lpPause(m) > 4e3)) { lpShun(kind, url, lpPause(no[0])); throw new Error(no[0].slice(0, 80)); }
     for (let k = 0; k < part.length; k++) out.push(at[k] || { error: { message: "" } });
   }
   return out;
@@ -1843,12 +1848,12 @@ async function lpAsk(cid, kind, calls, good, size = 20) {
   const out = calls.map(() => null), parts = [];
   for (let i = 0; i < calls.length; i += size) parts.push(calls.slice(i, i + size).map((c, k) => i + k));
   await lpEach(parts, kind === "tx" ? 2 : 4, async need => {
-    const skip = new Set();
-    for (let go = 0; need.length && go < 10; go++) {
+    const skip = new Set(), stop = Date.now() + 4e4;
+    while (need.length && Date.now() < stop) {
       const urls = lpFit(cid, kind, skip);
       if (!urls.length) {                       // all refused: one that only asked for a pause may answer later
         const back = ((LPJ.chains[cid] || {}).rpcs || []).filter(u => !skip.has(u)).map(u => (lpMark.get(kind + "|" + u) || 0) - Date.now()).filter(x => x < 4e3);
-        if (!back.length || go > 6) return;
+        if (!back.length) return;
         await lpSleep(Math.max(200, Math.min(...back) + 50));
         continue;
       }
@@ -1861,7 +1866,7 @@ async function lpAsk(cid, kind, calls, good, size = 20) {
       let got;
       try { got = await lpRace(urls.map(ask), 2500, n => { lpLate[urls[n]] = Date.now() + 6e4; }); } catch (e) { continue; }
       need = list.filter((i, k) => { const x = got.res[k]; if (good(x)) out[i] = x.result == null ? "" : x.result; return !good(x); });
-      if (!need.length) lpBest[cid + "|" + kind] = got.u;
+      if (!need.length) lpGood.add(kind + "|" + got.u);
     }
   });
   return out;
@@ -2110,10 +2115,10 @@ async function lpTrace(cid, a, S, J, hist) {
       : [{ to: p.n, data: LPX.call.positions(p.id) }, ...(P.gauge ? [{ to: P.gauge, data: LPX.call.growth(p.id) }] : [])]);
     const ask = b => ["eth_call", [{ to: MC3, data }, lpHex(b)]], [was, is] = await lpAsk(cid, "old", [ask(lo), ask(S.head)], lpRan);
     const at = was == null || is == null ? null : await lpSteps(cid, lo, S.head, was, is, ask, 80);
-    if (!at) return;
+    if (!at) throw new Error("i nodi non danno lo stato passato");
     const on = [P.gauge, ...(P.basic ? [P.pool] : [p.n])].filter(Boolean), names = new Set(P.basic ? [LPX.call.topic(a)] : [LPX.call.topic(p.id)]);
     const lg = await lpAsk(cid, "log", at.map(b => ["eth_getLogs", [{ address: on, fromBlock: lpHex(b), toBlock: lpHex(b) }]]), x => Array.isArray(x.result), 10);
-    if (lg.some(l => !l)) return;
+    if (lg.some(l => !l)) throw new Error("i nodi non danno gli eventi passati");
     const txs = new Map(lg.flat().filter(l => l.topics.some(t => names.has(String(t).toLowerCase()))).map(l => [l.transactionHash.toLowerCase(), { x: l.transactionHash.toLowerCase(), b: lpNum(l.blockNumber), t: lpNum(l.blockTimestamp), to: "" }]));
     await lpTake(cid, a, [...txs.values()].sort((x, y) => x.b - y.b), S, J, hist);
     (hist.tried = hist.tried || {})[p.key] = p.now;             // not again until something moves
