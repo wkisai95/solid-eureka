@@ -5,7 +5,7 @@ the forecast is the one of the two lines, that the splits made many at once earn
 trial says a split earned is the plain sum over pools and hours, with nothing of what comes after the trial's end. Then
 the forecasts of the past are made again without learning and with it, one every three hours, each day with what was
 known the day before, and compared on what they really earned. In between, the same for when.py: what a split made at
-any hour earned in each hour after it.
+any hour earned in each hour after it, and what the stakes of a wallet earned moving one at a time.
 """
 import copy
 import gzip
@@ -64,7 +64,8 @@ def main():
           f"once earn {np.mean(loss):.4f} of allocate.py's, {np.min(loss):.3f} at worst")
     assert worst < 1e-9 and np.mean(loss) > 0.99
 
-    at, made, mean = WH.splits(ft, model, share, size, votable)
+    expected = WH.expected(ft, model, share)
+    at, made, mean = WH.splits(ft, expected, share, size, votable)
     worst = 0.0
     for a in rng.integers(0, len(at), 12):
         c = st.col(int(at[a]))
@@ -84,6 +85,30 @@ def main():
     print(f"{len(at)} splits, one an hour: each hour after them by hand, largest difference {worst:.1e}; {asked['ages'][0][2]:.2f} times "
           f"the average vote at first, {asked['ages'][-1][2]:.2f} once free; the hour of the clock, by chance {asked['chance']:.0%} of the times")
     assert worst < 1e-9
+
+    # the stakes of a wallet: for each way to divide it a start at random, every hour of its history made by hand
+    worst, loss = 0.0, []
+    for parts in ((1.0,), *WH.STAKES):
+        for later in (0, WH.APART):
+            start, sizes = M.WARMUP + int(rng.integers(0, W)), [size * p for p in parts]
+            got, X = WH.wallet(st, expected, sizes, later, start, ft.T, votable), np.zeros((len(parts), len(st.keys)))
+            for c in range(start, ft.T):
+                for k, own in enumerate(sizes):
+                    gone = c - start - later * k
+                    if c == start or gone >= W and gone % W == 0:
+                        X[k] = 0.0
+                        rest, votes = X.sum(0), np.maximum(st.V[:, c], 1.0)
+                        X[k] = WH.pick(expected[c - M.WARMUP], st.V[:, c], rest, own, votable)
+                        assert abs(X[k].sum() / own - 1) < 1e-9 and (X[k] > 0).sum() <= WH.K
+                        pay, others = expected[c - M.WARMUP] * votes / (votes + rest) * (st.V[:, c] > 0), votes + rest
+                        best = AL.allocate(pay, others, np.zeros(len(pay)), own, votable, WH.K, 0.0, net_cost=0.0) / 100 * own
+                        loss.append(AL.earned(pay, others, X[k]).sum() / AL.earned(pay, others, best).sum())
+                hand = sum((max(st.F[i, c], 0) + st.I[i, c]) * X[:, i].sum() / (st.V[i, c] + X[:, i].sum()) for i in np.flatnonzero(X.any(0)))
+                worst = max(worst, abs(hand / max(got[c - start], 1e-12) - 1))
+    print(f"the stakes of a wallet: every hour by hand, largest difference {worst:.1e}; their splits earn {np.mean(loss):.4f} of "
+          f"allocate.py's, {np.min(loss):.3f} at worst; percent more than all together, at the same hour and {WH.APART} hours apart: "
+          + ", ".join(f"{'/'.join(f'{100 * p:.0f}' for p in parts)} {same:+.1f} {spaced:+.1f}" for parts, same, spaced, _ in asked["apart"]["stakes"]))
+    assert worst < 1e-9 and np.mean(loss) > 0.99
 
     rows, learn = {}, LN.learn
     for name in ("with", "without"):

@@ -33,6 +33,7 @@ CAP = 4.0
 FEW = 25                    # at least so many variants have to count: with fewer the average is chance
 ENOUGH = 4 * 24 // STEP     # trials before anything is learned
 LIVE = 120                  # pools looked at in a trial: the ones some variant could vote
+VERSION = 2                 # changes with what is learned and how: the lessons kept are made again (run.lessons)
 
 
 def variants():
@@ -43,7 +44,7 @@ def variants():
     return out
 
 
-def split_many(P, o, size, K, most=0.4, steps=16, near=None):
+def split_many(P, o, size, K, most=0.4, steps=18, near=None):
     """The splits of many variants at once: (indexes [variant, K], votes [variant, K]). P: what each variant expects of
     each pool; o: the votes of the others. At a price for a vote, each pool takes votes until the last one earns that
     much, up to `most` of the position, and the K that make most above that price are kept; the price is the one that
@@ -53,20 +54,34 @@ def split_many(P, o, size, K, most=0.4, steps=16, near=None):
     if K == 1:
         return np.argmax(P / (o + size), 1)[:, None], np.full((n, 1), float(size))
     top, q = size * max(most, 1.0 / K), np.sqrt(P * o)
-    if near is None:
-        hi = (P / o).max(1) + 1e-300                  # nobody buys at this price, everybody at the lowest
-        lo = hi * 1e-4
-    else:
-        lo, hi, steps = np.full(n, near / 6), np.full(n, near * 6), 11
-    for step in range(steps + 1):
-        price = hi if step == steps else np.sqrt(lo * hi)
+
+    def at(price):
         x = np.clip(q / np.sqrt(price)[:, None] - o, 0, top)
         i = np.argpartition(price[:, None] * x - P * x / (o + x), k - 1, 1)[:, :k] if k < m else np.repeat(np.arange(m)[None], n, 0)
-        y = x[rows, i]
-        used = y.sum(1)
-        if step < steps:
-            lo, hi = np.where(used >= size, price, lo), np.where(used >= size, hi, price)
-    return i, y * (size / np.maximum(used, 1e-9))[:, None]
+        return i, x[rows, i]
+    if near is None:
+        # nobody buys at the highest price; at the lowest, far under what the last vote earns in the K-th pool that has
+        # taken all it can, everybody does (a pool with a handful of votes puts the first a thousand times higher)
+        hi = (P / o).max(1) + 1e-300
+        lo = np.minimum(hi * 1e-4, 0.02 * -np.partition(-P * o / (o + top) ** 2, k - 1, 1)[:, k - 1] + 1e-300)
+    else:
+        lo, hi, steps = np.full(n, near / 6), np.full(n, near * 6), 11
+    for _ in range(steps):
+        price = np.sqrt(lo * hi)
+        enough = at(price)[1].sum(1) >= size
+        lo, hi = np.where(enough, price, lo), np.where(enough, hi, price)
+    # just above the price and just under it the pools kept may not be the same: the split that promises more
+    best = None
+    for price in (hi, lo):
+        i, y = at(price)
+        y = y * (size / np.maximum(y.sum(1), 1e-9))[:, None]
+        value = (P[rows, i] * y / (o[i] + y)).sum(1)
+        if best is None:
+            best, much = (i, y), value
+        else:
+            more = (value > much)[:, None]
+            best = np.where(more, i, best[0]), np.where(more, y, best[1])
+    return best
 
 
 def price_of(p, o, size, K):

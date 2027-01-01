@@ -161,6 +161,10 @@ button.lamps > span:last-child { padding-right: 6px; font-weight: 600; }
 .more { padding: 4px 0 6px; display: grid; gap: 14px; min-width: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 
+.turns { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.turns button { background: var(--slab); border: 1px solid var(--joint); border-radius: 4px; padding: 6px 4px; min-height: 52px; display: grid; align-content: center; text-align: center; min-width: 0; }
+.turns b { font-weight: 700; font-size: 16px; line-height: 1.3; } .turns small { font-size: 12px; line-height: 1.3; color: var(--ink2); white-space: nowrap; }
+.turns [aria-pressed="true"] { border-color: var(--mine); box-shadow: inset 0 0 0 1px var(--mine); }
 .howmany { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; }
 .howmany button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 4px; text-align: center; min-width: 0; }
 .howmany button:focus-visible { outline: 2px solid var(--others); outline-offset: 2px; }
@@ -293,6 +297,8 @@ footer { display: grid; gap: 8px; }
     <div class="wrap two" id="next" hidden>
       <div class="stack choice">
         <h2>Prossime 47 ore</h2>
+        <div class="turns nums" id="turns" role="group" aria-label="Quale stake sposti" hidden></div>
+        <p class="small quiet" id="turns-n" hidden></p>
         <div class="tar panel">
           <h3 id="say"></h3>
           <div class="duel nums" id="duel"></div>
@@ -436,6 +442,7 @@ footer { display: grid; gap: 8px; }
         <div class="scroll"><table class="tight" id="when-t"></table></div>
         <p class="small" id="when-b"></p>
         <p class="small" id="when-c"></p>
+        <div class="stack" id="when-d" style="gap:6px" hidden><h3>Se hai più stake</h3><p class="small" id="when-dt"></p><div class="scroll"><table class="tight" id="when-dl"></table></div></div>
       </div></details>
       </div>
       <p class="small quiet note" id="proof-n"></p>
@@ -705,7 +712,7 @@ const ALLOC = (() => {
 /* ==== end allocate ==== */
 
 /* ---- options: kept on this device; the first time, what the old radar had saved here ---- */
-const DEF = { pools: 8, least: 1, most: 40, cost: 2, off: [], keys: [], rules: [], blue: false, size: null, skip: [], win: 0, stb: false };
+const DEF = { pools: 8, least: 1, most: 40, cost: 2, off: [], keys: [], rules: [], blue: false, size: null, win: 0, stb: false };
 {
   const r = LS.json("radar-rd") || {}, num = (v, d) => { const x = numIn(v); return isFinite(x) ? x : d; };
   Object.assign(DEF, { wk: r.wk ?? true, pk: r.pk ?? true, comp: num(r.comp, 3), trend: num(r.trend, 0), spk: !!r.spk, spkK: num(r.spkK, 75), stbK: Math.max(1.1, num(r.stbK, 2)) });
@@ -716,6 +723,7 @@ if (!O) {
   O = { off: x.chainsOff || [], keys: x.keys || [], rules: x.rules || [], blue: !!r.blue, size: numIn(r.ap) > 0 ? Math.round(numIn(r.ap)) : null };
 }
 O = { ...DEF, ...O };
+delete O.skip;                                                                 // until 1/1/2027: the stakes left out of the only split
 const save = () => LS.set("alloc-v1", O);
 
 let D = null, SHARDS = {}, STAYS = {}, POSI = null, FLOG = null, ME = null, meErr = "", sol = {}, open = null, openRow = null, shown = 25;
@@ -754,13 +762,43 @@ const whyOut = p => p.x ? "non si può votare" : O.keys.includes(p.k) ? "esclusa
 const kindOf = p => /^CL/.test(p.t || "") ? "concentrata" : p.t === "stable" ? "basic stabile" : p.t === "volatile" ? "basic volatile" : "";
 const place = p => [p.c, kindOf(p) ? `${kindOf(p)}${/^CL/.test(p.t) ? " " + p.t.slice(2) : ""}` : ""].filter(Boolean).join(", ");
 
-/* the positions being moved: their votes leave the pools they are in */
-const chosen = () => ME && ME.pos ? ME.pos.filter(p => !O.skip.includes(p.id)) : [];
-function own() {
-  const out = {};
-  for (const p of chosen()) for (const a of p.at) out[a.k] = (out[a.k] || 0) + a.v;
-  return out;
+/* ---- whose turn it is. The stakes of a wallet move one at a time, each to pools of its own: the pools paid best take few votes and
+   do not stay the best for long, so votes that move a part at a time find more of them. What it is worth is measured by the engine
+   on its trials (engine/when.py, «apart»): when it stops paying, the page goes back to one split for all of them ---- */
+let TURN = null;                                                                // picked by hand: a stake's number, or "all"; until the page is closed
+const NEAR = 6 * H;
+/* what it is worth for a wallet divided more or less like this one, in percent: each to its own pools at the same hour, and some hours apart */
+function apart() {
+  const Q = D && D.when && D.when.apart, l = ME && ME.pos ? ME.pos.map(p => p.ap) : [], all = l.reduce((t, v) => t + v, 0);
+  if (!Q || l.length < 2 || !(l[1] >= all * 0.03)) return null;
+  const [, same, later, worst] = Q.stakes[l.length > 2 && l[2] >= all * 0.1 ? 2 : l[1] >= all * 0.25 ? 0 : 1];
+  return { hours: Q.hours, same, later, worst };
 }
+/* [{p, due: when to move it, by: the bigger stake it would move with, and waits for}], the next one first. Two that are free within
+   six hours of each other would always move as one: the smaller waits, once, and from then on they stay apart by themselves */
+function turns() {
+  const l = ME && ME.pos ? ME.pos : [], now = Date.now() / 1000, all = l.reduce((t, p) => t + p.ap, 0), gain = apart(), gap = gain ? gain.hours * H : 0, out = [];
+  for (const p of l) {                                                          // the biggest first
+    const x = { p, due: Math.max(p.placed ? p.ends : 0, now), by: null };
+    if (gap && p.ap >= all * 0.03) for (const q of out) {
+      const t = [q.p.last, q.due].find(t => Math.abs(x.due - t) < NEAR);
+      if (t != null && q.p.ap >= all * 0.03) { x.due = t + gap; x.by = q.p; }
+    }
+    out.push(x);
+  }
+  const ready = x => x.due <= now ? 0 : Math.round(x.due / H * 2);              // half an hour more or less is the same: the bigger goes first
+  return out.sort((a, b) => ready(a) - ready(b) || b.p.ap - a.p.ap);
+}
+const allAtOnce = () => TURN === "all" || TURN == null && (apart() || { later: 1 }).later <= 0;
+/* the stakes being moved: their votes leave the pools they are in */
+const chosen = () => { const l = turns(); return l.length < 2 || allAtOnce() ? l.map(x => x.p) : [(l.find(x => x.p.id === TURN) || l[0]).p]; };
+const votesOf = l => { const out = {}; for (const p of l) for (const a of p.at) out[a.k] = (out[a.k] || 0) + a.v; return out; };
+const own = () => votesOf(chosen());
+/* the votes of the other stakes stay where they are, and what a new vote takes from them does not count */
+let REST = {};
+const rest = () => { const c = chosen(); return votesOf((ME && ME.pos || []).filter(p => !c.includes(p))); };
+const keeps = (p, o) => REST[p.k] ? Math.max(0, 1 - REST[p.k] / o) : 1;
+const gives = (p, o, x) => ALLOC.earned(p.p * keeps(p, o), o, x);
 const mySize = () => { const c = chosen(); return c.length ? c.reduce((t, p) => t + p.ap, 0) : O.size || D.size; };
 const held = p => p.w ?? p.v;                                                  // the votes in it right now; v is the average of the hour
 const others = (p, mine) => Math.max(1, mine[p.k] ? held(p) - mine[p.k] : p.v);
@@ -811,19 +849,20 @@ const mean = () => { const a = apr(D.market.next, 1); return a == null ? "1×" :
 /* a calculation is kept until the data, the votes or the limits change */
 let kept = {}, keptFor = "";
 function solve(k) {
-  const now = JSON.stringify([D.generated, mySize(), own(), O.least, O.most, O.cost, O.off, O.keys, O.rules, O.blue, O.win, O.wk, O.pk, O.comp, O.trend, O.spk, O.spkK, O.stb, O.stbK]);
+  REST = rest();
+  const now = JSON.stringify([D.generated, mySize(), own(), REST, O.least, O.most, O.cost, O.off, O.keys, O.rules, O.blue, O.win, O.wk, O.pk, O.comp, O.trend, O.spk, O.spkK, O.stb, O.stbK]);
   if (now !== keptFor) { kept = {}; keptFor = now; }
   return kept[k] || (kept[k] = split(k));
 }
 function split(k) {
   const mine = own(), size = mySize(), pools = D.pools.filter(p => !whyOut(p));
-  const share = ALLOC.allocate(pools.map(p => ({ pay: worth(p), others: rivals(p, mine), net: p.c })), size,
+  const share = ALLOC.allocate(pools.map(p => { const o = rivals(p, mine); return { pay: worth(p) * keeps(p, o), others: o, net: p.c }; }), size,
     { pools: k, least: O.least / 100, most: O.most / 100, netCost: O.cost });
   const rows = pools.map((p, i) => ({ p, pc: share[i], x: share[i] / 100 * size, o: rivals(p, mine) })).filter(r => r.pc > 0);
   const c = fix(rows.length);
-  for (const r of rows) r.usd = ALLOC.earned(r.p.p, r.o, r.x) * c;
+  for (const r of rows) r.usd = gives(r.p, r.o, r.x) * c;
   rows.sort((a, b) => b.pc - a.pc || b.usd - a.usd);
-  return { rows, size, usd: rows.reduce((t, r) => t + r.usd, 0), last: Math.min(...rows.map(r => worth(r.p) * r.o / (r.o + r.x) ** 2)) };
+  return { rows, size, usd: rows.reduce((t, r) => t + r.usd, 0), last: Math.min(...rows.map(r => worth(r.p) * keeps(r.p, r.o) * r.o / (r.o + r.x) ** 2)) };
 }
 
 /* what the chosen positions should make in 47 hours staying where they are */
@@ -1097,8 +1136,6 @@ function where(p, now) {
   if (p.wf < 0.995) list.push(["Lo stake ha una scadenza: i voti pesano", pct(p.wf * 100)]);
   if (p.ap - p.placed > p.ap * 0.02 && p.placed) list.push(["Voti non allocati, che non rendono", int(p.ap - p.placed)]);
   const box = el("div", { class: "stack", style: "gap:8px" }, el("h3", null, "Adesso"), el("p", null, p.at.length ? "Vota " + p.at.map(a => p.at.length > 1 ? `${a.n} ${pct(a.v / p.placed * 100)}` : a.n).join(", ") + "." : "Non vota nessuna pool."), rows2({ class: "kv" }, list));
-  if (ME.pos.length > 1) box.append(el("label", { class: "tick", style: "justify-self:start" }, el("input", { type: "checkbox", checked: !O.skip.includes(p.id),
-    onchange: ev => { O.skip = ev.target.checked ? O.skip.filter(x => x !== p.id) : [...O.skip, p.id]; save(); open = null; render(); } }), "Conta questi voti nella divisione qui sotto"));
   return box;
 }
 
@@ -1106,9 +1143,26 @@ function where(p, now) {
 function band() { if (OLD) return way(); return D.track.by_k.find(b => b.k === D.track.ks[nearest(sol[O.pools].rows.length)]); }
 const MOVE_MIN = 0.15;
 
+/* the stakes, the next to move first, and why not all together */
+const FWD = fmt({ weekday: "short" });
+const soonAt = t => { const k = dayKey(t), now = Date.now() / 1000; return t <= now ? "adesso" : k === dayKey(now) ? "alle " + clock(t) : (k === dayKey(now + 86400) ? "domani" : FWD.format(new Date(t * 1000))) + " " + clock(t); };
+function drawTurns() {
+  const l = turns(), many = l.length > 1, on = chosen(), G = apart(), all = many && on.length > 1;
+  $("turns").hidden = $("turns-n").hidden = !many;
+  if (!many) return;
+  const pick = id => () => { TURN = id; open = null; render(); };
+  redraw($("turns"), l.map(x => el("button", { type: "button", "aria-pressed": String(!all && on[0] === x.p), onclick: pick(x.p.id) }, el("b", null, "#" + x.p.id), el("small", null, soonAt(x.due)))));
+  const more = G && G.later >= 0.5 ? pct(G.later) : "", late = l.filter(x => x.by);
+  $("turns-n").replaceChildren(all ? (more ? `Insieme vanno tutti nelle stesse pool. Uno alla volta, nelle prove, un wallet diviso così ha reso ${ilP(more)} in più.` : "Nelle prove spostarli uno alla volta non ha reso di più.")
+    : (more ? `Uno alla volta, ognuno con le sue pool: nelle prove un wallet diviso così ha reso ${ilP(more)} in più che spostando tutto insieme.` : "Uno alla volta, ognuno con le sue pool.")
+      + late.map(x => ` #${x.p.id} si libera quasi insieme a #${x.by.id}: questa volta aspetta ${G.hours} ore, poi restano sfalsati da soli.`).join(""),
+    " ", el("button", { type: "button", class: "link small", onclick: pick(all ? l[0].p.id : "all") }, all ? "Torna a uno alla volta" : "Fai una divisione sola per tutti"));
+}
+
 function drawNext() {
   const s = sol[O.pools], b = band(), avg = D.market.next * s.size, c = chosen(), now = Date.now() / 1000;
-  const placed = Object.keys(own()).length > 0, stay = c.length && placed ? staying() : null, a = apr(s.usd, s.size);
+  const placed = Object.keys(own()).length > 0, stay = c.length && placed ? staying() : null, a = apr(s.usd, s.size), turn = c.length === 1 ? turns().find(x => x.p === c[0]) : null;
+  drawTurns();
   const lo = b ? s.usd * b.p10 : null, hi = b ? s.usd * b.p90 : null, top = Math.max(hi || 0, s.usd, stay || 0, avg, 1);
   const bar = (label, v, color, range) => el("div", null, el("span", null, label, v !== avg && el("small", null, `${ratio(v, avg) || "–"} il medio`)), el("span", { class: "track" }, el("i", { style: `--c:${color};width:${(v / top * 100).toFixed(1)}%` }),
     range && el("s", { style: `left:${(lo / top * 100).toFixed(1)}%;width:${((hi - lo) / top * 100).toFixed(1)}%` })), el("span", null, el("b", null, usd(v)), el("small", null, `${usd(v / D.hours * 24)} al giorno`)));
@@ -1120,6 +1174,10 @@ function drawNext() {
   else {
     const locked = c.filter(p => p.ends > now), gain = s.usd - (stay || 0), rel = stay > 0 ? gain / stay : Infinity, names = l => l.map(p => "#" + p.id).join(", ");
     if (!placed) { say = "I voti sono fermi: allocali"; why = "Adesso non stanno rendendo niente. " + range; }
+    else if (turn && turn.by) {
+      say = `#${turn.p.id}: spostalo ${when(turn.due)}`;
+      why = `${turn.p.ends > now ? `Si libera ${when(turn.p.ends)}` : "È già libero"}, ma ${turn.due - Math.max(turn.p.ends, now) > 1.5 * H ? "aspettando " + Math.round((turn.due - Math.max(turn.p.ends, now)) / H) + " ore" : "aspettando un po'"} non si muove insieme a #${turn.by.id} e trova altre pool al loro meglio. ${range}`;
+    }
     else if (locked.length) {
       say = `${names(locked)} ${locked.length > 1 ? "bloccate" : "bloccata"} fino a ${when(Math.max(...locked.map(p => p.ends)))}`;
       why = `${rel >= MOVE_MIN ? `Spostando farebbe ${signed(gain, usd)} (${signed(rel * 100, x => pct(x))})` : gain > 0 ? `Con i dati di ora spostare darebbe solo ${usd(gain)} in più: meglio restare` : "Con i dati di ora è meglio restare"}. Riguardala appena ${locked.length > 1 ? "si liberano" : "si libera"}${D.when ? `: ogni ora di attesa dopo costa in media ${usd(s.usd * D.when.wait[2][1] / D.when.wait[2][0])}` : ""}. ${range}`;
@@ -1160,9 +1218,10 @@ function drawHowMany() {
   redraw($("howmany"), D.track.ks.map(k => el("button", { type: "button", "aria-pressed": String(k === O.pools), "aria-label": `${k} pool, ${usd(sol[k].usd)}`,
     onclick: () => { O.pools = k; open = null; save(); render(); } },
     el("span", { class: "bar" }, el("i", { style: `height:${Math.max(2, sol[k].usd / top * 78)}px` })), el("span", { class: "k" }, String(k)), el("span", { class: "v" }, sol[k].rows.length ? usd(sol[k].usd) : "–"))));
-  const b = OLD ? null : D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0], n = sol[O.pools].rows.length;
+  const b = OLD ? null : D.track.by_k.find(x => x.k === O.pools), one = D.track.by_k[0], n = sol[O.pools].rows.length, top30 = OLD ? null : D.track.by_k.reduce((t, x) => !t || x.got > t.got ? x : t, null);
   $("hm-note").textContent = (n < O.pools && n ? `Ne bastano ${n}: altre non aggiungono abbastanza. ` : "") +
-    (b && one ? `Con ${O.pools === 1 ? "una pool sola" : "al massimo " + O.pools + " pool"} negli ultimi 30 giorni avrebbe reso meno del voto medio ${ilP(pct(b.under * 100))} delle volte${O.pools === 1 ? "" : `, con una sola ${ilP(pct(one.under * 100))}`}.` : "");
+    (b && one ? `Con ${O.pools === 1 ? "una pool sola" : "al massimo " + O.pools + " pool"} negli ultimi 30 giorni avrebbe reso meno del voto medio ${ilP(pct(b.under * 100))} delle volte${O.pools === 1 ? "" : `, con una sola ${ilP(pct(one.under * 100))}`}.` : "") +
+    (b && top30 && top30.k > b.k && top30.got > b.got * 1.01 ? ` Con ${top30.k} avrebbe incassato ${ilP(pct((top30.got / b.got - 1) * 100))} in più.` : "");
 }
 
 /* what x votes of yours in pool k would have made in the last n hours, a yearly rate: every hour, what the pool paid for
@@ -1234,7 +1293,7 @@ const hoursText = b => { const h = t => String(hourOf(t)).padStart(2, "0"), k = 
 function figure(p, x, r) {
   const box = el("div", { class: "tar panel" }), n = sol[O.pools].rows.length || 1, o = others(p, own());
   if (!HIST) return box.append(el("p", { class: "quiet" }, "Lo storico orario non è ancora arrivato: riprova tra un minuto.")), box;
-  const w = SPANS.map(([n, t]) => ({ t, ...wouldRate(p.k, x, n) })), exp = apr(r ? r.usd : ALLOC.earned(p.p, rivals(p, own()), x) * fix(n), x), top = Math.max(...w.map(a => Math.max(a.apr || 0, a.avg || 0)), exp || 0, 1e-9);
+  const w = SPANS.map(([n, t]) => ({ t, ...wouldRate(p.k, x, n) })), exp = apr(r ? r.usd : gives(p, rivals(p, own()), x) * fix(n), x), top = Math.max(...w.map(a => Math.max(a.apr || 0, a.avg || 0)), exp || 0, 1e-9);
   const col = (t, a, avg, mine) => el("div", { class: mine ? "exp" : null }, el("b", null, pctA(a)), el("span", { class: "bar" }, el("i", { style: `height:${((a || 0) / top * 100).toFixed(1)}%` }), avg != null && el("u", { style: `bottom:${(avg / top * 100).toFixed(1)}%` })), el("small", null, t));
   box.append(el("h3", null, r ? `APR con i tuoi ${int(x)} voti` : `APR se ci mettessi ${int(x)} voti`),
     el("div", { class: "cols", role: "img", "aria-label": w.map(a => `${a.t}: ${pctA(a.apr)}, voto medio ${pctA(a.avg)}`).join("; ") + `; attesa nelle prossime ${D.hours} ore: ${pctA(exp)}` }, ...w.map(a => col(a.t, a.apr, a.avg)), col("attesa", exp, apr(D.market.next, 1), true)),
@@ -1296,7 +1355,7 @@ function detail(p, id, r) {
   const side = el("div", { class: "stack" }), box = el("div", { class: "more", id }, figure(p, r ? r.x : Math.round(mySize() / 10), r), side), s = sol[O.pools], x = r ? r.x : Math.round(mySize() / 10), list = [], add = (k, v) => list.push([k, v]);
   /* why what is expected is not what it made lately */
   if (HIST) {
-    const o = rivals(p, own()), c = fix(s.rows.length || 1), day = wouldRate(p.k, x, 24), exp = apr(ALLOC.earned(p.p, o, x) * c, x) || 0, usual = apr(ALLOC.earned(p.l, o, x) * c, x) || 0;
+    const o = rivals(p, own()), c = fix(s.rows.length || 1), day = wouldRate(p.k, x, 24), exp = apr(gives(p, o, x) * c, x) || 0, usual = apr(ALLOC.earned(p.l * keeps(p, o), o, x) * c, x) || 0;
     if (day.apr > day.avg * 1.5 && exp < day.apr * 0.9) side.append(el("p", { class: "small" }, `Nelle ultime 24 ore ha reso ${times(day.apr / day.avg)} il voto medio di Aero. Quando una pool rende così tanto, in due giorni quasi tutto l'eccesso sparisce: il picco finisce e arrivano altri voti.`));
     else if (OLD) {} else if (exp > (day.apr || 0) * 1.1 && p.i > p.p * 0.3) side.append(el("p", { class: "small" }, "La stima è più alta delle ultime 24 ore perché ci sono incentivi già in programma."));
     else if (exp > (day.apr || 0) * 1.1 && usual > exp) side.append(el("p", { class: "small" }, `La stima è più alta delle ultime 24 ore perché nelle ultime settimane rendeva di più, in media ${ilP(pctA(usual))}: in genere una pool così risale un po'.`));
@@ -1321,7 +1380,7 @@ function detail(p, id, r) {
   if (!w && id !== "p-" + p.k) acts.append(el("button", { type: "button", class: "btn", onclick: () => exclude(p) }, "Escludi questa pool"));
   else if (O.keys.includes(p.k)) acts.append(el("button", { type: "button", class: "btn", onclick: () => include(p) }, "Riprendila"));
   if (!r && !w && s.rows.length) {
-    const o = rivals(p, own()), edge = worth(p) * o / (o + 1) ** 2;
+    const o = rivals(p, own()), edge = worth(p) * keeps(p, o) * o / (o + 1) ** 2;
     side.append(el("p", { class: "small quiet" }, edge <= s.last ? "Non è nella divisione perché un voto qui rende meno dell'ultimo voto messo nelle altre." : "Non è nella divisione perché le pool scelte, tutte insieme, rendono di più entro i tuoi limiti."));
   } else if (w && !O.keys.includes(p.k)) side.append(el("p", { class: "small quiet" }, `Fuori dalla divisione: ${w}.`));
   if (acts.childNodes.length) side.append(acts);
@@ -1424,6 +1483,7 @@ function drawWhen() {
   const Q = D.when;
   $("when").hidden = !Q;
   if (!Q) return;
+  drawApart();
   const x = v => nf(1, 1).format(v), cost = h => { const w = Q.wait.find(q => q[0] === h)[1] * 100; return ilP(pct(w, w < 9.95 ? 1 : 0)); };
   $("when-a").textContent = `Appena i voti si liberano, perché una divisione rende soprattutto all'inizio. Ecco quanto ha preso, a mano a mano che invecchia, quella con ${Q.k} pool rifatta a ogni ora dal ${shortDay(Q.from)}.`;
   $("when-t").replaceChildren(el("thead", null, el("tr", null, ...["Ore dalla divisione", "Volte il voto medio"].map(t => el("th", { scope: "col" }, t)))),
@@ -1433,6 +1493,16 @@ function drawWhen() {
   const seen = `le divisioni fatte verso ${theHour(hi)} hanno reso ${d(Q.hours[hi])} della media e quelle verso ${theHour(lo)} ${d(Q.hours[lo])}`;
   $("when-c").textContent = Q.chance < 0.05 ? `Conta anche l'orario: ${seen}. Per caso una differenza così capita solo ${ilP(pct(Math.max(1, Q.chance * 100)))} delle volte.`
     : `L'orario invece non conta in modo riconoscibile: ${seen}, ma differenze così escono per caso ${ilP(pct(Q.chance * 100))} delle volte. Se un orario si stacca davvero, lo trovi scritto qui.`;
+}
+function drawApart() {
+  const Q = D.when && D.when.apart;
+  $("when-d").hidden = !Q;
+  if (!Q) return;
+  const good = Q.stakes.every(x => x[2] > 0), names = ["Due uguali", "Uno grande, uno da un decimo", "Tre uguali"], x = v => signed(v, v => pct(v, 1));
+  $("when-dt").textContent = (good ? "Spostane uno alla volta, ognuno nelle sue pool: quelle che rendono di più prendono pochi voti e non restano in cima a lungo." : "Per ora spostarli uno alla volta non conviene sempre.")
+    + " Ecco quanto avrebbero incassato in più, nelle stesse prove, che spostandoli insieme nelle stesse pool.";
+  $("when-dl").replaceChildren(el("thead", null, el("tr", null, ...["Stake", "Stessa ora", `${Q.hours} ore dopo`].map(t => el("th", { scope: "col" }, t)))),
+    el("tbody", null, ...Q.stakes.map(([, same, later], i) => el("tr", null, el("td", { style: "white-space:normal" }, names[i]), el("td", null, x(same)), el("td", null, el("b", null, x(later)))))));
 }
 const theHour = h => h === 0 ? "mezzanotte" : h === 1 ? "l'una" : h === 12 ? "mezzogiorno" : "le " + h;
 function drawLearn() {
@@ -2839,7 +2909,7 @@ function drawLimits() {
   const c = chosen();
   if (document.activeElement !== $("size")) $("size").value = int(mySize());
   $("size").disabled = c.length > 0;
-  $("size-n").textContent = c.length ? "Quelli delle tue posizioni." : "";
+  $("size-n").textContent = !c.length ? "" : ME.pos.length > c.length ? `Quelli di #${c[0].id}.` : "Quelli delle tue posizioni.";
   for (const k of ["least", "most", "cost"]) if (document.activeElement !== $(k)) $(k).value = O[k];
   for (const k of ["blue", "wk", "pk", "spk", "stb"]) $(k).checked = O[k];
   for (const k of ["win", "comp"]) $(k).value = String(O[k]);
@@ -2874,6 +2944,7 @@ function drawHow() {
     "Poi impara dai suoi risultati: ogni 3 ore 1.000 varianti dell'algoritmo rifanno tutte le prove finite, e la scelta delle pool si sposta verso quelle che avrebbero incassato di più. Lo fa solo finché, giudicato su prove che non aveva ancora visto, così incassa di più. Che cosa ha imparato si vede qui sopra.",
     `Le fee seguono anche il calendario: le pool di azioni tokenizzate, quando Wall Street è chiusa, fanno il ${st} di un giorno normale, le altre il ${ot}. Gli incentivi sono quelli già in programma, divisi con i voti che si aspetta.`,
     "Poi divide i tuoi voti in modo che l'ultimo voto renda uguale in ogni pool, perché ogni voto che aggiungi abbassa la resa di quelli che hai già messo.",
+    "Se hai più stake, li sposta uno alla volta: quello di turno sceglie le sue pool contando anche i voti che gli altri hanno già messo, perché nella stessa pool si toglierebbero incassi a vicenda. Quanto rende così lo misura ogni 3 ore sulle prove, e se smettesse di convenire tornerebbe a una divisione sola.",
     `Gli errori che restano vengono per metà dal mercato intero: nessuno sa quante fee farà Aero nei prossimi due giorni. Per questo accanto alla stima c'è un intervallo, e la stima viene corretta con i risultati degli ultimi 30 giorni.`,
     "In «Opzioni» puoi far calcolare la divisione sull'APR delle ultime ore, come faceva il Radar, con le sue regole. Le prove di questa sezione riguardano solo la previsione nuova.",
     "Gli APR di una pool sono quelli che avrebbero preso i voti che ci metteresti: ora per ora, quanto ha pagato diviso tra i voti che aveva allora, senza i tuoi, e quelli nuovi. Se la quota è grande rispetto alla pool sono più bassi di quelli che vedi su Aero, perché i tuoi voti si dividono la stessa torta.",
@@ -3054,7 +3125,7 @@ $("addr-f").addEventListener("submit", async ev => {
 $("copy").addEventListener("click", async () => {
   const s = sol[O.pools], by = {};
   for (const r of s.rows) (by[r.p.c] = by[r.p.c] || []).push(`${r.pc}% ${r.p.n}${kindOf(r.p) ? ` (${/^CL/.test(r.p.t) ? r.p.t : kindOf(r.p)})` : ""}`);
-  const text = Object.entries(by).map(([n, l]) => n + "\n" + l.join("\n")).join("\n\n");
+  const c = chosen(), text = (c.length && ME.pos.length > c.length ? `Stake #${c[0].id}\n\n` : "") + Object.entries(by).map(([n, l]) => n + "\n" + l.join("\n")).join("\n\n");
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
     const t = el("textarea", { style: "position:fixed;opacity:0" }); t.value = text; document.body.append(t); t.select();

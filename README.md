@@ -56,6 +56,10 @@ Il codice è in `engine/`, ed è tutto qui.
    come le avrebbero messe le prove finite fino ad allora, usate sui due giorni dopo. Se imparare così non avesse fatto
    incassare di più, le leve tornano a zero da sole. Quello che impara cambia la scelta delle pool e la divisione, non la
    cifra stimata: con le leve la stima prometterebbe il 12% di troppo, con i calcoli dei punti sopra l'1%.
+8. **Uno stake alla volta** (`when.py`). Gli stake di un wallet non si spostano insieme: ognuno ha le sue pool e il suo
+   orario, e quando sceglie conta anche i voti che gli altri hanno già messo, perché nella stessa pool si toglierebbero
+   incassi a vicenda. Quanto rende così si misura ogni 3 ore sulle prove; se smettesse di convenire, la pagina tornerebbe da
+   sola a una divisione unica.
 
 ## Quanto ci prende
 
@@ -126,9 +130,41 @@ voti hanno preso, in volte il voto medio:
 | 8 pool | 1,49 | 1,51 | +1% (da 0 a +3) |
 | 20 pool | 1,54 | 1,54 | 0% (da −2 a +1) |
 
-È poco, e con molte pool niente: quasi tutto l'errore che resta non si può prevedere. Dovrebbe crescere con le prove, che
-adesso sono meno di 400. Provati e lasciati fuori, perché non aiutano: dare più peso ai giorni recenti o alle pool che si
-possono scegliere, altre memorie, un errore tipico per ogni pool. Si rifà con `tests/learn.py`.
+È poco, e con molte pool quasi niente. Non è il modo di imparare: è che quasi tutto l'errore che resta non si può prevedere.
+Il primo gennaio 2027 sono stati provati, sempre in avanti e sugli stessi giorni:
+
+- più di 100 segnali in più: memorie da un'ora e mezza a due settimane, stesse ore dei giorni prima, altre pool dello
+  stesso token o della stessa coppia, volume della coppia ovunque, liquidità, prezzi e ampiezza, fine settimana pool per
+  pool, età, incentivi passati, voti che entrano ed escono, e chi li sposta: anche seguire gli stakes che hanno votato
+  meglio. Sulle pool che si possono scegliere nessuno sposta la previsione di più del 3%, e tutti insieme la peggiorano;
+- altri modi di imparare: alberi di decisione sopra la regressione, somme al posto dei prodotti, un calcolo per ogni tratto
+  delle 47 ore, medie di più modelli, una seconda regressione sulle sole pool che si scelgono, la pendenza esatta
+  dell'incasso al posto delle varianti a caso, 2.400 varianti invece di 1.000, le stesse prove in mercati con metà delle
+  pool tolte a caso, giorni vecchi che contano meno;
+- aspettare, dopo lo sblocco, il momento in cui la divisione promette più del solito.
+
+Nessuno fa meglio di quello che c'è, o lo fa di meno di quanto cambia per caso. Si rifà con `tests/learn.py`.
+
+### Uno stake alla volta
+
+Le pool che rendono di più prendono pochi voti e non restano in cima a lungo. Voti che si spostano un pezzo alla volta, e non
+tutti nelle stesse pool, ne trovano di più. Nelle stesse ore, con previsioni fatte solo sui giorni prima, 381.000 voti divisi
+in più stake hanno incassato in più, rispetto a spostarli tutti insieme nelle stesse pool:
+
+| Stake | Pool per stake | Stessa ora | Dopo 6 ore | Dopo 12 ore | Le due metà del periodo, a 12 ore |
+|---|---|---|---|---|---|
+| Due uguali | 3 | +1,8% | +5,3% | **+6,5%** | +7,0% e +5,8% |
+| | 8 | +2,4% | +4,9% | **+7,5%** | +8,5% e +5,0% |
+| Uno grande, uno da un decimo | 3 | +1,7% | +2,9% | **+3,2%** | +3,1% e +3,2% |
+| | 8 | +2,6% | +3,2% | **+4,3%** | +4,5% e +3,5% |
+| Tre uguali | 3 | +3,5% | +9,4% | **+10,1%** | +10,7% e +7,1% |
+| | 8 | +4,0% | +10,1% | **+10,6%** | +11,0% e +9,1% |
+
+Più di 12 ore non aggiungono altro. In mercati con metà delle pool tolte a caso il vantaggio è un po' più piccolo, ma c'è
+quasi sempre (almeno 11 volte su 12). Il motore lo rimisura ogni 3 ore con il modello di adesso e viene un po' più basso: 4%,
+3% e 8%. Due stake che si liberano a meno di 6 ore l'uno dall'altro si muoverebbero sempre insieme: la pagina fa aspettare 12
+ore il più piccolo, una volta sola, e da lì in poi restano sfalsati. Oggi Aero non lascia dividere uno stake in due: la
+funzione c'è nel contratto (`withdrawToNFT`) ma è riservata.
 
 ### Quando riallocare
 
@@ -152,8 +188,8 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   quanto fanno al giorno tutti insieme. Toccando uno stake escono la classifica anche tra quelli sopra i 10 mila e i
   dettagli ora per ora: una luce per ognuna delle 168 ore, le ore di ogni giorno con incassi, APR e voto medio di Aero,
   ogni ora pool per pool (quanto ha pagato la pool, a quanti voti, la tua parte), quanto ha reso ogni scelta degli ultimi
-  7 giorni. Sotto, le **prossime 47 ore**: quanto fai restando e quanto spostando, in tutto, al giorno e rispetto al voto
-  medio, le opzioni, la divisione dei voti, quante pool usare. Consiglia di spostare solo se il guadagno atteso è almeno del
+  7 giorni. Sotto, le **prossime 47 ore**: con più stakes quale tocca spostare e quando, poi quanto fai restando e quanto
+  spostando, in tutto, al giorno e rispetto al voto medio, le opzioni, la divisione dei voti, quante pool usare. Consiglia di spostare solo se il guadagno atteso è almeno del
   15%, perché spostando resti bloccato altre 47 ore. «Segui senza votare» salva la divisione di adesso e dopo 47 ore
   dice quanto avrebbe reso.
 
@@ -241,7 +277,7 @@ della pagina su 39 divisioni in corso, il posto è lo stesso o quasi: di solito 
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `tests/check.py` | Il controllo di ogni ora: i conti tornano, e le stesse divisioni fatte senza rendono meno |
 | `tests/lp.js` | Le LP: dalle ricevute di un wallet finto i conti tornano con quelli a mano, e così il testo di DeBank |
-| `tests/learn.py` | Quello che impara dalle prove e quando riallocare: i conti tornano, e quanto avrebbe aggiunto sul passato |
+| `tests/learn.py` | Quello che impara dalle prove, quando riallocare e gli stake uno alla volta: i conti tornano, e quanto avrebbe aggiunto sul passato |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
 
 Sul ramo `data`, a ogni giro: `alloc.json` (quello che legge la pagina), `alloclog.json` (le previsioni degli ultimi

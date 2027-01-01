@@ -176,7 +176,7 @@ def lessons(st, ft, model, size, votable, log):
     if kept.get("model") != M.VERSION or not 0.8 < (kept.get("size") or 0) / size < 1.25:
         kept = {}
     upto = max((st.ts(c) + W * HOUR for c in range(max(0, ft.T - W - LN.STEP + 1), ft.T - W + 1) if LN.starts(st, c)), default=None)
-    if upto is None or kept.get("upto") == upto:
+    if upto is None or (kept.get("upto"), kept.get("v")) == (upto, LN.VERSION):
         return kept
     t0 = time.time()
     try:
@@ -184,7 +184,7 @@ def lessons(st, ft, model, size, votable, log):
     except Exception as e:                      # the forecast goes on with what it knew
         log(f"engine: nothing learned ({type(e).__name__}: {str(e)[:200]})")
         return kept
-    st.meta["lessons"] = new = {**new, "model": M.VERSION, "size": size, "upto": upto}
+    st.meta["lessons"] = new = {**new, "v": LN.VERSION, "model": M.VERSION, "size": size, "upto": upto}
     try:
         new["when"] = WH.when(ft, model, size / 10, size, votable, new["z"])
     except Exception as e:                      # the page leaves it out
