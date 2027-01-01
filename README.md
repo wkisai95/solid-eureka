@@ -222,7 +222,7 @@ almeno 10 mila a 5, 6 e 7 (`tests/places.py`).
 Il posto delle divisioni in verifica viene dalla stessa classifica, rifatta per le ore di ognuna (`stays.py`, `Crowd`): che
 cosa ha reso ora per ora ogni voto degli stakes grandi, con le pool e i voti di allora, contro quello che ha reso un voto
 della divisione. Nella tabella c'è quello di mezzo: metà delle volte è andata meglio, metà peggio. Rifatto con i conti
-della pagina, su 19 divisioni in corso, il posto è lo stesso o quasi (al massimo 6 posti su 776).
+della pagina su 39 divisioni in corso, il posto è lo stesso o quasi: di solito a 1 di distanza su 776, una volta a 24.
 
 ## I file
 

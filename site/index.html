@@ -968,10 +968,10 @@ function drawRunways() {
   if (!addr) return say("Quanto rendono davvero i tuoi sAERO", "Scrivi l'indirizzo del wallet: compare l'APR effettivo di ogni posizione. L'indirizzo resta su questo dispositivo.");
   if (!has) return meErr ? say("Non riesco a leggere i tuoi sAERO", meErr) : say("Leggo i tuoi sAERO…");
   if (!ME.pos.length) return say("Questo wallet non ha sAERO", "Prova con un altro indirizzo.");
-  const ranked = ME.pos.filter(p => p.rank && p.placed), least = ranked.length ? ranked[0].rank.least[big(ranked[0].rank)] : 0, small = ranked.filter(p => p.placed < least);
+  const ranked = ME.pos.filter(p => p.rank && p.placed), least = ranked.length ? ranked[0].rank.least[big(ranked[0].rank)] : 0, small = ranked.filter(p => p.placed < least), one = small.length < 2;
   box.classList.toggle("many", ME.pos.length > 1);
   redraw(box, [el("h2", { style: "font-size:17px;font-stretch:94%;font-weight:600" }, ME.pos.length > 1 ? "APR effettivo dei tuoi stakes" : "APR effettivo dei tuoi sAERO"), total(), ...ME.pos.map(runway),
-    ranked.length && el("p", { class: "small quiet" }, `Il posto è tra gli stakes con almeno ${int(least / 1000)} mila sAERO, per quanto ha reso ogni voto.` + (small.length ? ` ${small.length === ME.pos.length ? "Il tuo è più piccolo" : small.map(p => "#" + p.id).join(", ") + (small.length > 1 ? " sono più piccoli" : " è più piccolo")}: è il posto che ${small.length > 1 ? "avrebbero" : "avrebbe"}.` : ""))].filter(Boolean));
+    ranked.length && el("p", { class: "small quiet" }, `Il posto è tra gli stakes con almeno ${int(least / 1000)} mila sAERO, per quanto ha reso ogni voto.` + (small.length ? ` ${small.length === ME.pos.length ? (one ? "Il tuo" : "I tuoi") : small.map(p => "#" + p.id).join(", ")} ${one ? "è più piccolo: è il posto che avrebbe" : "sono più piccoli: è il posto che avrebbero"}.` : ""))].filter(Boolean));
 }
 /* what all of them together make a day */
 function total() {
