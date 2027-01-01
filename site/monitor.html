@@ -1668,7 +1668,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   // its sender and number
   const lpMark = new Map(), lpGood = new Set(), lpLate = {}, lpSlot = {}, lpMc = {}, MC3 = "0xca11bde05977b3631167028862be2a173976ca11";
   const lpPace = u => /\/\/mainnet\.base\.org/.test(u) ? 42 : /drpc/.test(u) ? 90 : /tenderly/.test(u) ? 40 : 10;        // milliseconds a question: Base's own node takes 25 a second
-  const lpPause = m => /rate|limit|too many|429|busy|capacity|exceed/i.test(m) ? 3e3
+  const lpPause = m => /header|unknown block|block not found|beyond|future|rate|limit|too many|429|busy|capacity|exceed/i.test(m) ? 3e3
     : /archive|prun|histor|not (available|supported|found|allowed)|does not exist|whitelist|filter|reject|token|plan|method|core evm|state/i.test(m) ? 864e5 : 6e4;
   const lpShun = (kind, url, ms) => lpMark.set(kind + "|" + url, Date.now() + ms);
   /* the nodes for a kind of question, the best one first: one that has already answered it, not slow, with less to wait */
@@ -1866,19 +1866,22 @@ table.rank th { white-space: normal; vertical-align: bottom; }
 
   // ---- every transaction a wallet sent, read once: from its number on a node that finds them that way, else from the
   // explorer's list, else closing in on the blocks where that number went up. Then their receipts.
-  /* the blocks after lo, up to hi, where the answer to a question changed, closing in on all of them together.
-     ask(block): the question; was, is: its answers at lo and hi */
-  async function lpSteps(cid, lo, hi, was, is, ask, most) {
+  /* the blocks after lo, up to hi, where the answer to a question changed, closing in on all of them together: null when no
+     node answers, 0 when they are more than `most`. ask(block): the question; was, is: its answers at lo and hi; key(answer):
+     the part of it that counts */
+  async function lpSteps(cid, lo, hi, was, is, ask, most, key = x => x) {
+    was = key(was); is = key(is);
     let open = was === is ? [] : [[lo, hi, was, is]];
     const hit = [];
     for (let step = 0; open.length && step < 40; step++) {
       hit.push(...open.filter(([x, y]) => y - x <= 1).map(([, y]) => y));
       open = open.filter(([x, y]) => y - x > 1);
-      if (open.length > most) return null;
+      if (open.length > most) return 0;
       // each stretch in five, in two when they are many: fewer rounds, and a round is what takes time
       const cut = open.map(([x, y]) => { const n = Math.min(open.length > 10 ? 2 : 5, y - x); return Array.from({ length: n - 1 }, (_, i) => x + Math.floor((y - x) * (i + 1) / n)); });
-      const r = await lpAsk(cid, "old", cut.flat().map(ask), lpRan);
-      if (r.some(h => h == null)) return null;
+      const got = await lpAsk(cid, "old", cut.flat().map(ask), lpRan);
+      if (got.some(h => h == null)) return null;
+      const r = got.map(key);
       let at = 0;
       open = open.flatMap(([x, y, p, q], i) => {
         const b = [x, ...cut[i], y], v = [p, ...r.slice(at, at += cut[i].length), q];
@@ -1976,6 +1979,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
   /* Positions that do not add up were opened or moved by someone else for the wallet: an app that sends its transactions, a
      contract that is the wallet. The blocks where their accounts changed, in the gauge and in the position manager, say
      where to look. One that is not held any more, and was not seen closing, too */
+  const lpMoving = new Set();                        // the position managers whose positions() has the fees of the moment in it
   const lpOff = (p, h) => LPX.liqOf(h ? h.ev : []) !== (p.basic ? p.wallet + p.staked : p.pos.Lb);
   async function lpTrace(cid, a, S, J, hist) {
     const first = Math.max(0, (J.chains[cid].from || 1) - 1), held = new Set(S.list.map(p => p.key));
@@ -1988,11 +1992,20 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     const todo = list.filter(p => (hist.tried || {})[p.key] !== p.now).slice(0, 20);
     if (todo.length) lpStatus("Cerco i depositi che mancano…");
     await lpEach(todo, 3, async p => {
-      const P = p.P, lo = (hist.ids[p.key] || {}).sure || first;
+      const P = p.P, lo = (hist.ids[p.key] || {}).sure || first, hi = S.head - 64;
       const data = LPX.agg3(P.basic ? [{ to: P.pool, data: LPX.call.balanceOf(a) }, { to: P.gauge, data: LPX.call.balanceOf(a) }, { to: P.gauge, data: LPX.call.paid(a) }]
         : [{ to: p.n, data: LPX.call.positions(p.id) }, ...(P.gauge ? [{ to: P.gauge, data: LPX.call.growth(p.id) }] : [])]);
-      const ask = b => ["eth_call", [{ to: MC3, data }, lpHex(b)]], [was, is] = await lpAsk(cid, "old", [ask(lo), ask(S.head)], lpRan);
-      const at = was == null || is == null ? null : await lpSteps(cid, lo, S.head, was, is, ask, 80);
+      // of a concentrated position: its liquidity, the fees already counted where they stand still, and its gauge's growth
+      const key = h => {
+        if (P.basic || h.length < 130) return h;
+        const [[ok, d], g] = LPX.agg3Out(h);
+        return (ok && d.length > 2 ? (lpMoving.has(p.n) ? [7] : [7, 8, 9, 10, 11]).map(i => LPX.at(d, i)).join() : "") + "|" + (g ? g[1] : "");
+      };
+      const ask = b => ["eth_call", [{ to: MC3, data }, lpHex(b)]], [was, is] = await lpAsk(cid, "old", [ask(lo), ask(hi)], lpRan);
+      const look = () => was == null || is == null ? null : lpSteps(cid, lo, hi, was, is, ask, 80, key);
+      let at = await look();
+      if (at === 0 && !P.basic && !lpMoving.has(p.n)) { lpMoving.add(p.n); at = await look(); }
+      if (at === 0) throw new Error("troppi movimenti fatti da altri contratti");
       if (!at) throw new Error("i nodi non danno lo stato passato");
       const on = [P.gauge, ...(P.basic ? [P.pool] : [p.n])].filter(Boolean), names = new Set(P.basic ? [LPX.call.topic(a)] : [LPX.call.topic(p.id)]);
       const lg = await lpAsk(cid, "log", at.map(b => ["eth_getLogs", [{ address: on, fromBlock: lpHex(b), toBlock: lpHex(b) }]]), x => Array.isArray(x.result), 10);
