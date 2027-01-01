@@ -159,6 +159,12 @@ token, gli RPC pubblici e l'explorer di ogni rete, la pool AERO più liquida di 
 - **Prezzi**: ogni movimento vale al prezzo del suo momento, da DefiLlama; se manca, dalle candele orarie di GeckoTerminal
   della pool stessa (le emissioni da quelle della pool AERO), poi dal prezzo della pool ricavato dal movimento stesso con
   lo stablecoin a 1 dollaro. Un movimento senza nessuno di questi prende il prezzo di oggi ed è segnato.
+- **Che cosa conta**: nei totali le pool con la spunta. All'inizio sono quelle dove il wallet ha qualcosa adesso; le scelte
+  diverse restano sul dispositivo (`radar-lp-pick`), e valgono anche nella pagina principale. La storia di ogni posizione è divisa dove non
+  restava più niente (`LPX.stretches`): l'ultima parte, se è aperta, è quella attiva, e quello che c'era prima va tra le
+  «Pool chiuse» con i suoi conti, come le posizioni chiuse del tutto. Un incasso dopo la chiusura è della parte chiusa.
+  Con la spunta su tutte e due le parti di una pool i conti si rifanno insieme, così quello che è passato dall'una all'altra
+  entro 48 ore è messo una volta sola.
 - **Messo**: i depositi ai prezzi del loro momento. Non sono soldi nuovi, fino a quanto è uscito dalla stessa pool
   nelle 48 ore prima: prima il capitale ritirato da un'altra tua posizione della pool (un cambio di range, «spostati»),
   poi i rewards (emissioni e fee, «reinvestiti»). Un reward reinvestito resta un deposito: dal suo momento segue il

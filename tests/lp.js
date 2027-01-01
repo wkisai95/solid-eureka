@@ -50,6 +50,17 @@ near(C.net, 28 * p0(5) + 16 - (30 * p0(4) + 15) + 1 + 1 * p0(5), "profit of the 
 const D = LPX.ledger(coins(got.basic.get(BPOOL), "b"), { ...now, v0: 24, v1: 12 });
 near(D.net, 24 * p0(9) + 12 + 17 * p0(7) + 8 - (40 * p0(2) + 20) + 1.5, "profit of the basic pool");
 
+/* what is open now and what was closed before: a story is cut where nothing is left, and what is collected after belongs to
+   the part that ended. Then the two parts of a pool, each on its own and together */
+const ev = (b, k, L) => ({ b, i: 0, k, ...(L == null ? {} : k[0] === "l" ? { L: String(L) } : { l: String(L) }) }), cut = l => { const r = LPX.stretches(l); return [r.list.map(x => x.map(e => e.b).join(" ")).join(" | "), r.on]; };
+assert.deepEqual(cut([ev(1, "inc", 100), ev(2, "emc"), ev(3, "dec", 100), ev(4, "col"), ev(5, "emc"), ev(6, "inc", 50), ev(7, "dec", 20)]), ["1 2 3 4 5 | 6 7", true], "closed and opened again");
+assert.deepEqual(cut([ev(9, "fee"), ev(1, "lin", 10n ** 15n), ev(8, "lout", 10n ** 15n - 7n)]), ["1 8 9", false], "a few units left are nothing, and the order is the chain's");
+assert.deepEqual(cut([ev(0, "emc"), ev(1, "lin", 5), ev(2, "lin", 5)]), ["0 1 2", true], "never empty");
+const q = (k, d, a0, more) => ({ t: d * DAY, b: d, i: 0, id: "1", k, a0, a1: 0, p0: p0(d), p1: 1, ...more }), before = [q("inc", 1, 100), q("dec", 5, 90)], after = [q("inc", 6, 120, { id: "2" })], held = { ...now, v0: 130, v1: 0 };
+const both = LPX.ledger([...before, ...after], held), shut = LPX.ledger(before, now), open = LPX.ledger(after, held);
+near(open.own, 120 * p0(6), "the open part starts from its own deposit"); near(both.net, open.net + shut.net, "together they make what they make apart");
+near(both.own, 100 * p0(1) + 120 * p0(6) - 90 * p0(5), "what went from one to the other was put in once");
+
 /* the text of a DeBank page, a line for every cell or everything on tabs */
 const bank = new Function("LS", part(page, "const bankUsd = ", "let BANK = ").replace(/let BANK = $/, "") + "\nreturn { bankRead, bankKey };")();
 const TEXT = ["Portfolio", "$12,345", "+1.23%", "Base", "$10,000", "81%", "Wallet", "$1,500.12", "Token", "Price", "Amount", "USD Value", "AERO", "$0.4057", "1,234.5678", "$500.86", "WETH", "$3,012.11", "0.3318", "$999.26",

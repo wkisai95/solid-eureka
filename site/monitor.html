@@ -1530,6 +1530,19 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     // the liquidity a position's stored history adds up to (deposits minus withdrawals; LP in and out for a basic pool)
     const liqOf = ev => ev.reduce((s, e) => e.k === "inc" ? s + BigInt(e.l || "0") : e.k === "dec" ? s - BigInt(e.l || "0")
       : e.k === "lin" ? s + BigInt(e.L || "0") : e.k === "lout" ? s - BigInt(e.L || "0") : s, 0n);
+    // the same history in stretches: one ends when nothing is left in the position (a millionth of what there was is
+    // nothing), and what is collected after that belongs to it. on: there is something in the last one
+    const stretches = ev => {
+      const list = []; let left = 0n, top = 0n, on = false;
+      for (const e of ev.slice().sort((a, b) => a.b - b.b || a.i - b.i)) {
+        const L = BigInt(e.l || e.L || "0"), up = (e.k === "inc" || e.k === "lin") && L > 0n;
+        if (!list.length || (up && !on && top > 0n)) { list.push([]); left = top = 0n; }
+        list[list.length - 1].push(e);
+        if (up) { left += L; on = true; if (left > top) top = left; }
+        else if (e.k === "dec" || e.k === "lout") { left -= L; if (left * 1000000n <= top) on = false; }
+      }
+      return { list, on };
+    };
 
     // A basic pool: what an address put in and took out, from the logs of the pool (its LP token) and of its gauge.
     // LP comes in when it reaches the wallet from anywhere but the gauge, or when someone else stakes it for the
@@ -1612,7 +1625,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       for (const [B, logs] of logsOf) { const ev = basicEvents(logs, all, { addr: ctx.a, pool: B.pool, gauge: B.gauge }); if (ev.length) basic.set(B.pool, ev); }
       return { cl: [...cl.values()].filter(p => p.mine), basic };
     }
-    return { liqOf, basicEvents, read, TB, S, T, call, agg3, agg3Out, uintArr, str, position, event, topicAddr, at, addrAt, i24, sqrtAt, amounts, impliedSqrt, rel,
+    return { liqOf, stretches, basicEvents, read, TB, S, T, call, agg3, agg3Out, uintArr, str, position, event, topicAddr, at, addrAt, i24, sqrtAt, amounts, impliedSqrt, rel,
       candleAt, ledger, strip };
   })();
 
@@ -2199,47 +2212,85 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     }
     return out;
   }
-  function lpShow(Q) {
-    const J = Q.J, { groups, gone, lost } = lpGroups(Q), pools = [];
-    for (const g of groups.values()) {
-      const P = g.P, ev = [], coll = {};
-      let v0 = 0, v1 = 0, pend = 0, histOk = true, approx = 0, sp = null, rel = null;
-      for (const p of g.pos) {
-        sp = sp || p.sp;
-        if (rel == null && p.rel != null) rel = p.rel;
-        if (p.short) histOk = false;
-        if (p.basic) g.deferred += p.deferredAmt || 0;
-        if (p.h) for (const e of p.h.ev) {
-          if (e.pf) approx++;
-          const base = { t: e.t, b: e.b, i: e.i, id: p.id };
-          if (lpInAero(e)) ev.push({ ...base, k: e.k, amt: lpAmt(e.ra, 18), pa: e.pa || 0 });
-          else if (e.k === "lin" || e.k === "lout") {
-            // LP that came or went without a Mint or Burn: its tokens at today's reserves
-            let a0, a1;
-            if (e.r0 != null) { a0 = lpAmt(e.r0, P.d0); a1 = lpAmt(e.r1, P.d1); }
-            else { approx++; const L = BigInt(e.L); a0 = p.S > 0n ? lpAmt(p.res[0] * L / p.S, P.d0) : 0; a1 = p.S > 0n ? lpAmt(p.res[1] * L / p.S, P.d1) : 0; }
-            ev.push({ ...base, k: e.k === "lin" ? "inc" : "dec", direct: true, a0, a1, p0: e.p0 || 0, p1: e.p1 || 0 });
-          } else ev.push({ ...base, k: e.k, a0: lpAmt(e.r0, P.d0), a1: lpAmt(e.r1, P.d1), p0: e.p0 || 0, p1: e.p1 || 0 });
-        }
-        if (p.amt) { v0 += p.amt[0]; v1 += p.amt[1]; }
-        if (p.pend) pend += p.pend;
-        if (p.coll) coll[p.id] = p.coll;
+  /* What counts in the profit: unless the user says otherwise the positions open now, and not the closed ones. The choices that
+     differ from this stay on the device */
+  const LP_PICK = "radar-lp-pick";
+  let lpPicks = {};
+  try { lpPicks = JSON.parse(localStorage.getItem(LP_PICK) || "{}") || {}; } catch (e) { /* as if there were none */ }
+  const lpCounts = x => lpPicks[x.key] == null ? !x.closed : !!lpPicks[x.key];
+  function lpPick(x, on) {                        // without a pool: back to the open ones
+    if (!x) lpPicks = {}; else if (on === !x.closed) delete lpPicks[x.key]; else lpPicks[x.key] = on ? 1 : 0;
+    try { localStorage.setItem(LP_PICK, JSON.stringify(lpPicks)); } catch (e) { /* it lasts until the page is closed */ }
+    lpSum(); lpRender();
+  }
+  /* a position in two parts: what is open now, from the last time it was empty, and what was closed before. One whose story
+     does not add up stays whole */
+  function lpParts(p) {
+    const has = p.basic ? p.wallet + p.staked : p.pos ? p.pos.Lb : 0n, shut = { closed: true };
+    if (p.closed) return [null, p];
+    if (!p.h || LPX.liqOf(p.h.ev) !== has) return has > 0n ? [p, null] : [null, { ...p, ...shut }];
+    const { list, on } = LPX.stretches(p.h.ev), part = (ev, more) => ({ ...p, short: !ev.every(lpPriced), h: { ...p.h, ...(p.pos ? { tl: p.pos.tl, tu: p.pos.tu } : {}), ev }, ...more });
+    if (!on) return [null, part(p.h.ev, shut)];                    // nothing left but something to collect
+    const now = list.pop(), before = list.flat();
+    return [part(now), before.length ? part(before, { ...shut, pos: null, wallet: 0n, staked: 0n, amt: null, coll: null, pend: 0 }) : null];
+  }
+  /* the accounts of the positions of a pool that are open, or of the closed ones */
+  function lpSide(Q, P, pos, closed, deferred) {
+    const ev = [], coll = {};
+    let v0 = 0, v1 = 0, pend = 0, histOk = true, approx = 0, sp = null, rel = null;
+    for (const p of pos) {
+      sp = sp || p.sp;
+      if (rel == null && p.rel != null) rel = p.rel;
+      if (p.short) histOk = false;
+      if (p.h) for (const e of p.h.ev) {
+        if (e.pf) approx++;
+        const base = { t: e.t, b: e.b, i: e.i, id: p.id };
+        if (lpInAero(e)) ev.push({ ...base, k: e.k, amt: lpAmt(e.ra, 18), pa: e.pa || 0 });
+        else if (e.k === "lin" || e.k === "lout") {
+          // LP that came or went without a Mint or Burn: its tokens at today's reserves
+          let a0, a1;
+          if (e.r0 != null) { a0 = lpAmt(e.r0, P.d0); a1 = lpAmt(e.r1, P.d1); }
+          else { approx++; const L = BigInt(e.L); a0 = p.S > 0n ? lpAmt(p.res[0] * L / p.S, P.d0) : 0; a1 = p.S > 0n ? lpAmt(p.res[1] * L / p.S, P.d1) : 0; }
+          ev.push({ ...base, k: e.k === "lin" ? "inc" : "dec", direct: true, a0, a1, p0: e.p0 || 0, p1: e.p1 || 0 });
+        } else ev.push({ ...base, k: e.k, a0: lpAmt(e.r0, P.d0), a1: lpAmt(e.r1, P.d1), p0: e.p0 || 0, p1: e.p1 || 0 });
       }
-      const now = lpNowPrices(J, P, sp, rel), priced = now.p0 != null && now.p1 != null;
-      const R = LPX.ledger(ev, { p0: now.p0 || 0, p1: now.p1 || 0, pa: lpAeroUsd(J) || 0, v0, v1, coll, pend });
-      pools.push({ P, pos: g.pos, R, histOk, approx, priced, deferred: g.deferred, sp, rel, wait: !histOk && !Q.done });
+      if (p.amt) { v0 += p.amt[0]; v1 += p.amt[1]; }
+      if (p.pend) pend += p.pend;
+      if (p.coll) coll[p.id] = p.coll;
     }
-    const sum = k => pools.filter(x => x.histOk && x.priced).reduce((s, x) => s + (x.R[k] || 0), 0), T = {};
-    for (const k of ["own", "rei", "moved", "dep", "wd", "out", "value", "hold", "il", "px", "pnl", "fee", "feeNow", "em", "emNow", "emAmt", "pendAmt", "rewards", "net"]) T[k] = sum(k);
-    T.valueAll = pools.filter(x => x.priced).reduce((s, x) => s + x.R.value, 0);
-    T.waitAll = pools.filter(x => x.priced).reduce((s, x) => s + x.R.feeNow + x.R.emNow, 0);
-    T.partial = pools.some(x => x.histOk && x.priced) && pools.some(x => !x.histOk || !x.priced);
+    const now = lpNowPrices(Q.J, P, sp, rel), priced = now.p0 != null && now.p1 != null, at = { p0: now.p0 || 0, p1: now.p1 || 0, pa: lpAeroUsd(Q.J) || 0, v0, v1, coll, pend };
+    return { key: P.cid + ":" + P.pool + (closed ? ":x" : ""), closed, P, pos, ev, at, R: LPX.ledger(ev.map(e => ({ ...e })), at), histOk, approx, priced, deferred, sp, rel, wait: !histOk && !Q.done };
+  }
+  function lpShow(Q) {
+    const { groups, gone, lost } = lpGroups(Q), pools = [];
+    for (const g of groups.values()) {
+      const parts = g.pos.map(lpParts), open = parts.map(x => x[0]).filter(Boolean), shut = parts.map(x => x[1]).filter(Boolean);
+      const late = g.deferred + g.pos.reduce((t, p) => t + (p.basic ? p.deferredAmt || 0 : 0), 0);
+      if (open.length) pools.push(lpSide(Q, g.P, open, false, late));
+      if (shut.length) pools.push(lpSide(Q, g.P, shut, true, open.length ? 0 : late));
+    }
+    LP.res = { at: Math.floor(Date.now() / 1000), addrs: Q.addrs, pools: pools.sort((a, b) => a.closed - b.closed || b.R.value - a.R.value || b.R.last - a.R.last), T: null, errs: [...Q.errs],
+      noHist: Object.entries(Q.late).map(([c, m]) => `${lpName(c)} (${m})`), smart: Object.values(Q.held).some(S => Object.values(S.smart).some(Boolean)), warn: [...Q.warn], gone: Q.done ? gone : 0, lost: Q.done ? lost : 0, done: !!Q.done };
+    lpSum();
+    lpRender();
+  }
+  /* the sums of what counts. When both the open and the closed positions of a pool do, its accounts are made again with all of
+     them: what went from one to the other was put in once */
+  function lpSum() {
+    const R = LP.res;
+    if (!R) return;
+    const on = R.pools.filter(lpCounts), fit = on.filter(x => x.histOk && x.priced), by = new Map(), T = R.T = {};
+    for (const x of fit) { const k = x.P.cid + ":" + x.P.pool; by.set(k, [...(by.get(k) || []), x]); }
+    const sums = [...by.values()].map(l => l.length < 2 ? l[0].R : LPX.ledger(l.flatMap(x => x.ev.map(e => ({ ...e }))),
+      l.reduce((t, { at }) => ({ ...t, v0: t.v0 + at.v0, v1: t.v1 + at.v1, pend: t.pend + at.pend, coll: { ...t.coll, ...at.coll } }), { ...l[0].at, v0: 0, v1: 0, pend: 0, coll: {} })));
+    for (const k of ["own", "rei", "moved", "dep", "wd", "out", "value", "hold", "il", "px", "pnl", "fee", "feeNow", "em", "emNow", "emAmt", "pendAmt", "rewards", "net"]) T[k] = sums.reduce((s, r) => s + (r[k] || 0), 0);
+    T.valueAll = on.filter(x => x.priced).reduce((s, x) => s + x.R.value, 0);
+    T.waitAll = on.filter(x => x.priced).reduce((s, x) => s + x.R.feeNow + x.R.emNow, 0);
+    T.n = on.length; T.known = fit.length > 0; T.partial = T.known && fit.length < on.length;
+    T.usual = R.pools.every(x => lpCounts(x) === !x.closed);       // nothing chosen by hand
     T.roi = T.own > 0 ? T.net / T.own * 100 : null;
     T.ilPct = T.hold > 0 && T.value > 0 ? T.il / T.hold * 100 : null;
-    T.first = Math.min(...pools.filter(x => x.histOk).map(x => x.R.first || Infinity));
-    LP.res = { at: Math.floor(Date.now() / 1000), addrs: Q.addrs, pools: pools.sort((a, b) => b.R.value - a.R.value || b.R.last - a.R.last), T, errs: [...Q.errs],
-      noHist: Object.entries(Q.late).map(([c, m]) => `${lpName(c)} (${m})`), smart: Object.values(Q.held).some(S => Object.values(S.smart).some(Boolean)), warn: [...Q.warn], gone: Q.done ? gone : 0, lost: Q.done ? lost : 0, done: !!Q.done };
-    lpRender();
+    T.first = Math.min(...fit.map(x => x.R.first || Infinity));
   }
 
   /* one look: what the chains say now, shown as it comes; then the transactions not read yet and the prices of their moments */
@@ -2333,8 +2384,9 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (LP.note) list.append(el("p", "note", LP.note));
       return;
     }
-    const T = R.T, stat = (k, v, d, cls) => { const s = el("div", "stat"); s.append(el("div", "k", k), el("div", "v num" + (cls ? " " + cls : ""), v)); if (d) s.append(el("div", "d", d)); stats.append(s); };
-    if (!R.pools.some(x => x.histOk && x.priced)) {
+    const T = R.T, open = R.pools.filter(x => !x.closed), shut = R.pools.filter(x => x.closed), stat = (k, v, d, cls) => { const s = el("div", "stat"); s.append(el("div", "k", k), el("div", "v num" + (cls ? " " + cls : ""), v)); if (d) s.append(el("div", "d", d)); stats.append(s); };
+    if (!T.n) empty(stats, open.length ? "Nessuna pool scelta: metti la spunta a quelle da contare." : "Nessuna pool attiva adesso.");
+    else if (!T.known) {
       stat("Valore ora", lpUsd(T.valueAll));
       if (T.waitAll > 0.005) stat("Da incassare", lpUsd(T.waitAll));
     } else {
@@ -2345,23 +2397,35 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     stat("Profitto senza rewards", lpUsdS(T.pnl), `prezzi dei token ${lpUsdS(T.px)}, IL ${lpUsdS(T.il)}`, lpCls(T.pnl));
     stat("Profitto con rewards", lpUsdS(T.net), T.roi != null ? `${lpPct(T.roi)} su quanto hai messo` : "", lpCls(T.net));
     }
-    if (T.partial && R.done) list.append(el("p", "note", "Messo, impermanent loss, rewards e profitto contano solo le pool con la storia completa; il valore di adesso le conta tutte."));
+    list.append(el("p", "note", "I totali contano le pool con la spunta: all'inizio quelle attive adesso, e non quelle chiuse."));
+    if (T.partial && R.done) list.append(el("p", "note", "Messo, impermanent loss, rewards e profitto contano solo le pool con la storia completa; il valore di adesso conta tutte quelle con la spunta."));
     for (const t of lpTroubles(R)) list.append(el("div", "warnline", t));
     if (R.gone) list.append(el("p", "note", `${R.gone === 1 ? "Una posizione che hai avuto è passata" : R.gone + " posizioni che hai avuto sono passate"} a un altro indirizzo: non le conto.`));
     if (R.lost) list.append(el("p", "note", `${R.lost === 1 ? "Una posizione chiusa è" : R.lost + " posizioni chiuse sono"} in pool che il monitor non segue: non le conto.`));
-    const cards = el("div", "lp-cards");
-    for (const x of R.pools) cards.append(lpCard(x));
-    list.append(cards);
+    const cards = l => { const c = el("div", "lp-cards"); c.append(...l.map(lpCard)); return c; };
+    list.append(cards(open));
+    if (shut.length) {
+      const d = el("details", "sub-fold"), h = el("summary"), body = el("div", "fold-body");
+      h.append(el("span", "fold-t", "Pool chiuse"), el("span", "sub", String(shut.length)));
+      body.append(cards(shut)); d.append(h, body); d.open = lpShutOpen;
+      d.addEventListener("toggle", () => { lpShutOpen = d.open; });
+      list.append(d);
+    }
     if (LP.note) list.append(el("p", "note", LP.note));
   }
 
-  const lpOpen = p => p.basic ? p.wallet + p.staked > 0n : !!(p.pos && p.pos.L > 0);
+  let lpShutOpen = false;
+  const lpOpen = p => !p.closed && (p.basic ? p.wallet + p.staked > 0n : !!(p.pos && p.pos.L > 0));
   function lpCard(x) {
     const { P, R } = x, box = el("div", "mepos");
     const open = x.pos.filter(lpOpen);
     const h = el("h3", null, `${P.s0}/${P.s1}`);
     h.append(el("span", "sub", `${lpName(P.cid)} · ${P.basic ? (P.stable ? "stable" : "volatile") : "CL" + P.ts}${P.nogauge ? " · senza gauge" : ""}${R.first ? " · dal " + datePlain(R.first) : ""}`));
     box.append(h);
+    const on = el("input"), count = el("label", "toggle");
+    on.type = "checkbox"; on.checked = lpCounts(x); on.addEventListener("change", () => lpPick(x, on.checked));
+    count.append(on, " Conta nei totali");
+    box.append(count);
     const pills = el("div", "pills");
     const pill = (cls, t) => pills.append(el("span", "pill " + cls, t));
     if (!open.length) pill("pas", "chiusa");
@@ -2409,7 +2473,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
     }
     const ul = el("div", "lp-pos"), np = lpNowPrices(LPJ, P, x.sp, x.rel);
     for (const p of x.pos.filter(q => q.basic)) {
-      const mine = p.wallet + p.staked, bits = ["LP" + (LP.res && LP.res.addrs.length > 1 ? " di " + p.a.slice(0, 6) + "…" + p.a.slice(-4) : "")];
+      const mine = lpOpen(p) ? p.wallet + p.staked : 0n, bits = ["LP" + (LP.res && LP.res.addrs.length > 1 ? " di " + p.a.slice(0, 6) + "…" + p.a.slice(-4) : "")];
       if (mine > 0n) {
         if (p.S > 0n) { const sh = Number(mine * 1000000n / p.S) / 1e4; bits.push(`${sh >= 0.01 ? sh.toFixed(2).replace(".", ",") : "<0,01"}% della pool`); }
         if (p.amt && x.priced) bits.push(lpUsd(p.amt[0] * np.p0 + p.amt[1] * np.p1));
@@ -2422,7 +2486,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const tl = p.pos ? p.pos.tl : p.h && p.h.tl, tu = p.pos ? p.pos.tu : p.h && p.h.tu;
       const bits = [`#${p.id}`];
       if (tl != null && tu != null) bits.push(lpRangeTxt(P, tl, tu));
-      if (p.pos && p.pos.L > 0) {
+      if (lpOpen(p)) {
         bits.push(x.sp && x.sp >= LPX.sqrtAt(p.pos.tl) && x.sp < LPX.sqrtAt(p.pos.tu) ? "in range" : "fuori range");
         if (p.amt && x.priced) bits.push(lpUsd(p.amt[0] * np.p0 + p.amt[1] * np.p1));
         bits.push(p.gauge ? "nel gauge" : "nel wallet");

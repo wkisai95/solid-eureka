@@ -168,6 +168,9 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   adesso, poi le transazioni del wallet, da cui vengono depositi, ritiri e rewards, anche delle pool già chiuse. Le pool nuove
   compaiono da sole. I conti sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).
 
+  La spunta accanto a ogni pool dice se conta nel profitto in cima. All'inizio contano quelle dove c'è qualcosa adesso, e
+  quelle chiuse stanno in un pannello, «Pool chiuse», senza spunta. Le scelte restano sul dispositivo.
+
   «Leggi da DeBank» prende le pool dal testo della tua pagina di DeBank: lo copi tu e lo incolli, perché i termini di DeBank
   non permettono a un programma di leggere le sue pagine. Le pool di Aero scritte lì vengono cercate su tutte le reti; di
   quelle su altre app restano il nome, l'app e il valore del momento in cui hai copiato.
