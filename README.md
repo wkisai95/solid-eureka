@@ -163,8 +163,13 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   ultimi 35 giorni. Con la ✕ una pool esce e la divisione si ricalcola senza di lei; le scartate si rimettono da sotto
   l'elenco.
 - **LP**. Le tue posizioni di liquidità, concentrate e basic, su tutte le reti: profitto con e senza rewards, impermanent
-  loss, prezzi dei token, dove sta il prezzo nel range. Aggiorna da sola le posizioni già trovate; ne cerca di nuove
-  solo quando lo chiedi. I conti sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).
+  loss, prezzi dei token, dove sta il prezzo nel range. Le legge dal telefono, dai nodi pubblici: prima che cosa c'è
+  adesso, poi le transazioni del wallet, da cui vengono depositi, ritiri e rewards, anche delle pool già chiuse. Le pool nuove
+  compaiono da sole. I conti sono gli stessi della pagina Monitor, spiegati in [docs/MONITOR.md](docs/MONITOR.md).
+
+  «Leggi da DeBank» prende le pool dal testo della tua pagina di DeBank: lo copi tu e lo incolli, perché i termini di DeBank
+  non permettono a un programma di leggere le sue pagine. Le pool di Aero scritte lì vengono cercate su tutte le reti; di
+  quelle su altre app restano il nome, l'app e il valore del momento in cui hai copiato.
 - **Pool**. Ricerca per token, rete o tipo («bluechip», «azioni» e «protocollo» trovano quei gruppi), ordine a scelta, e
   un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del protocollo e gli
   AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
@@ -210,13 +215,14 @@ posti erano a 6 (24 ore) e 12 (7 giorni) di distanza tipica da quelli degli APR 
 |---|---|
 | `engine/` | Il calcolo. `python -m engine.run --out out` dopo un giro del monitor |
 | `engine/seed.npz` | Storico orario dal 7 novembre 2026 e prove passate: serve solo al primo avvio, o se `engine.npz` si perde |
-| `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`: una correzione va fatta in tutti e due) |
+| `site/index.html` | La pagina: un file solo, senza librerie. Contiene la stessa divisione di `allocate.py` in JavaScript e i conti delle LP di `monitor.html` (blocco `liquidity`, uguale nei due file: lo controlla `tests/lp.js`) |
 | `tests/test_allocate.py` | La divisione è davvero la migliore: la confronta con una ricerca completa su 250 mercati a caso |
 | `tests/parity.py` | La pagina e il motore danno la stessa divisione |
 | `tests/places.py` | I posti in classifica tornano con gli APR della pagina |
 | `tests/visits.py` | Quanto ha reso una pool le volte che l'hai votata: i conti della pagina tornano con quelli del motore |
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `tests/check.py` | Il controllo di ogni ora: i conti tornano, e le stesse divisioni fatte senza rendono meno |
+| `tests/lp.js` | Le LP: dalle ricevute di un wallet finto i conti tornano con quelli a mano, e così il testo di DeBank |
 | `tests/learn.py` | Quello che impara dalle prove e quando riallocare: i conti tornano, e quanto avrebbe aggiunto sul passato |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
 
@@ -230,6 +236,7 @@ Prima di cambiare la divisione, in Python o nella pagina:
 pip install -r requirements.txt
 python tests/test_allocate.py
 python tests/parity.py            # serve node
+node tests/lp.js
 python tests/hours.py CARTELLA    # i file del ramo data
 python tests/visits.py CARTELLA
 python tests/places.py CARTELLA

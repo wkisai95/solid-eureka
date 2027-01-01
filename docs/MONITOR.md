@@ -125,37 +125,38 @@ del passaggio restano sui trasferimenti finché escono dalle 48 ore e la variazi
 
 Sotto «I tuoi sAERO» la pagina segue le posizioni di liquidità su Aero, nelle pool concentrate (CL) e nelle basic
 (volatile e stable), nel wallet o messe nel gauge, su tutte le reti. Prende l'indirizzo di «I tuoi sAERO» (o altri, separati da uno spazio) e lo tiene
-solo sul dispositivo: chiede direttamente ai nodi pubblici delle chain, agli explorer e a GeckoTerminal, mai al
+solo sul dispositivo: chiede direttamente ai nodi pubblici delle chain e, per i prezzi, a DefiLlama e GeckoTerminal, mai al
 monitor. Il monitor scrive in `lp.json` solo dati pubblici: i position manager (letti da `nft()` di ogni gauge: su
 ogni rete sono due), i gauge, le pool con token, decimali e prezzo di adesso (`slot0`), le pool basic con il loro gauge, i prezzi dei
 token, gli RPC pubblici e l'explorer di ogni rete, la pool AERO più liquida di Base (`monitor/lp.py`).
 
-- **Cerca in una pool**: scrivi i token (o l'indirizzo della pool) e scegli una delle pool indicizzate dal monitor
-  (concentrate e basic, con i voti e l'indirizzo per distinguerle): la pagina cerca la tua posizione solo lì, in
-  pochi secondi, e dice cosa ha visto (LP nel wallet, nel gauge, movimenti nella storia).
-- **Quali posizioni**: le cerca solo quando lo chiedi («Cerca nuove posizioni», o «Mostra» per un indirizzo mai
-  cercato): quelle nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position manager), quelle nel gauge
-  (`stakedValues` di ogni gauge), le pool basic dove l'indirizzo ha LP e, dall'explorer, ogni posizione che ha
-  ricevuto, anche chiusa o bruciata (la pool di una bruciata viene dal Mint della pool nella transazione del suo
-  primo deposito). Le posizioni trovate restano sul dispositivo e ogni aggiornamento (all'apertura, ogni 10 minuti,
-  «Aggiorna») legge solo quelle: dov'è ognuna adesso (`ownerOf`: nel wallet, nel gauge, chiusa, passata a un altro),
-  quanto vale, cosa c'è da incassare e i suoi movimenti nuovi.
+- **Quali posizioni**: a ogni lettura (all'apertura, ogni 10 minuti, «Aggiorna») guarda tutte le pool di Aero, sulle reti
+  dove il wallet ha fatto almeno una transazione: le posizioni nel wallet (`balanceOf`, `tokenOfOwnerByIndex` del position
+  manager), quelle nel gauge (`stakedValues` di ogni gauge) e le pool basic dove ha LP. Quelle già chiuse vengono dalla
+  storia. Una posizione nuova compare da sola, non c'è niente da cercare.
+- **Nodi**: quelli pubblici di `lp.json`. Ognuno rifiuta qualcosa a una pagina (tutto, lo stato passato, un metodo, i gruppi
+  grandi, troppe domande), quindi la pagina passa al successivo quando uno rifiuta o ci mette più di due secondi e mezzo, e
+  ricorda chi non fa che cosa. Le reti compaiono mano a mano che rispondono.
 - **Pool basic**: la posizione è l'LP dell'indirizzo, nel wallet (`balanceOf` della pool) e nel gauge (`balanceOf`
   del gauge), con la sua quota delle riserve (`metadata`, `totalSupply`). Entra LP quando arriva nel wallet da
   chiunque tranne il gauge, o quando qualcun altro lo mette nel gauge per l'indirizzo (uno zap: `Deposit` con
   chiamante diverso); esce allo stesso modo. I token di ogni entrata e uscita vengono dal Mint o dal Burn della
   pool nella stessa transazione (dalla ricevuta), in proporzione se l'LP dell'indirizzo ne è solo una parte. Fee
   incassate dall'evento Claim della pool e da incassare con `pendingFees`; emissioni come per le CL (`earned` del
-  gauge conta anche quelle rimandate). Le pool usate in passato vengono dai Mint e dai Deposit fatti per l'indirizzo.
-- **Storia**: dall'explorer della rete (API in stile Etherscan, Blockscout dove c'è) depositi, prelievi e incassi di
-  ogni posizione dal position manager, emissioni pagate o rimandate dal gauge. Se l'explorer manca o non risponde,
-  dai nodi pubblici dove accettano intervalli di blocchi larghi (Arbitrum, Robinhood Chain, Elysium); dove non li
-  accettano (Base, OP, Ink) servirebbero troppe richieste e resta solo il valore di adesso. Resta sul dispositivo e la volta dopo
-  arriva solo il nuovo: l'explorer viene richiesto ogni 20 minuti, o subito se una posizione è nuova o la sua storia
-  non torna con la liquidità di adesso.
-- **Prezzi**: ogni movimento vale al prezzo del suo momento, dalle candele orarie di GeckoTerminal della pool stessa
-  (le emissioni da quelle della pool AERO); se mancano, DefiLlama, poi il prezzo della pool ricavato dal movimento
-  stesso con lo stablecoin a 1 dollaro. Un movimento senza nessuno di questi prende il prezzo di oggi ed è segnato.
+  gauge conta anche quelle rimandate). L'LP che in una transazione passa solo dal router, dal wallet al gauge o al
+  contrario, non è un movimento.
+- **Storia**: tutte le transazioni che il wallet ha mandato da quando c'è Aero, una volta sola. Si leggono dal loro numero
+  progressivo (`eth_getTransactionBySenderAndNonce`, che alcuni nodi pubblici di Base, OP ed Ethereum danno); dove
+  nessun nodo lo fa, dall'elenco dell'explorer; se nemmeno quello risponde, cercando sui nodi con lo stato passato i blocchi
+  dove quel numero sale. Le ricevute dicono depositi, prelievi e incassi di ogni posizione (eventi del position manager),
+  emissioni pagate o rimandate (gauge), Mint e Burn delle pool basic. Le posizioni di altri che si muovono nella stessa
+  transazione (un vault) non contano. Resta sul dispositivo, e la volta dopo si legge solo il nuovo. Se depositi meno
+  prelievi non fanno la liquidità di adesso (l'ha mossa qualcun altro per conto del wallet), la pagina lo dice e di quella
+  posizione dà solo il valore. Dal 2026 l'explorer gratuito di Base non basta più, e gli intervalli di blocchi che i
+  nodi accettano in `eth_getLogs` lì coprono meno di tre ore: per questo non si cercano più gli eventi uno per uno.
+- **Prezzi**: ogni movimento vale al prezzo del suo momento, da DefiLlama; se manca, dalle candele orarie di GeckoTerminal
+  della pool stessa (le emissioni da quelle della pool AERO), poi dal prezzo della pool ricavato dal movimento stesso con
+  lo stablecoin a 1 dollaro. Un movimento senza nessuno di questi prende il prezzo di oggi ed è segnato.
 - **Messo**: i depositi ai prezzi del loro momento. Non sono soldi nuovi, fino a quanto è uscito dalla stessa pool
   nelle 48 ore prima: prima il capitale ritirato da un'altra tua posizione della pool (un cambio di range, «spostati»),
   poi i rewards (emissioni e fee, «reinvestiti»). Un reward reinvestito resta un deposito: dal suo momento segue il
@@ -428,8 +429,8 @@ NTFY_TOPIC=... python -m monitor.main --out out
 - Pool: ogni sei ore il monitor rilegge la fee di ogni pool (su molti è dinamica) e, per i pool base, che non sono a
   liquidità concentrata, il tipo che dichiarano (`POOL_TYPE`: volatile o stable) e la fee dalla loro factory.
 - Volumi: DexScreener, GeckoTerminal, DefiLlama
-- Posizioni di liquidità (dal dispositivo): nodi pubblici delle reti, explorer Blockscout (Base, OP, Arbitrum,
-  Ethereum, Ink, Robinhood Chain) e Arcscan, candele orarie di GeckoTerminal, DefiLlama per i prezzi passati
+- Posizioni di liquidità (dal dispositivo): nodi pubblici delle reti, explorer Blockscout e Arcscan dove i nodi non danno
+  le transazioni di un wallet, DefiLlama e candele orarie di GeckoTerminal per i prezzi passati
 - Quote: KyberSwap, Velora (ParaSwap)
 
 Non è una consulenza finanziaria.
