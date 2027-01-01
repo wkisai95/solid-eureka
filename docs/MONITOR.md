@@ -151,8 +151,10 @@ token, gli RPC pubblici e l'explorer di ogni rete, la pool AERO più liquida di 
   dove quel numero sale. Le ricevute dicono depositi, prelievi e incassi di ogni posizione (eventi del position manager),
   emissioni pagate o rimandate (gauge), Mint e Burn delle pool basic. Le posizioni di altri che si muovono nella stessa
   transazione (un vault) non contano. Resta sul dispositivo, e la volta dopo si legge solo il nuovo. Se depositi meno
-  prelievi non fanno la liquidità di adesso (l'ha mossa qualcun altro per conto del wallet), la pagina lo dice e di quella
-  posizione dà solo il valore. Dal 2026 l'explorer gratuito di Base non basta più, e gli intervalli di blocchi che i
+  prelievi non fanno la liquidità di adesso, l'ha mossa qualcun altro per conto del wallet (un'app che manda le transazioni
+  al posto suo, un wallet che è uno smart contract): allora la pagina cerca sui nodi con lo stato passato i blocchi dove i conti
+  della posizione sono cambiati, nel gauge e nel position manager, e legge quelli. Se non basta lo dice, e di quella posizione dà
+  solo il valore. Dal 2026 l'explorer gratuito di Base non basta più, e gli intervalli di blocchi che i
   nodi accettano in `eth_getLogs` lì coprono meno di tre ore: per questo non si cercano più gli eventi uno per uno.
 - **Prezzi**: ogni movimento vale al prezzo del suo momento, da DefiLlama; se manca, dalle candele orarie di GeckoTerminal
   della pool stessa (le emissioni da quelle della pool AERO), poi dal prezzo della pool ricavato dal movimento stesso con
