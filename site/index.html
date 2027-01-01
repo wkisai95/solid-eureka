@@ -1191,7 +1191,7 @@ function drawTurns() {
 
 function drawNext() {
   const s = sol[O.pools], b = band(), avg = D.market.next * s.size, c = chosen(), now = Date.now() / 1000;
-  const placed = Object.keys(own()).length > 0, stay = c.length && placed ? staying() : null, a = apr(s.usd, s.size), turn = c.length === 1 ? turns().find(x => x.p === c[0]) : null;
+  const placed = Object.keys(own()).length > 0, stay = c.length && placed ? staying() : null, a = apr(s.usd, c.length ? c.reduce((t, p) => t + p.aero, 0) : s.size), turn = c.length === 1 ? turns().find(x => x.p === c[0]) : null;
   drawTurns();
   const lo = b ? s.usd * b.p10 : null, hi = b ? s.usd * b.p90 : null, top = Math.max(hi || 0, s.usd, stay || 0, avg, 1);
   const bar = (label, v, color, range) => el("div", null, el("span", null, label, v !== avg && el("small", null, `${ratio(v, avg) || "–"} il medio`)), el("span", { class: "track" }, el("i", { style: `--c:${color};width:${(v / top * 100).toFixed(1)}%` }),
@@ -1210,7 +1210,7 @@ function drawNext() {
     }
     else if (locked.length) {
       say = `${names(locked)} ${locked.length > 1 ? "bloccate" : "bloccata"} fino a ${when(Math.max(...locked.map(p => p.ends)))}`;
-      why = `${rel >= MOVE_MIN ? `Spostando farebbe ${signed(gain, usd)} (${signed(rel * 100, x => pct(x))})` : gain > 0 ? `Con i dati di ora spostare darebbe solo ${usd(gain)} in più: meglio restare` : "Con i dati di ora è meglio restare"}. Riguardala appena ${locked.length > 1 ? "si liberano" : "si libera"}${D.when ? `: ogni ora di attesa dopo costa in media ${usd(s.usd * D.when.wait[2][1] / D.when.wait[2][0])}` : ""}. ${range}`;
+      why = `${rel >= MOVE_MIN ? `Spostando farebbe ${signed(gain, usd)}${rel < 10 ? ` (${signed(rel * 100, x => pct(x))})` : ""}` : gain > 0 ? `Con i dati di ora spostare darebbe solo ${usd(gain)} in più: meglio restare` : "Con i dati di ora è meglio restare"}. Riguardala appena ${locked.length > 1 ? "si liberano" : "si libera"}${D.when ? `: ogni ora di attesa dopo costa in media ${usd(s.usd * D.when.wait[2][1] / D.when.wait[2][0])}` : ""}. ${range}`;
     } else if (rel >= MOVE_MIN) { say = `Conviene spostare: ${signed(gain, usd)}`; why = `È ${ilP(pct(rel * 100))} in più di restare. ${range}`; }
     else {
       say = "Meglio restare dove sei";

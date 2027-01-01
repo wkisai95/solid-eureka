@@ -156,10 +156,11 @@ voti hanno preso, in volte il voto medio:
 
 | | Senza imparare | Imparando | Differenza, e dove cade 9 volte su 10 |
 |---|---|---|---|
-| 1 pool | 1,38 | 1,42 | +3% (da −3 a +9) |
-| 3 pool | 1,41 | 1,46 | +4% (da +1 a +7) |
-| 8 pool | 1,51 | 1,52 | +1% (da −1 a +3) |
-| 20 pool | 1,55 | 1,55 | 0% (da −1 a +2) |
+| 1 pool | 1,38 | 1,42 | +2,5% (da −2 a +8) |
+| 3 pool | 1,40 | 1,41 | 0% (da −1 a +2) |
+| 5 pool | 1,42 | 1,48 | +5% (da +1 a +9) |
+| 10 pool | 1,50 | 1,51 | +0,5% (da 0 a +1) |
+| 20 pool | 1,54 | 1,53 | 0% (da −1 a +1) |
 
 È poco, e con molte pool quasi niente. Non è il modo di imparare: è che quasi tutto l'errore che resta non si può prevedere.
 Il primo gennaio 2027 sono stati provati, sempre in avanti e sugli stessi giorni:
