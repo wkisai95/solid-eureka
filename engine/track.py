@@ -26,6 +26,7 @@ import numpy as np
 
 from . import DAY, HOUR, SOON, W
 from . import allocate as AL
+from . import learn as LN
 from . import model as M
 
 KS = (1, 2, 3, 5, 8, 10, 15, 20)
@@ -34,17 +35,18 @@ KEEP = 120 * DAY        # after SHOWN one every three hours is kept
 RECENT = 30 * DAY
 SHOWN = 45 * DAY        # the forecasts the page counts by day, and the splits kept
 FIRST = 17 * DAY        # history before the first forecast made again
-PRIOR = 0.92            # earned / estimated: 0.95 on 24 Nov - 29 Dec 2026, and a little less because the settings of
+PRIOR = 0.97            # earned / estimated: 1.00 on 24 Nov - 28 Dec 2026, and a little less because the settings of
                         # the model were chosen looking at the same days
 PRIOR_ROWS = 80         # its weight: ten days of forecasts
 
 
 def suggest(fc, net, allowed, size):
-    """[(estimate, percent per pool, parts)] for each of KS."""
+    """[(estimate, percent per pool, parts)] for each of KS. What the trials taught (`pull`) is in the choice, not in
+    the estimate."""
     pay, others = fc["fees"] + fc["inc"], np.maximum(fc["votes"], 1.0)
     out = []
     for k in KS:
-        share = AL.allocate(pay, fc["votes"], net, size, allowed=allowed, pools=k)
+        share = AL.allocate(pay * fc["pull"], fc["votes"], net, size, allowed=allowed, pools=k)
         made = AL.earned(pay, others, share / 100 * size)
         fees = made * fc["fees"] / np.maximum(pay, 1e-12)
         out.append((float(made.sum()), share, [float(fees[fc["kind"] == 0].sum()), float(fees[fc["kind"] == 1].sum()),
@@ -227,22 +229,25 @@ def settle(st, now, old=None, read=None):
 
 def redo(st, stock, net, votable, size, online):
     """Makes again, with the model of today, the forecasts of the days before the engine went online: one every three
-    hours, each day with a model fitted on the days before. The ones made live stay as they were. Returns how many."""
+    hours, each day with a model fitted on the days before, and every two days with what the trials over by then would
+    have taught it. The ones made live stay as they were. Returns how many."""
     old, live, past = {r[0]: r[5:7] for r in st.track}, [r for r in opened(st) if r[1]], over(st)
     new = copy.copy(st)
     new.track, new.P = [], st.P.copy()
     new.meta = {"past": {"keys": past["keys"], "rows": [r for r in past["rows"] if r[1]]}}
     first = next((c for c in range(FIRST // HOUR, st.n) if st.ts(c) % DAY == 0), st.n)
-    count = 0
+    count, tune = 0, None
     for c0 in range(first, st.n, DAY // HOUR):
         if st.ts(c0) >= online:
             break
         ft = M.Features(st, stock, last=c0, upto=min(c0 + 24, st.n - 1))
         model = M.fit(ft, size / 10)
+        if (c0 - first) % 48 == 0:
+            tune = LN.learn(ft, model, size / 10, size, votable)["z"]
         for c in range(c0, min(c0 + 24, st.n), EVERY // HOUR):
             if st.ts(c) >= online:
                 break
-            fc = M.forecast(ft, model, size / 10, c)
+            fc = M.forecast(ft, model, size / 10, c, tune=tune)
             settle(new, st.ts(c))
             count += note(new, fc, net, votable & (fc["fees"] + fc["inc"] > 0), size, st.ts(c), live=0, prior=1.0)
     for r in new.track:

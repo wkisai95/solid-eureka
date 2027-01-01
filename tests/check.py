@@ -3,8 +3,9 @@
 FOLDER holds the files of the data branch (engine.npz, state.json.gz, alloc.json). First, what track.py says that the
 forecasts had earned after every hour and up to now, against the plain sum over pools and hours: now is the last run,
 and then other minutes of the past, as if the monitor had stopped there. Then what the check of each of the last 12
-hours is worth: all the forecasts of the past made again with the model as it is and with that check left out, each day
-with a model fitted on the days before, and what the two splits really earned in the same 47 hours.
+hours is worth: all the forecasts of the past made again with the two lines as they are and with that check left out,
+each day with a model fitted on the days before, and what the two splits really earned in the same 47 hours. What
+learn.py adds is left out of both: tests/learn.py looks at that.
 """
 import copy
 import gzip
@@ -16,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from engine import HOUR, W                                      # noqa: E402
+from engine import learn as LN                                  # noqa: E402
 from engine import model as M                                   # noqa: E402
 from engine import store as ST                                  # noqa: E402
 from engine import track as TK                                  # noqa: E402
@@ -85,7 +87,7 @@ def main():
     assert TK.stands([0, 300, 600, 4 * HOUR, 9 * HOUR]).tolist() == [300 / (3 * HOUR), 300 / (3 * HOUR), 1, 1, 1]
     assert np.allclose(TK.stands(t)[:-1].sum(), np.minimum(np.diff(t), 3 * HOUR).sum() / (3 * HOUR))
 
-    rows = {}
+    rows, LN.learn = {}, lambda *a: {"z": None}
     with_check = M.pay_terms
     for name in ("with", "without"):
         M.pay_terms = with_check if name == "with" else lambda fast, slow, rate, turn: with_check(fast, slow, rate, turn * 0)

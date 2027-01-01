@@ -48,20 +48,29 @@ Il codice è in `engine/`, ed è tutto qui.
    stime nuove. Nelle medie ogni allocazione pesa il tempo fino alla successiva, al massimo tre ore: tante sono quelle tra
    una prova e l'altra rifatte sul passato. Quando il modello cambia (`VERSION` in `model.py`) le prove passate si rifanno
    da sole, in pochi minuti; le stime fatte dal vivo restano come erano.
+7. **Impara dalle prove** (`learn.py`). Ogni 3 ore finisce una prova nuova, e 1.000 varianti dell'algoritmo, ognuna con 19
+   leve spostate a caso (il peso della memoria corta, il freno ai picchi, le azioni, i voti in arrivo…), rifanno tutte
+   quelle già finite: la divisione con 3, 8 e 20 pool, poi le sue 47 ore come sono andate davvero. Chi avrebbe incassato di
+   più conta di più, e le leve vanno alla media pesata: con poche prove restano vicine a zero, cioè ai calcoli dei punti
+   sopra, e se ne allontanano a mano a mano che le prove si accumulano. Ogni due giorni di storico c'è un esame: le leve
+   come le avrebbero messe le prove finite fino ad allora, usate sui due giorni dopo. Se imparare così non avesse fatto
+   incassare di più, le leve tornano a zero da sole. Quello che impara cambia la scelta delle pool e la divisione, non la
+   cifra stimata: con le leve la stima prometterebbe il 12% di troppo, con i calcoli dei punti sopra l'1%.
 
 ## Quanto ci prende
 
-Prove rifatte sullo storico, 47 ore alla volta, dal 30 novembre al 28 dicembre 2026, con 381.000 voti. Ogni previsione usa
-solo i dati che c'erano in quel momento, e un modello imparato solo sui giorni prima.
+Prove rifatte sullo storico, 47 ore alla volta, dal 2 al 30 dicembre 2026, con 381.000 voti. Ogni previsione usa solo i
+dati che c'erano in quel momento, un modello imparato solo sui giorni prima e quello che avevano insegnato le prove finite
+fino ad allora.
 
 | | Stimato | Incassato | Meno del voto medio | Stima entro il 25% |
 |---|---|---|---|---|
-| 1 pool | 251 $ | 241 $ | 21% delle volte | 61% |
-| 3 pool | 258 $ | 246 $ | 9% | 60% |
-| 8 pool (come parte la pagina) | 275 $ | **265 $** | 4% | 58% |
-| 15 pool | 282 $ | 268 $ | 1% | 59% |
-| Radar di prima | 340 $ | **226 $** | 28% | 47% |
-| Voto medio di Aero | | 171 $ | | |
+| 1 pool | 250 $ | 240 $ | 22% delle volte | 51% |
+| 3 pool | 255 $ | 249 $ | 11% | 59% |
+| 8 pool (come parte la pagina) | 269 $ | **258 $** | 5% | 59% |
+| 15 pool | 276 $ | 263 $ | 3% | 63% |
+| Radar di prima | 328 $ | **218 $** | 28% | 48% |
+| Voto medio di Aero | | 165 $ | | |
 
 Le impostazioni del modello (le due memorie, il punto oltre cui l'eccesso sparisce, il controllo delle ore) sono state scelte
 guardando gli stessi giorni, quindi dal vivo ci si può aspettare qualcosa di meno. I risultati veri si aggiungono da soli
@@ -105,6 +114,34 @@ cifra stimata è rimasta quella di prima. Provati e lasciati fuori, perché non 
 ore (impara il rumore), il movimento dell'ultima ora di tutto il mercato, i voti entrati nell'ultima ora, gli scarti a
 blocchi di 12 o 47 ore. Si rifà con `tests/check.py`.
 
+### Quanto aggiunge imparare dalle prove
+
+Nelle stesse ore, sempre con i dati come si vedevano allora e imparando ogni giorno solo dalle prove già finite, 381.000
+voti hanno preso, in volte il voto medio:
+
+| | Senza imparare | Imparando | Differenza, e dove cade 9 volte su 10 |
+|---|---|---|---|
+| 1 pool | 1,35 | 1,39 | +3% (da −2 a +9) |
+| 3 pool | 1,41 | 1,45 | +3% (da +1 a +4) |
+| 8 pool | 1,49 | 1,51 | +1% (da 0 a +3) |
+| 20 pool | 1,54 | 1,54 | 0% (da −2 a +1) |
+
+È poco, e con molte pool niente: quasi tutto l'errore che resta non si può prevedere. Dovrebbe crescere con le prove, che
+adesso sono meno di 400. Provati e lasciati fuori, perché non aiutano: dare più peso ai giorni recenti o alle pool che si
+possono scegliere, altre memorie, un errore tipico per ogni pool. Si rifà con `tests/learn.py`.
+
+### Quando riallocare
+
+Una divisione rende soprattutto all'inizio. Rifatta a ogni ora dal 14 novembre al 30 dicembre 2026 con 8 pool, ha preso 2,3
+volte il voto medio nelle prime 6 ore, 1,4 nella seconda metà del primo giorno, 1,2 nel secondo e 1,1 dopo lo sblocco. Quindi
+conviene rifarla appena i voti si liberano: aspettare un'ora toglie in media lo 0,4% degli incassi, 6 ore il 2,5%, 12 ore il
+5%, un giorno l'8%. Spostare solo sopra una certa soglia di guadagno atteso non cambia il risultato, tolti i picchi fortunati.
+
+L'orario non conta in modo riconoscibile. Le divisioni fatte verso le 17 hanno reso il 3% in più della media e quelle fatte
+verso le 7 il 3,5% in meno, ma differenze così escono per caso una volta su quattro, e le due metà dello storico indicano
+orari diversi. Il motore rifà il conto ogni 3 ore (`when.py`) e la pagina lo mostra in «Verifica»: se un orario si
+stacca davvero, lo scrive.
+
 ## La pagina
 
 Quattro sezioni, dalla barra in basso. La grafica è una pista d'atterraggio vista dall'alto: vernice bianca sull'asfalto
@@ -132,7 +169,7 @@ per quello che è successo, giallo per quello che è tuo, blu per tutti gli altr
   un tasto per escludere in blocco quello che la ricerca trova. Nel dettaglio ci sono anche i voti del protocollo e gli
   AERO alle LP per ogni $ di fee: si vedono, ma non entrano nel calcolo.
 - **Verifica**. Quanto ci prende il calcolo: ora per ora dalla previsione alla fine, giorno per giorno dopo 12 ore e dopo
-  47, le previsioni vere ancora in corso, e come funziona. La parte di stima attesa a ogni ora segue l'orologio delle pool e
+  47, le previsioni vere ancora in corso, che cosa ha imparato dalle prove, quando conviene riallocare, e come funziona. La parte di stima attesa a ogni ora segue l'orologio delle pool e
   come sono arrivati i soldi nelle previsioni finite prima: nelle prime ore di più, perché i picchi sono ancora accesi.
 
 In **Opzioni** ci sono quelle principali del Radar. «Calcola sull'APR» mette al posto della previsione nuova la stima che
@@ -180,6 +217,7 @@ posti erano a 6 (24 ore) e 12 (7 giorni) di distanza tipica da quelli degli APR 
 | `tests/visits.py` | Quanto ha reso una pool le volte che l'hai votata: i conti della pagina tornano con quelli del motore |
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `tests/check.py` | Il controllo di ogni ora: i conti tornano, e le stesse divisioni fatte senza rendono meno |
+| `tests/learn.py` | Quello che impara dalle prove e quando riallocare: i conti tornano, e quanto avrebbe aggiunto sul passato |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
 
 Sul ramo `data`, a ogni giro: `alloc.json` (quello che legge la pagina), `alloclog.json` (le previsioni degli ultimi
@@ -196,6 +234,7 @@ python tests/hours.py CARTELLA    # i file del ramo data
 python tests/visits.py CARTELLA
 python tests/places.py CARTELLA
 python tests/check.py CARTELLA    # una decina di minuti
+python tests/learn.py CARTELLA    # una decina di minuti
 ```
 
 Il repository è pubblico: indirizzi, numeri delle posizioni e token stanno solo sul dispositivo o nei secret, mai nei

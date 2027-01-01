@@ -36,7 +36,7 @@ def cases(path=None):
     if path:
         d = json.loads(Path(path).read_text())
         p = [x for x in d["pools"] if not x.get("x")]
-        pools.append(([x["p"] for x in p], [max(1, x["v"]) for x in p], [x["c"] for x in p]))
+        pools.append(([x["p"] * x.get("u", 1) for x in p], [max(1, x["v"]) for x in p], [x["c"] for x in p]))
     for _ in range(25):
         n = int(rng.integers(1, 220))
         votes = np.exp(rng.normal(13, 2, n))

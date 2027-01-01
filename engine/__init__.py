@@ -6,6 +6,8 @@ model.py     the forecast: two averages of a pool's pay, compared with the marke
              a line fitted on the past
 allocate.py  the split of a position that earns most, within the user's limits (the page has the same code in JS)
 track.py     every run writes down a forecast, and checks all of them until their 47 hours are over
+learn.py     the results of the trials bend the forecast towards what would have earned more
+when.py      how a split earns as it grows old, and whether any hour of the day is a better one to redo it
 stays.py     what every position earned in each pool it has voted, over the last five weeks
 radar.py     what the previous radar worked its estimate out from, for the option «Calcola sull'APR»
 run.py       one run: reads what the monitor collected, writes alloc.json for the page

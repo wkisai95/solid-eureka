@@ -1,0 +1,111 @@
+"""What learning from the trials is worth: python tests/learn.py FOLDER (about ten minutes)
+
+FOLDER holds the files of the data branch (engine.npz, state.json.gz, alloc.json). First, that with the levers at zero
+the forecast is the one of the two lines, that the splits made many at once earn what allocate.py's do, and that what a
+trial says a split earned is the plain sum over pools and hours, with nothing of what comes after the trial's end. Then
+the forecasts of the past are made again without learning and with it, one every three hours, each day with what was
+known the day before, and compared on what they really earned. In between, the same for when.py: what a split made at
+any hour earned in each hour after it.
+"""
+import copy
+import gzip
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from engine import HOUR, W, allocate as AL, learn as LN, model as M, store as ST, track as TK, when as WH  # noqa: E402
+from engine.run import Names, chain_of  # noqa: E402
+
+
+def main():
+    folder = Path(sys.argv[1])
+    st = ST.Store.load(folder / "engine.npz")
+    names = Names(json.load(gzip.open(folder / "state.json.gz", "rt")))
+    now = json.loads((folder / "alloc.json").read_text())["generated"]
+    stock = np.array([names.stock(k) for k in st.keys])
+    votable = np.array([names.votable(k) for k in st.keys])
+    net, size = np.array([chain_of(k) for k in st.keys]), float(TK.opened(st)[-1][2])
+    share, rng = size / 10, np.random.default_rng(1)
+    ft = M.Features(st, stock)
+    model = M.fit(ft, share)
+
+    c, frac = st.col(now), (now % HOUR) / HOUR
+    plain, zero = M.forecast(ft, model, share, c, frac), M.forecast(ft, model, share, c, frac, tune=[0.0] * len(M.LEVERS))
+    m = M.moment(ft, share, c, frac)
+    line = np.exp(np.clip(model.pay[0] + m["X"] @ model.pay[1:], -20, 4)) * m["market"] * (m["votes"] + share)
+    live = (m["fast"] + m["slow"]) > 0
+    assert np.array_equal(plain["fees"], zero["fees"]) and np.allclose(plain["fees"][live], line[live], rtol=1e-12)
+
+    trials = LN.Trials(ft, model, share, size, votable)
+    assert trials.at.max() + W <= ft.T and all(LN.starts(st, int(a)) for a in trials.at)
+    z, worst, loss = LN.variants()[0], 0.0, []
+    for j in rng.integers(0, len(trials.all), 12):
+        t = trials.all[j]
+        some = z[rng.integers(0, len(z), 6)]
+        said = trials.score(some, [j], real=True)[0]
+        fees, inc = M.bend(model, t["m"], share, some)
+        pay, others = fees + inc, np.maximum(t["m"]["votes"], 1.0)
+        for k, K in enumerate(LN.KS):
+            i, x = LN.split_many(pay, others, size, K)
+            for v in range(len(some)):
+                hand = 0.0
+                for pool, votes in zip(i[v], x[v]):
+                    for h in range(W):
+                        hand += t["real"][pool, h] * votes / max(t["held"][pool, h] + votes, 1e-9)
+                worst = max(worst, abs(hand / t["average"] - said[v, k]))
+                mine = float((pay[v][i[v]] * x[v] / (others[i[v]] + x[v])).sum())
+                best = AL.allocate(pay[v], others, np.zeros(len(others)), size, pools=K, least=0.0, net_cost=0.0) / 100 * size
+                loss.append(mine / float(AL.earned(pay[v], others, best).sum()))
+    print(f"what the trials say, against the sum made by hand: largest difference {worst:.1e}; the splits made many at "
+          f"once earn {np.mean(loss):.4f} of allocate.py's, {np.min(loss):.3f} at worst")
+    assert worst < 1e-9 and np.mean(loss) > 0.99
+
+    at, made, mean = WH.splits(ft, model, share, size, votable)
+    worst = 0.0
+    for a in rng.integers(0, len(at), 12):
+        c = st.col(int(at[a]))
+        m = M.moment(ft, share, c)
+        pay, votes = sum(x[0] for x in M.bend(model, m, share, np.zeros((1, len(M.LEVERS))))), np.maximum(m["votes"], 1.0)
+        pools = np.argsort(-pay / (votes + size / 20) * (votable & (m["votes"] > 0)), kind="stable")[:LN.LIVE]
+        i, x = LN.split_many(pay[None, pools], votes[pools], size, WH.K)
+        average = [(np.maximum(st.F[:, h], 0).sum() + st.I[:, h].sum()) / st.V[:, h].sum() for h in range(c, c + W)]
+        hand = np.zeros(W)
+        for pool, mine in zip(pools[i[0]], x[0]):
+            per = [max(st.F[pool, h], 0) / (st.V[pool, h] + share) for h in range(c, c + W)]
+            cut = min(1.0, LN.CAP * sum(average) / max(sum(per), 1e-300))
+            for h in range(W):
+                hand[h] += (max(st.F[pool, c + h], 0) * cut + st.I[pool, c + h]) * mine / (st.V[pool, c + h] + mine) / size
+        worst = max(worst, np.abs(hand / made[a, :W] - 1).max(), abs(sum(average) / mean[a, :W].sum() - 1))
+    asked = WH.when(ft, model, share, size, votable)
+    print(f"{len(at)} splits, one an hour: each hour after them by hand, largest difference {worst:.1e}; {asked['ages'][0][2]:.2f} times "
+          f"the average vote at first, {asked['ages'][-1][2]:.2f} once free; the hour of the clock, by chance {asked['chance']:.0%} of the times")
+    assert worst < 1e-9
+
+    rows, learn = {}, LN.learn
+    for name in ("with", "without"):
+        LN.learn = learn if name == "with" else lambda *a: {"z": None}
+        s = copy.copy(st)
+        s.track, s.meta = [], {}
+        TK.redo(s, stock, net, votable, size, st.meta["live_from"])
+        TK.settle(s, now)
+        rows[name] = s.track
+    LN.learn = learn
+    mkt = np.array([r[2] for r in rows["with"]])
+    block = np.array([(r[0] - rows["with"][0][0]) // (2 * 24 * HOUR) for r in rows["with"]])
+    pick = np.random.default_rng(0).integers(0, block.max() + 1, (4000, block.max() + 1))
+    print(f"{len(mkt)} forecasts, {size:,.0f} votes: times the average vote without learning and with it")
+    for i, k in enumerate(TK.KS):
+        a, b = (np.array([r[4][i] for r in rows[x]]) for x in ("without", "with"))
+        A, B = (np.array([x[block == j].sum() for j in range(block.max() + 1)]) for x in (a, b))
+        lo, hi = np.quantile(B[pick].sum(1) / A[pick].sum(1) - 1, [0.05, 0.95])
+        half = block <= block.max() // 2
+        print(f"{k:2d} pools: {a.sum() / mkt.sum():.3f} and {b.sum() / mkt.sum():.3f} ({b.sum() / a.sum() - 1:+.1%}, 9 in 10 between "
+              f"{lo:+.1%} and {hi:+.1%}; first half {b[half].sum() / a[half].sum() - 1:+.1%}, second {b[~half].sum() / a[~half].sum() - 1:+.1%})")
+
+
+if __name__ == "__main__":
+    main()

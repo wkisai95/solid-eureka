@@ -16,6 +16,8 @@ from pathlib import Path
 import numpy as np
 
 from . import DAY, HOUR, W
+from . import learn as LN
+from . import when as WH
 from . import model as M
 from . import radar as RD
 from . import stays as SY
@@ -121,9 +123,10 @@ def run(out, now=None, log=print, seed=None):
 
     ft = M.Features(st, stock)
     model = M.fit(ft, share)
+    learned = lessons(st, ft, model, size, votable, log)
     read = {k: int(v.get("t") or 0) for k, v in (state.get("pend") or {}).items()}      # when the monitor last read the fees of each gauge
     fresh = np.array([now - read.get(k, 0) < HOUR / 2 for k in st.keys])
-    fc = M.forecast(ft, model, share, c, frac, fresh)
+    fc = M.forecast(ft, model, share, c, frac, fresh, learned.get("z"))
     pay = fc["fees"] + fc["inc"]
     allowed = votable & (pay > 0)
 
@@ -143,7 +146,10 @@ def run(out, now=None, log=print, seed=None):
               "market": market(st, fc, c), "track": tracked, "pools": book, "radar": RD.settings(state.get("tracker")),
               "model": {"pay": [sig(x) for x in model.pay], "votes": [sig(x) for x in model.votes],
                         "bend": M.BEND, "fast": M.FAST, "slow": M.SLOW, **model.info,
-                        "weekend_stocks": sig(ft.tables[0][1].mean(), 3), "weekend_others": sig(ft.tables[1][1].mean(), 3)}}
+                        "weekend_stocks": sig(ft.tables[0][1].mean(), 3), "weekend_others": sig(ft.tables[1][1].mean(), 3)},
+              "learn": {**{k: learned.get(k) for k in ("on", "n", "variants", "upto", "proof")},
+                        "levers": {k: z for (k, _), z in zip(M.LEVERS, learned.get("z") or [])}},
+              "when": learned.get("when")}
     write(out / "alloc.json", report)
     write(out / "alloclog.json", forecast_log(st, now))
     try:
@@ -153,6 +159,32 @@ def run(out, now=None, log=print, seed=None):
     log(f"engine: {len(book)} pools, {model.info}, pay {np.round(model.pay, 2).tolist()}, {done} forecasts settled, "
         f"{tracked['open']} open, {time.time() - t0:.1f}s")
     return report
+
+
+def lessons(st, ft, model, size, votable, log):
+    """What the trials over so far teach (learn.py). The count is made again when one more is over, every three hours;
+    until then the levers stay where they are."""
+    kept = st.meta.get("lessons") or {}
+    if kept.get("model") != M.VERSION or not 0.8 < (kept.get("size") or 0) / size < 1.25:
+        kept = {}
+    upto = max((st.ts(c) + W * HOUR for c in range(max(0, ft.T - W - LN.STEP + 1), ft.T - W + 1) if LN.starts(st, c)), default=None)
+    if upto is None or kept.get("upto") == upto:
+        return kept
+    t0 = time.time()
+    try:
+        new = LN.learn(ft, model, size / 10, size, votable)
+    except Exception as e:                      # the forecast goes on with what it knew
+        log(f"engine: nothing learned ({type(e).__name__}: {str(e)[:200]})")
+        return kept
+    st.meta["lessons"] = new = {**new, "model": M.VERSION, "size": size, "upto": upto}
+    try:
+        new["when"] = WH.when(ft, model, size / 10, size, votable, new["z"])
+    except Exception as e:                      # the page leaves it out
+        log(f"engine: when to split again not measured ({type(e).__name__}: {str(e)[:200]})")
+    moved = sorted(zip(new["z"], (k for k, _ in M.LEVERS)), key=lambda t: -abs(t[0]))[:4]
+    log(f"engine: learned from {new['n']} trials of {new['variants']} variants, {time.time() - t0:.0f}s: "
+        + (", ".join(f"{k} {z:+.2f}" for z, k in moved) if new["on"] else "nothing that would have paid"))
+    return new
 
 
 def remake(st, stock, net, votable, size, log):
@@ -190,12 +222,13 @@ def cooldown(state):
 
 def export(st, names, fc, due, ratio, miss, allowed, c, now, held, lp):
     """The pools as the page reads them: short keys, dollars for all the voters over the next 47 hours.
-    p expected pay (i: the part from incentives, dilution included), f and l the same hours at the short and long
-    memory's rate, incentives included; d dilution; v votes, the average of this hour, dv their change in 6, 24 and
-    48 hours; w the votes at this very moment when they are not the same: a position that has just moved is only
-    there in part in v; hr the check of the last 12 hours: the forecast next to what it would be without it, in how many
-    of them the pool made more than expected, what was expected of each (USD, incentives included, the newest first) and
-    of the hour in progress up to now; a, m and q are snapshot()'s."""
+    p expected pay (i: the part from incentives, dilution included; u: how many times that the pool counts when the
+    votes are shared out, for what the trials taught); f and l the same hours at the short and long memory's rate,
+    incentives included; d dilution; v votes, the average of this hour, dv their change in 6, 24 and 48 hours; w the
+    votes at this very moment when they are not the same: a position that has just moved is only there in part in v; hr
+    the check of the last 12 hours: the forecast next to what it would be without it, in how many of them the pool made
+    more than expected, what was expected of each (USD, incentives included, the newest first) and of the hour in
+    progress up to now; a, m and q are snapshot()'s."""
     spark = sparks(st, now, c)
     past = {h: st.V[:, max(0, c - h)] for h in (6, 24, 48)}
     rows = []
@@ -212,6 +245,8 @@ def export(st, names, fc, due, ratio, miss, allowed, c, now, held, lp):
             r["w"] = round(float(held.get(k) or 0))
         if fc["inc"][i] > 0:
             r["i"] = sig(fc["inc"][i])
+        if abs(fc["pull"][i] - 1) >= 0.0005:
+            r["u"] = sig(fc["pull"][i])
         if fc["fees"][i] > 0:
             r["hr"] = [sig(fc["lift"][i], 3), int(due[1][i]), [brief(x + st.I[i, c - 1 - h]) for h, x in enumerate(due[0][i])],
                        brief(due[2][i] + st.I[i, c] * (now % HOUR) / HOUR)]
