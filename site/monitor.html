@@ -2021,7 +2021,10 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       if (at === 0) throw new Error("troppi movimenti fatti da altri contratti");
       if (!at) throw new Error("i nodi non danno lo stato passato");
       const on = [P.gauge, ...(P.basic ? [P.pool] : [p.n])].filter(Boolean), names = new Set(P.basic ? [LPX.call.topic(a)] : [LPX.call.topic(p.id)]);
-      const lg = await lpAsk(cid, "log", at.map(b => ["eth_getLogs", [{ address: on, fromBlock: lpHex(b), toBlock: lpHex(b) }]]), x => Array.isArray(x.result), 10);
+      // a node that has forgotten a block may say that nothing happened in it: nothing is believed only when they all say so
+      const logs = (l, good) => lpAsk(cid, "log", l.map(b => ["eth_getLogs", [{ address: on, fromBlock: lpHex(b), toBlock: lpHex(b) }]]), good, 10);
+      const some = await logs(at, x => Array.isArray(x.result) && x.result.length > 0), none = at.filter((b, i) => !some[i]);
+      const lg = [...some.filter(Boolean), ...(none.length ? await logs(none, x => Array.isArray(x.result)) : [])];
       if (lg.some(l => !l)) throw new Error("i nodi non danno gli eventi passati");
       const txs = new Map(lg.flat().filter(l => l.topics.some(t => names.has(String(t).toLowerCase()))).map(l => [l.transactionHash.toLowerCase(), { x: l.transactionHash.toLowerCase(), b: lpNum(l.blockNumber), t: lpNum(l.blockTimestamp), to: "" }]));
       await lpTake(cid, a, [...txs.values()].sort((x, y) => x.b - y.b), S, J, hist);
@@ -2306,6 +2309,7 @@ table.rank th { white-space: normal; vertical-align: bottom; }
       const J = Q.J = await lpJson(full);
       let hist = lpLoad();
       if (!hist || hist.v !== 2) hist = { v: 2, ids: {}, w: {} };
+      if (full) delete hist.tried;                // asked by hand: what did not add up is searched again
       Q.hist = hist;
       const cids = Object.keys(J.chains || {}).filter(c => (J.chains[c].nfpm || []).length && (J.chains[c].rpcs || []).length), no = Object.keys(J.chains || {}).filter(c => !cids.includes(c)), got = {};
       LP.note = no.length ? `Ancora da leggere dal monitor: ${no.map(lpName).join(", ")}.` : "";
