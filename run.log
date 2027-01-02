@@ -1,0 +1,66 @@
+[19:43:50] cooldown 47.00 h, max reduction 0 s, AERO 0x3f5bf3edac59d650d8fdf9657a71f2f904a3a4ee, chains [8453, 10, 1, 42161, 57073, 4663, 5042, 99901]
+[19:43:51] Base: local voting by operators closed
+[19:43:51] Arbitrum: local voting by operators closed
+[19:43:51] OP: local voting by operators closed
+[19:43:51] Ethereum: local voting by operators closed
+[19:43:51] OP: voter events 0 logs, blocks 161659979-161660123, 0.1s (0 allocations, 0 new gauges)
+[19:43:51] Base: voter events 2 logs, blocks 78641793-78643246, 0.3s (1 allocations, 0 new gauges)
+[19:43:51] Arbitrum: voter events 0 logs, blocks 539037083-539038115, 0.2s (0 allocations, 0 new gauges)
+[19:43:51] Robinhood: local voting by operators closed
+[19:43:51] Ethereum: voter events 0 logs, blocks 26766678-26766701, 0.2s (0 allocations, 0 new gauges)
+[19:43:51] Arbitrum: fee events 0 from 0 logs, 0.1s, history 49.0 h
+[19:43:51] Robinhood: voter events 0 logs, blocks 151986183-151988488, 0.1s (0 allocations, 0 new gauges)
+[19:43:51] OP: fee events 0 from 0 logs, 0.3s, history 49.0 h
+[19:43:51] Robinhood: fee events 0 from 0 logs, 0.1s, history 49.0 h
+[19:43:51] Elysium: local voting by operators closed
+[19:43:51] Ethereum: fee events 0 from 0 logs, 0.2s, history 49.0 h
+[19:43:51] Elysium: voter events 0 logs, blocks 34538633-34539701, 0.2s (0 allocations, 0 new gauges)
+[19:43:52] Base: fee events 2 from 2 logs, 0.7s, history 49.0 h
+[19:43:52] Elysium: fee events 0 from 0 logs, 0.2s, history 49.0 h
+[19:43:52] Ink: local voting by operators closed
+[19:43:53] Ink: voter events 0 logs, blocks 65420323-65420612, 0.5s (0 allocations, 0 new gauges)
+[19:43:53] Ink: fee events 0 from 0 logs, 0.5s, history 49.0 h
+[19:43:53] Arc: local voting by operators closed
+[19:43:54] Arc: voter events 0 logs, blocks 39651112-39651693, 1.0s (0 allocations, 0 new gauges)
+[19:43:55] Arc: fee events 0 from 0 logs, 1.0s, history 49.0 h
+[19:43:59] Base: positions 18557, refreshed 900 cooldowns, rebuilt 0
+[19:44:01] Base: 1 gauges without a readable rewards manager, using position sums
+[19:44:01] Base: allocation 348 gauges, total 823,937,313
+[19:44:02] Base: vote weights read for 1 position-pools
+[19:44:02] OP: positions 920, refreshed 17 cooldowns, rebuilt 0
+[19:44:04] OP: allocation 33 gauges, total 7,983,202
+[19:44:04] Ethereum: positions 1475, refreshed 26 cooldowns, rebuilt 0
+[19:44:04] Ethereum: allocation 63 gauges, total 129,123,705
+[19:44:05] Arbitrum: positions 737, refreshed 12 cooldowns, rebuilt 0
+[19:44:06] Arbitrum: allocation 57 gauges, total 13,539,768
+[19:44:06] Ink: positions 329, refreshed 8 cooldowns, rebuilt 0
+[19:44:09] Ink: allocation 29 gauges, total 8,840,766
+[19:44:10] Robinhood: positions 1716, refreshed 44 cooldowns, rebuilt 0
+[19:44:11] Robinhood: allocation 137 gauges, total 78,145,677
+[19:44:11] Arc: positions 282, refreshed 8 cooldowns, rebuilt 0
+[19:44:17] Arc: allocation 8 gauges, total 5,464,433
+[19:44:18] Elysium: positions 389, refreshed 2 cooldowns, rebuilt 0
+[19:44:19] Elysium: allocation 8 gauges, total 13,947,850
+[19:44:21] big: positions 6001-7500 of 33751 read, 1109 with votes, 38 above 50,000, 1298 kept
+[19:44:21] big: 46 positions refreshed, 14 Autopilot relays, 0 owners checked
+[19:44:23] prices: 127 tokens priced {'10': 11, '1': 8, '42161': 6, '4663': 14, '5042': 3, '57073': 4, '8453': 77, '99901': 4}, 47 looked up, 0 failed requests
+[19:44:23] rewards: priced 2 fee transfers, 69 waiting for a price or a gauge, rejected 0; 15 incentive programs tracked
+[19:44:23] rewards: 32.91 USD of fees on 8453:0x56fa4641d7a8e183d7957c71f5b7c973bedfb59a held back, waiting 0.3 h (a broken price? its volume allows 20.00)
+[19:44:23] rewards: 886.83 USD of fees on 10:0x609ff8c52654c04cb451aaaa657027d272366352 held back, waiting 453.3 h (a broken price? its volume allows 20.00)
+[19:44:23] rewards: fees earned measured on 150 gauges, 413 USD, 2 held back
+[19:44:24] geckoterminal (elysium): 20 biggest pools
+[19:44:36] bootstrap: pools of 49 tokens read, 0 waiting; 364 tokens followed
+[19:44:36] options: no max, min 34%, fees at most the pool's average of the last 7 days, fees made in a few hours discounted, radar trend 0%, competition 0x
+[19:44:38] others: forecast in 1.1s on 14741 positions of 8 chains
+[19:44:38] tracker: size 381,000, radar 4552.08 USD in 1621.0 h, now 182.40 USD/47h on 2 pools (Base 100%), learned 1150.86 USD in 289.3 h, now 218.13 USD/47h on 9 pools (Base 89% Ink 6% OP 4% Robinhood 1%)
+[19:44:38] tracker: realized per day by the allocations saved every run (7d): learned 90.27, radar 80.37
+[19:44:38] notifications: 0 delivered (NTFY_TOPIC secret not set)
+[19:44:39] lp: Base WETH/USDC from slot0 $1,500.31, market $1,496.92
+rpc Base: {"endpoints": {"base-rpc.publicnode.com": {"ok:eth_getCode": 1, "ok:eth_call": 2, "ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getLogs": 2, "err:eth_getLogs": 1}, "mainnet.base.org": {"err:eth_getLogs": 1, "429:eth_getLogs": 1}, "base.drpc.org": {"err:eth_getLogs": 1, "ok:eth_call": 47}, "base-mainnet.public.blastapi.io": {"err:eth_getLogs": 1}, "base.gateway.tenderly.co": {"ok:eth_getLogs": 1}}, "no_logs": {"base.drpc.org": "HTTP 400 on 1454 blocks", "base-mainnet.public.blastapi.io": "HTTP 400 on 1454 blocks"}, "gave_up": []}
+rpc OP: {"endpoints": {"optimism-rpc.publicnode.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 1, "ok:eth_getLogs": 1, "err:eth_getLogs": 1}, "mainnet.optimism.io": {"ok:eth_getLogs": 1, "ok:eth_call": 10}}, "no_logs": {}, "gave_up": []}
+rpc Ethereum: {"endpoints": {"ethereum-rpc.publicnode.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 1, "ok:eth_getLogs": 1, "err:eth_getLogs": 1}, "eth.drpc.org": {"ok:eth_getLogs": 1, "ok:eth_call": 10}}, "no_logs": {}, "gave_up": []}
+rpc Arbitrum: {"endpoints": {"arbitrum-one-rpc.publicnode.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 1, "err:eth_getLogs": 1}, "arb1.arbitrum.io": {"ok:eth_getLogs": 2, "ok:eth_call": 10}}, "no_logs": {}, "gave_up": []}
+rpc Ink: {"endpoints": {"rpc-gel.inkonchain.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 11, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
+rpc Robinhood: {"endpoints": {"rpc.mainnet.chain.robinhood.com": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 11, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
+rpc Arc: {"endpoints": {"rpc.mainnet.arc.io": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 11, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
+rpc Elysium: {"endpoints": {"rpc.elysium.kinetiq.xyz": {"ok:eth_blockNumber": 1, "ok:eth_getBlockByNumber": 1, "ok:eth_getCode": 1, "ok:eth_call": 11, "ok:eth_getLogs": 2}}, "no_logs": {}, "gave_up": []}
