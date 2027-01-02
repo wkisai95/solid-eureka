@@ -112,6 +112,27 @@ Provati e lasciati fuori, perché tolgono incasso più di quanto proteggano o ca
 deluso, a quelle che pagano a strappi, a quelle che stanno correndo adesso, una divisione che conta anche quanto è incerta
 ogni pool, un minimo per pool più alto (con il 3% ne restano sei, e il rischio torna al 6%).
 
+#### Quale limite rende di più
+
+L'algoritmo di adesso, apprendimento compreso, rifatto ogni tre ore dal 24 novembre al 31 dicembre 2026 con 350.000 voti.
+Una pool che ha reso più di quattro volte il voto medio conta come se ne avesse rese quattro: un colpo di fortuna non dice
+niente sui limiti. In più o in meno rispetto a 10 pool al 20%:
+
+| | Incasso | Dove cade 9 volte su 10 | Meno del voto medio |
+|---|---|---|---|
+| 10 pool, 10% | −1,9% | da −3,8 a +0,3 | 1% |
+| 10 pool, 15% | −0,6% | da −1,4 a +0,1 | 0,3% |
+| **10 pool, 20% (come parte la pagina)** | | | 3% |
+| 10 pool, 25% | +0,3% | da −0,4 a +1,0 | 4% |
+| 10 pool, 40% | +0,4% | da −1,1 a +1,9 | 6% |
+| 10 pool, nessun limite | +0,7% | da −1,5 a +3,0 | 7% |
+| 5 pool, 20% | −3,3% | da −4,4 a −2,2 | 7% |
+| 15 pool, 20% | +1,2% | da +0,8 a +1,5 | 2% |
+| 20 pool, 20% | +1,4% | da +0,9 a +1,9 | 1% |
+
+Tra il 15% e nessun limite l'incasso è lo stesso, a meno del caso; a cambiare è il rischio. Il numero di pool conta di più, ma
+oltre 15 quasi niente. Ogni mese si rifà con `tests/limits.py`, perché lo storico è ancora corto.
+
 ### Il controllo di ogni ora
 
 Le medie di 12 ore e di 4 giorni non vedono se una pool paga bene ora dopo ora o se ha avuto un'ora fortunata, né se un
@@ -311,6 +332,7 @@ della pagina su 39 divisioni in corso, il posto è lo stesso o quasi: di solito 
 | `tests/hours.py` | Gli incassi ora per ora della pagina tornano con il libro del monitor |
 | `tests/check.py` | Il controllo di ogni ora: i conti tornano, e le stesse divisioni fatte senza rendono meno |
 | `tests/lp.js` | Le LP: dalle ricevute di un wallet finto i conti tornano con quelli a mano, e così il testo di DeBank |
+| `tests/limits.py` | Quale limite per pool e quante pool rendono di più: la tabella qui sopra, rifatta con i dati di adesso |
 | `tests/learn.py` | Quello che impara dalle prove, quando riallocare e gli stake uno alla volta: i conti tornano, e quanto avrebbe aggiunto sul passato |
 | `monitor/`, `site/monitor.html` | Raccolta dei dati e pagina Monitor: [docs/MONITOR.md](docs/MONITOR.md) |
 
@@ -332,6 +354,7 @@ python tests/visits.py CARTELLA
 python tests/places.py CARTELLA
 python tests/check.py CARTELLA    # una decina di minuti
 python tests/learn.py CARTELLA    # una decina di minuti
+python tests/limits.py CARTELLA   # una decina di minuti, poi un po' di più ogni settimana di storico
 ```
 
 Il repository è pubblico: indirizzi, numeri delle posizioni e token stanno solo sul dispositivo o nei secret, mai nei
